@@ -14,10 +14,10 @@
     "@agento/contracts": "*",
     "@agento/kernel": "*",
     "@agento/store": "*",
-    "@ai-sdk/amazon-bedrock": "^5.0.169",
+    "@ai-sdk/amazon-bedrock": "^5.0.171",
     "@ai-sdk/anthropic": "^4.0.106",
-    "@ai-sdk/google": "^4.0.147",
-    "@ai-sdk/openai-compatible": "^3.0.110",
+    "@ai-sdk/google": "^4.0.148",
+    "@ai-sdk/openai-compatible": "^3.0.111",
     "@ai-sdk/provider": "^4.0.37",
     "zod": "^4.6.7"
   },
