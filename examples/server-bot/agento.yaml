@@ -1,0 +1,45 @@
+# Runs on a server day and night. It looks around by itself and reports what needs attention.
+apiVersion: agento/v1
+kind: Instance
+profile: server_bot
+
+providers:
+  - { id: openrouter, type: openrouter, api_key: "${secret:OPENROUTER_API_KEY}" }
+models:
+  - { id: main, provider: openrouter, model: "nvidia/nemotron-3.5-lightning:free" }
+positions:
+  agent: main
+
+agents:
+  catalog:
+    - { id: assistant, instruction_file: agents/operator.md }
+
+# Every half hour, with tools that only read.
+heartbeat:
+  enabled: true
+  interval_seconds: 1800
+  prompt: Check that https://www.example.com answers with status 200. Alert me only if something is wrong or has recovered since your last note.
+  quiet_hours: ["23:00-06:00"]
+
+# Sites it may contact without asking. For any other it waits for your yes.
+egress:
+  auto_approve: ["www.example.com"]
+
+schedules:
+  - { id: weekly-report, description: Write a summary of this week's alerts and check-ins., rule: "weekly:4:16:00" }
+
+# Your monitoring sends events to /api/v2/hooks/monitoring, signed with the secret MONITORING_HOOK.
+notifications:
+  enabled: true
+  sources:
+    - name: monitoring
+      type: webhook
+      secret: "${secret:MONITORING_HOOK}"
+      instructions: Say in one sentence what happened and how urgent it is.
+
+# Where alerts go: any service that takes a POST, for example ntfy.sh.
+notify_router:
+  enabled: true
+  sinks:
+    - { name: phone, type: webhook, url: "https://ntfy.sh/change-this-topic", format: text }
+  routes: { warning: [phone], critical: [phone] }

@@ -1,0 +1,28 @@
+{
+  "name": "@agento/triggers-social",
+  "version": "0.0.0",
+  "private": true,
+  "description": "agento plugin: inbound sources for Reddit, YouTube, X, Instagram/Facebook pages, and Telegram/Discord chats read through the agent's own bot.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "agento-plugin"
+  ],
+  "dependencies": {
+    "@agento/channels": "*",
+    "@agento/config": "*",
+    "@agento/contracts": "*",
+    "@agento/kernel": "*",
+    "@agento/triggers": "*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@agento/testkit": "*",
+    "@agento/store": "*"
+  }
+}

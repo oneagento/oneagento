@@ -1,0 +1,37 @@
+# sandbox — a playground agent confined to its workspace folder: files only there, no shell,
+# nothing sent out. Paired devices get the confined agent; the operator keeps full access.
+# A tool-restriction profile, not OS isolation.
+server:
+  host: 127.0.0.1
+workspace:
+  roots: ["./workspace"]
+  # Each paired device user works in workspace/users/<user>; only the operator sees the whole folder.
+  per_user: true
+command_tools:
+  enabled: false
+send_file_tool:
+  enabled: false
+auth:
+  authenticators:
+    - { type: operator_token, role: operator }
+    - { type: device_token, role: sandboxed }
+  roles:
+    # They answer for themselves when the agent asks before it writes: it only reaches their own folder.
+    sandboxed: { scopes: ["chat:send", "sessions:own", "approvals:resolve"], agent: sandboxed, memory: private, rate_per_minute: 20 }
+agents:
+  catalog:
+    - { id: sandboxed, tools: { groups: [file_ops, utility, memory, notify] } }
+locks:
+  - "server.**"
+  - "storage.**"
+  - "plugins"
+  - "workspace.**"
+  - "command_tools"
+  - "send_file_tool"
+  - "auth.**"
+# A sandbox keeps little: conversations unused for 7 days are erased with
+# their files and logs; uploaded and sent files go after 7 days too.
+retention:
+  conversation_days: 7
+media:
+  retention_days: 7

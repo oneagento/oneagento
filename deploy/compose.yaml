@@ -1,0 +1,25 @@
+# Minimal single-node deployment. Data (config, database, secrets, logs) lives in the
+# `agento-data` volume. Put an agento.yaml in it, or configure with AGENTO__* variables.
+services:
+  agento:
+    build:
+      context: ..
+      target: slim                # `full` adds every plugin a server can use, and ffmpeg
+    image: agento:dev
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:14014:14014"   # operator API: keep it on localhost or behind a proxy
+    environment:
+      AGENTO_MODE: server
+      # AGENTO__LOGGING__LEVEL: debug
+    volumes:
+      - agento-data:/data
+    # The agent needs no privileges, and writes only to /data and /tmp.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 10s
+
+volumes:
+  agento-data:

@@ -1,0 +1,20 @@
+{
+  "name": "@agento/migrate",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@agento/contracts": "*",
+    "@agento/store": "*",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@agento/testkit": "*"
+  }
+}

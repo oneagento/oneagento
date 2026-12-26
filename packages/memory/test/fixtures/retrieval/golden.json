@@ -1,0 +1,46 @@
+{
+  "about": "Retrieval evaluation fixture (spec 13 D15, issue ISS-065): each query names the document that answers it. Many queries use words the document does not, so the meaning leg (fake concept embedder in recall.test.ts) has to find them; the rest are found by words.",
+  "concepts": {
+    "install": ["install", "installer", "installing", "setup", "set", "tarball", "deb"],
+    "linux": ["linux", "ubuntu", "debian"],
+    "windows": ["windows", "msi", "pc"],
+    "billing": ["billing", "invoice", "invoices", "charged", "payment", "pay", "card"],
+    "refund": ["refund", "refunds", "reimburse", "money", "back", "return"],
+    "password": ["password", "passwords", "login", "credentials", "locked", "reset", "sign"],
+    "backup": ["backup", "backups", "snapshot", "restore", "copy", "copies"],
+    "shipping": ["shipping", "delivery", "parcel", "courier", "arrive", "ships"],
+    "privacy": ["privacy", "gdpr", "personal", "erase", "delete", "data"],
+    "api": ["api", "token", "tokens", "key", "keys", "rate", "limit", "requests"]
+  },
+  "docs": {
+    "install-linux.md": "# Installing on Linux\n\nDownload the tarball, unpack it into /opt and run the installer script. On Ubuntu and Debian the .deb package works too.",
+    "install-windows.md": "# Installing on Windows\n\nRun the MSI file and follow the wizard. The program then starts from the Start menu.",
+    "billing.md": "# Billing\n\nInvoices are sent on the first day of each month. You can pay by card or bank transfer; a failed payment is retried after three days.",
+    "refunds.md": "# Refunds\n\nA refund is possible within 30 days of purchase. Money goes back to the original card within five working days.",
+    "account.md": "# Account access\n\nIf you forget your password, use the reset link on the login page. After five failed attempts the account is locked for an hour.",
+    "backups.md": "# Backups\n\nA snapshot of every workspace is taken nightly and kept for 14 days. To restore one, open Settings and pick a date.",
+    "shipping.md": "# Shipping\n\nOrders leave the warehouse within two days and the courier delivers within a week. Tracking numbers come by email.",
+    "privacy.md": "# Privacy\n\nWe keep personal data only as long as the account exists. You can ask us to erase all of it at any time (GDPR article 17).",
+    "api.md": "# API access\n\nCreate a token under Settings > API. Each token may make 600 requests a minute; above that the rate limit answers 429."
+  },
+  "queries": [
+    { "q": "how do I set up the tarball on ubuntu", "expect": "install-linux.md" },
+    { "q": "deb package", "expect": "install-linux.md" },
+    { "q": "msi wizard", "expect": "install-windows.md" },
+    { "q": "installing on my pc", "expect": "install-windows.md" },
+    { "q": "when is my invoice sent", "expect": "billing.md" },
+    { "q": "card was charged twice", "expect": "billing.md" },
+    { "q": "can I get my money back", "expect": "refunds.md" },
+    { "q": "reimburse purchase", "expect": "refunds.md" },
+    { "q": "I cannot sign in with my credentials", "expect": "account.md" },
+    { "q": "account locked", "expect": "account.md" },
+    { "q": "restore yesterday's snapshot", "expect": "backups.md" },
+    { "q": "how long are copies kept", "expect": "backups.md" },
+    { "q": "when will my parcel arrive", "expect": "shipping.md" },
+    { "q": "tracking number email", "expect": "shipping.md" },
+    { "q": "delete my personal data", "expect": "privacy.md" },
+    { "q": "gdpr", "expect": "privacy.md" },
+    { "q": "too many requests 429", "expect": "api.md" },
+    { "q": "where do I create an api key", "expect": "api.md" }
+  ]
+}

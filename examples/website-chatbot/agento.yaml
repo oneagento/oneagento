@@ -1,0 +1,27 @@
+# A chatbot for a shop's website. Visitors need no account and can only ask questions.
+apiVersion: agento/v1
+kind: Instance
+profile: public_chatbot
+
+providers:
+  - { id: openrouter, type: openrouter, api_key: "${secret:OPENROUTER_API_KEY}" }
+models:
+  - { id: main, provider: openrouter, model: "nvidia/nemotron-3.5-lightning:free" }
+positions:
+  agent: main
+
+agents:
+  catalog:
+    # The profile sends visitors to kb_reader, which has read-only tools. This adds what it should say.
+    - { id: kb_reader, instruction_file: agents/shop.md, budget: { max_steps: 8 } }
+
+knowledge:
+  bases:
+    - id: shop
+      description: Opening hours, delivery, returns and products of the Fernleaf garden shop
+      sources: [knowledge]
+      watch: true
+
+# The address of your website, so its pages may call the chatbot from a browser.
+server:
+  cors_allow_origins: ["https://www.example.com"]

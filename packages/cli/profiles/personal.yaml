@@ -1,0 +1,16 @@
+# personal — a private assistant on your own computer.
+# Reachable only from this machine; everything is changeable at runtime.
+server:
+  host: 127.0.0.1
+auth:
+  authenticators:
+    - { type: operator_token, role: operator }
+    # Requests from this machine that did not come through a proxy or tunnel are the owner.
+    - { type: local, role: operator }
+    # Phones and other devices paired with a code from Settings → Connection (or POST /api/v2/pairing/codes).
+    - { type: device_token, role: device, admin_role: operator }
+# Pairing starts off: turn it on (Settings → Connection, or
+# `agento config set pairing.enabled true`) when you want to pair a phone.
+pairing:
+  enabled: false
+locks: []

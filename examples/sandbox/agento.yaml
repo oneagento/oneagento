@@ -1,0 +1,25 @@
+# A place where others can play with an agent. Pair their devices; each gets a folder of their own.
+apiVersion: agento/v1
+kind: Instance
+profile: sandbox
+
+providers:
+  - { id: openrouter, type: openrouter, api_key: "${secret:OPENROUTER_API_KEY}" }
+models:
+  - { id: main, provider: openrouter, model: "nvidia/nemotron-3.5-lightning:free" }
+positions:
+  agent: main
+
+# Make a code with POST /api/v2/pairing/codes, or in the web app under Network → Phones.
+pairing:
+  enabled: true
+  device_token_ttl_days: 14
+
+auth:
+  roles:
+    # The profile's role for paired devices, with a daily allowance added.
+    sandboxed: { tokens_per_day: 200000 }
+
+agents:
+  catalog:
+    - { id: sandboxed, budget: { max_steps: 15, timeout_s: 300 } }

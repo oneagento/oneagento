@@ -1,0 +1,13 @@
+apiVersion: agento/v1
+kind: Instance
+profile: personal
+
+providers:
+  - { id: local, type: ollama, base_url: "http://ollama:11434" }
+models:
+  - { id: main, provider: local, model: "qwen3:8b" }
+positions:
+  agent: main
+
+llm:
+  windows: { ollama_context_length: 16384 }   # as OLLAMA_CONTEXT_LENGTH in compose.yaml

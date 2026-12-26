@@ -1,0 +1,98 @@
+name: nightly
+# What is too slow or too random for every push. Run it by hand from the Actions tab too.
+# Weekly while the repository is private: a run takes over an hour of its limited Actions minutes. Make it
+# nightly ('17 1 * * *') once the repository is public.
+on:
+  schedule:
+    - cron: '17 1 * * 1'
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Run one job instead of all
+        type: choice
+        default: all
+        options: [all, shuffle, chaos, load, mutation, evals]
+
+permissions:
+  contents: read
+
+jobs:
+  shuffle:
+    if: inputs.only == '' || inputs.only == null || inputs.only == 'all' || inputs.only == 'shuffle'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      # A new random order each time; Vitest prints the seed to repeat it.
+      - run: npx vitest run --sequence.shuffle
+
+  chaos:
+    if: inputs.only == '' || inputs.only == null || inputs.only == 'all' || inputs.only == 'chaos'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      # Random seeds; the failing one is in the test's name (CHAOS_SEED=<n> repeats it).
+      - run: npx vitest run packages/cli/test/chaos.test.ts
+        env: {CHAOS_SEEDS: '60'}
+
+  load:
+    if: inputs.only == '' || inputs.only == null || inputs.only == 'all' || inputs.only == 'load'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - run: node tools/load/run.mjs all --conversations 50 --messages 5 --sockets 50 --check
+      - run: node tools/load/shutdown.mjs --conversations 40 --rounds 5
+      - run: node tools/load/shutdown.mjs --conversations 40 --rounds 5 --kill
+      - run: node tools/load/soak.mjs --minutes 10
+
+  mutation:
+    if: inputs.only == '' || inputs.only == null || inputs.only == 'all' || inputs.only == 'mutation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      # Breaks the security-critical code in small ways; the tests must notice (stryker.config.mjs).
+      - run: npm run mutation
+
+  # Runs only once the repository has the secret OPENROUTER_API_KEY. Free models; a low bar, since they
+  # are slow, limited and not always of one mind.
+  evals:
+    if: inputs.only == '' || inputs.only == null || inputs.only == 'all' || inputs.only == 'evals'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+    steps:
+      - if: env.OPENROUTER_API_KEY == ''
+        run: echo "No OPENROUTER_API_KEY secret; the live evals are skipped."
+      - if: env.OPENROUTER_API_KEY != ''
+        uses: actions/checkout@v7
+      - if: env.OPENROUTER_API_KEY != ''
+        uses: actions/setup-node@v7
+        with: {node-version: 24, cache: npm}
+      - if: env.OPENROUTER_API_KEY != ''
+        run: npm ci
+      - if: env.OPENROUTER_API_KEY != ''
+        run: |
+          mkdir -p "$RUNNER_TEMP/eval/.agento"
+          cat > "$RUNNER_TEMP/eval/.agento/agento.yaml" <<'YAML'
+          providers: [{id: or, type: openrouter, api_key: "${secret:OPENROUTER_API_KEY}"}]
+          models: [{id: free, provider: or, model: "nvidia/nemotron-3.5-lightning:free"}]
+          positions: {agent: free}
+          YAML
+          node packages/cli/bin/agento.mjs --home "$RUNNER_TEMP/eval/.agento" eval --repeat 2 --min-pass 0.75

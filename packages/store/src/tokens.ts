@@ -1,0 +1,21 @@
+import { token } from '@agento/kernel';
+import type { BlobStore } from './blob.ts';
+import type { ConversationStore } from './conversation.ts';
+import type { CredentialStore } from './credentials.ts';
+import type { Db } from './driver.ts';
+import type { JobQueue } from './jobs.ts';
+import type { MediaStore } from './media.ts';
+import type { ModelLimitsRepo } from './model-limits.ts';
+import type { PendingCalls } from './pending.ts';
+import type { SecurityEventsRepo, UsersRepo } from './repos.ts';
+
+export const DB = token<Db>('db');
+export const JOBS = token<JobQueue>('jobs');
+export const BLOBS = token<BlobStore>('blobs');
+export const USERS = token<UsersRepo>('users');
+export const SECURITY_EVENTS = token<SecurityEventsRepo>('security-events');
+export const CONVERSATIONS = token<ConversationStore>('conversations');
+export const PENDING_CALLS = token<PendingCalls>('pending-calls');
+export const MEDIA = token<MediaStore>('media');
+export const CREDENTIALS = token<CredentialStore>('credentials');
+export const MODEL_LIMITS = token<ModelLimitsRepo>('model-limits');

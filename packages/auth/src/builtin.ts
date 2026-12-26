@@ -1,0 +1,217 @@
+import { createPublicKey, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+import type { JWTPayload } from 'jose';
+import { bearer } from './types.ts';
+import type { AuthContext, AuthenticatorFactory } from './types.ts';
+import { verifyVisitorToken } from './visitor.ts';
+import { mixedAlgorithms } from './jwt-algorithms.ts';
+
+function sameSecret(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+/** The instance's admin token, as `Authorization: Bearer`, `X-Admin-Token`, or the `admin` WebSocket credential. */
+export const operatorToken: AuthenticatorFactory = (_options, services) => ({
+  authenticate(ctx) {
+    const expected = services.adminToken();
+    if (!expected) return undefined; // an unset token matches nothing
+    for (const given of [ctx.credentials.admin, bearer(ctx), ctx.headers['x-admin-token']]) {
+      if (given && sameSecret(given, expected)) return { kind: 'operator', id: 'operator' };
+    }
+    return undefined;
+  },
+});
+
+const FORWARDING_HEADERS = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded', 'x-real-ip', 'ngrok-agent-ips', 'x-original-forwarded-for'];
+
+export function isLoopback(host: string | undefined): boolean {
+  if (!host) return false;
+  const h = host.startsWith('::ffff:') ? host.slice(7) : host;
+  if (isIP(h) === 4) return h.startsWith('127.');
+  return h === '::1';
+}
+
+/** True when the request came from a page this server served itself: its Origin names the Host it was sent to. */
+function sameOrigin(origin: string, host: string | undefined): boolean {
+  try {
+    return new URL(origin).host.toLowerCase() === (host ?? '').trim().toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A request from this machine with no sign of a proxy in front is the owner. Opt-in
+ * (personal profile): behind a reverse proxy or tunnel every request arrives from loopback,
+ * which is why any forwarding header disqualifies it. So does a browser page from another
+ * origin, even one allowed by CORS: any page the browser opens could be that page, so it
+ * signs in like everyone else (spec 12 SEC-V11).
+ */
+export const local: AuthenticatorFactory = () => ({
+  authenticate(ctx) {
+    if (ctx.transport === 'channel' || !isLoopback(ctx.clientHost)) return undefined;
+    if (FORWARDING_HEADERS.some((h) => h in ctx.headers)) return undefined;
+    const origin = ctx.headers.origin;
+    if (origin !== undefined && !sameOrigin(origin, ctx.headers.host)) return undefined;
+    return { kind: 'local', id: 'local' };
+  },
+});
+
+const USER_REF = /^[A-Za-z0-9_.@:-]{1,128}$/;
+
+export const apiKey: AuthenticatorFactory = (_options, services) => ({
+  async authenticate(ctx) {
+    const store = services.apiKeys();
+    if (!store) return undefined;
+    const b = bearer(ctx);
+    const token = ctx.credentials.apikey || ctx.headers['x-api-key'] || (b.startsWith('ak_') ? b : '');
+    if (!token) return undefined;
+    const key = await store.verify(token);
+    if (!key) return undefined;
+    if (key.origins.length > 0) {
+      const origin = ctx.headers.origin;
+      if (origin && !key.origins.includes(origin)) return undefined;
+      // A browser always sends Origin on a WebSocket; its absence means the key was lifted out of a page.
+      if (!origin && ctx.transport === 'ws') return undefined;
+    }
+    let userId = `key-${key.keyId}`;
+    let id = `apikey:${key.keyId}`;
+    const ref = ctx.headers['x-agento-user'];
+    if (key.trustedUser && ref !== undefined) {
+      if (!USER_REF.test(ref)) return undefined;
+      userId = `key-${key.keyId}-${ref}`;
+      id = `apikey:${key.keyId}:${ref}`;
+    }
+    return { kind: 'api_key', id, userId, role: key.role, attributes: { key_id: key.keyId, key_name: key.name } };
+  },
+});
+
+/**
+ * A paired device's token (`dvt_…`), as `Authorization: Bearer` or the `device` WebSocket
+ * credential. A device paired with admin rights gets the `admin_role` option's role.
+ */
+export const deviceToken: AuthenticatorFactory = (options, services) => ({
+  async authenticate(ctx) {
+    const pairing = services.pairing();
+    if (!pairing) return undefined;
+    const b = bearer(ctx);
+    const token = ctx.credentials.device || (b.startsWith('dvt_') ? b : '');
+    if (!token) return undefined;
+    const device = await pairing.verify(token);
+    if (!device) return undefined;
+    const adminRole = typeof options.admin_role === 'string' ? options.admin_role : '';
+    return {
+      kind: 'device', id: `device:${device.deviceId}`, userId: device.userId, role: device.isAdmin && adminRole ? adminRole : undefined,
+      attributes: { device_id: device.deviceId, device_name: device.deviceName, is_admin: String(device.isAdmin) },
+    };
+  },
+});
+
+export const visitor: AuthenticatorFactory = (_options, services) => ({
+  authenticate(ctx) {
+    const b = bearer(ctx);
+    const token = ctx.credentials.visitor || (b.startsWith('vt_') ? b : '');
+    if (!token) return undefined;
+    const visitorId = verifyVisitorToken(services.visitorSecret(), token, services.clock.now());
+    return visitorId ? { kind: 'visitor', id: `visitor:${visitorId}`, userId: `visitor-${visitorId}` } : undefined;
+  },
+});
+
+/**
+ * Options: `channel` (empty = any), `ids` (or `all`), `per_user`. Listed senders without
+ * `per_user` are the instance owner. With `per_user` — and always when the list is open to
+ * all — each sender is their own user: the account they linked, or `<channel>-<id>`, so
+ * strangers never share the owner's conversations.
+ */
+export const channelAllowlist: AuthenticatorFactory = (options, services) => ({
+  async authenticate(ctx) {
+    if (ctx.transport !== 'channel' || !ctx.platformRef || !ctx.channelType) return undefined;
+    const channel = typeof options.channel === 'string' ? options.channel : '';
+    if (channel && channel !== ctx.channelType) return undefined;
+    const ids = (Array.isArray(options.ids) ? options.ids : []).map(String);
+    const listed = ids.includes(ctx.platformRef);
+    if (!listed && !ids.includes('all')) return undefined;
+    const ownUser = options.per_user === true || !listed;
+    const safeRef = ctx.platformRef.replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 100);
+    const userId = ownUser ? ((await services.platformUser(ctx.channelType, ctx.platformRef)) ?? `${ctx.channelType}-${safeRef}`) : undefined;
+    return { kind: 'channel_user', id: `${ctx.channelType}:${ctx.platformRef}`, userId, attributes: { channel: ctx.channelType, platform_ref: ctx.platformRef } };
+  },
+});
+
+/** True when the chain decides who may use this channel, rather than the channel's own allowlist. */
+export function channelConfigured(chain: readonly { type: string; channel?: unknown }[], channelType: string): boolean {
+  return chain.some((e) => e.type === 'channel_allowlist' && (!e.channel || e.channel === channelType));
+}
+
+const JWT_SHAPE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/;
+const ASYMMETRIC = ['RS256', 'RS384', 'RS512', 'ES256', 'ES384', 'PS256'];
+const jwks = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
+
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+/**
+ * Tokens from an external identity provider. Options: one of `jwks_url`, `public_key` (PEM),
+ * `secret`; `issuer`, `audience`, `algorithms`, `user_claim` (default `sub`), `roles_claim`,
+ * `role_map`, `user_prefix` (default `jwt-`). User ids keep Python's `<user_prefix><subject>`; two
+ * jwt authenticators with one prefix are a posture error rather than silently sharing users
+ * (spec 12 SEC-V24), so a single-IdP instance's ids do not change.
+ */
+export const jwt: AuthenticatorFactory = (options, services) => ({
+  async authenticate(ctx: AuthContext) {
+    const b = bearer(ctx);
+    const token = ctx.credentials.jwt || (JWT_SHAPE.test(b) && !b.startsWith('ak_') && !b.startsWith('vt_') ? b : '');
+    if (!token || !JWT_SHAPE.test(token)) return undefined;
+
+    const secret = services.resolveSecret(str(options.secret) || undefined);
+    const algorithms = Array.isArray(options.algorithms) && options.algorithms.length ? options.algorithms.map(String) : secret ? ['HS256'] : ASYMMETRIC;
+    // One family only (RFC 8725 §2.1); posture reports the setting as an error.
+    if (mixedAlgorithms(algorithms)) return undefined;
+    const verifyOptions = {
+      algorithms, clockTolerance: 30, requiredClaims: ['exp'],
+      ...(str(options.issuer) ? { issuer: str(options.issuer) } : {}),
+      ...(str(options.audience) ? { audience: str(options.audience) } : {}),
+    };
+    let claims: JWTPayload;
+    try {
+      if (str(options.jwks_url)) {
+        const url = str(options.jwks_url);
+        let set = jwks.get(url);
+        // A slow identity provider costs a sign-in at most 5 s.
+        if (!set) jwks.set(url, (set = createRemoteJWKSet(new URL(url), { cacheMaxAge: 3_600_000, timeoutDuration: 5000 })));
+        claims = (await jwtVerify(token, set, verifyOptions)).payload;
+      } else if (str(options.public_key)) claims = (await jwtVerify(token, createPublicKey(str(options.public_key)), verifyOptions)).payload;
+      else if (secret) claims = (await jwtVerify(token, new TextEncoder().encode(secret), verifyOptions)).payload;
+      else return undefined;
+    } catch {
+      return undefined;
+    }
+
+    const subject = claims[str(options.user_claim) || 'sub'];
+    if (typeof subject !== 'string' && typeof subject !== 'number') return undefined;
+    let role: string | undefined;
+    if (str(options.roles_claim)) {
+      const raw = claims[str(options.roles_claim)];
+      const given = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).map(String);
+      const map = (options.role_map ?? {}) as Record<string, unknown>;
+      const hit = given.find((g) => typeof map[g] === 'string');
+      role = hit ? (map[hit] as string) : undefined;
+    }
+    const attributes: Record<string, string> = {};
+    for (const k of ['iss', 'sub', 'email', 'name']) if (typeof claims[k] === 'string') attributes[k] = claims[k];
+    return { kind: 'jwt', id: `jwt:${claims.iss ?? ''}:${subject}`, userId: `${typeof options.user_prefix === 'string' ? options.user_prefix : 'jwt-'}${subject}`, role, attributes };
+  },
+});
+
+export const BUILTIN_AUTHENTICATORS: Record<string, AuthenticatorFactory> = {
+  operator_token: operatorToken,
+  device_token: deviceToken,
+  local,
+  api_key: apiKey,
+  visitor,
+  anonymous: visitor, // the Python name
+  channel_allowlist: channelAllowlist,
+  jwt,
+};

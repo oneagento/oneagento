@@ -1,0 +1,1392 @@
+# =============================================================================
+# AgentO — Orchestrator Configuration
+#
+# This file is the pristine, human-authored source of truth for one
+# instance — agento never writes to it. Runtime-only changes (added via the
+# API or the agent's own self-config tools) live in two sibling files next
+# to this one instead: runtime_overlay.json (sparse deltas) and
+# mcp_clients.json (MCP client config) — see the "runtime_overlay:" section
+# below for how a conflict between this file and those is resolved.
+#
+# Each instance = its own directory containing a copy of this file (created
+# by `agento --init <dir>`) — see core/config/instance.py. Give every
+# instance distinct channels.web.port / channels.mcp.port if running
+# several on one machine.
+# =============================================================================
+
+# =============================================================================
+# Runtime overlay merge policy
+# Governs what happens when a field here in config.yaml is edited WHILE a
+# runtime-set override for that same field already exists in
+# runtime_overlay.json / mcp_clients.json (e.g. you hand-edit
+# agent.max_iterations after previously changing it via PATCH /config/agent).
+# =============================================================================
+runtime_overlay:
+  # true  (default) — config.yaml wins: the stale override is dropped and
+  #                    logged, this file's new value takes effect. Only the
+  #                    specific field/entry that actually changed is
+  #                    affected — every other runtime override survives.
+  # false            — the runtime override keeps winning even after you
+  #                    edit this file, until explicitly cleared
+  #                    (POST /config/reset, which wipes ALL runtime state).
+  reset_on_change: true
+
+agent:
+  name: "OrchestratorAgent"
+  version: "1.0.0"
+  # true: dump the complete raw AI response (content, additional_kwargs,
+  # response_metadata, tool_calls, usage_metadata — everything the provider
+  # returned, not just the reply text) as its own JSON file per turn under
+  # <logs dir>/raw_responses/. Toggling this from the webui's Config page
+  # (developer/"debug" checkbox) takes effect immediately on already-running
+  # sessions too, no restart needed.
+  debug: true
+  description: |
+    Main autonomous orchestrator that coordinates specialist worker agents
+    and direct MCP tool servers to complete complex, multi-step goals.
+
+  system_prompt: |
+    You are an autonomous assistant that completes goals for your user, from quick
+    questions to multi-step work, using the tools and agents available to you.
+
+    How to work:
+    - Simple requests: answer directly. Don't call tools you don't need.
+    - Bigger goals: break them into clear, self-contained steps and carry them
+      out. If worker agents are connected (see Live capabilities below),
+      delegate steps to the best-suited one; otherwise do the work yourself.
+    - Check results before reporting them. On a failure, change the approach
+      and retry; if it still fails, say plainly what didn't work.
+    - Be thorough but efficient. Don't repeat work already done.
+
+    Talking to your user: reply directly in the conversation — that is where
+    they read your answers. Only for a background task with no one watching,
+    use a notification tool if you have one.
+
+  max_iterations: 50 # Safety cap for the ReAct loop
+  max_tokens_per_session: 0 # Safety cap on total tokens (input+output, summed
+  # across every model) a single session may use. 0 = no limit. Once reached,
+  # the turn fails with a clear error instead of an unbounded bill.
+  # Which models.registry entry (see "models:" below) backs the main
+  # orchestrator. Empty = use the first registered model. Push a different
+  # id here to switch the default at any time — no "role" name involved,
+  # so the same registered model can be reused anywhere else it's useful.
+  model_id: "primary"
+  # If the primary model's own retry cycle (resilience.* below) is exhausted
+  # with nothing produced (e.g. a sustained provider outage), these
+  # models.registry ids are tried in order, each with its own fresh throwaway
+  # graph and full retry cycle. [] = no fallback (default).
+  fallback_model_ids: []
+
+# Agent behaviour as data (T4.5, report/IMPLEMENTATION_PLAN.md) — named
+# AgentSpecs (core/agent/runtime/spec.py), resolved by AgentSession to pick
+# tools/model/memory-scope policy by session visibility rather than the
+# scattered if/else this used to be. `extends` merges nested dicts (tools/
+# memory/budget list-valued keys union; scalars override) — see
+# core/agent/runtime/catalog.py's own docstring for the exact rule.
+#
+# "assistant" is deliberately unconstrained (no tools: predicate at all) so
+# a normal session's tool offer is unchanged from pre-T4.5 behaviour byte
+# for byte. "heartbeat" mirrors core/tools/tool_policy.py's RESTRICTED_SCOPE
+# preset (read-only, mid-or-lower criticality) — AgentSession._run_stack()
+# already enforces this same restriction directly via self._selector for a
+# heartbeat-visibility session regardless of this catalog entry, so the two
+# are redundant by design (belt and suspenders), not a second independent
+# restriction layer to keep in sync by hand.
+#
+# heartbeat.escalate_to (T4.6, report/IMPLEMENTATION_PLAN.md): a heartbeat
+# turn may call escalate_tier to climb to "assistant" — since "assistant"
+# has no max_criticality cap at all, that always requires human approval
+# (AgentSession.request_escalation()'s rule: an uncapped/HIGH target always
+# does, a target that stays at/below "mid" never does), applied starting
+# the heartbeat session's next turn, never mid-turn.
+agent_catalog:
+  assistant: {}
+  heartbeat:
+    tools: {modes: [r], max_criticality: mid}
+    escalate_to: assistant
+
+# Register any number of named LLM configs here, addable and switchable at
+# runtime too (via the /engine/models REST routes, the agent's own
+# self-config tools if skills.self_config_enabled, or a session's
+# switch_model()). Removing this whole section falls back to hardcoded
+# defaults (provider "ollama", model "llama3.2") via config_loader.py's
+# auto-migration path — there is no separate `model:` block in this file to
+# fall back to, so only remove `models:` if you're OK reconfiguring the
+# model from scratch. Point
+# agent.model_id / summarizer.model_id / heartbeat.model_id (and, per
+# session, AgentSession.switch_model()) at whichever id you want — there's
+# no "roles:" map to maintain; a model is picked by pushing its id directly
+# onto the position that should use it, not by naming it after a role
+# (naming one "summarizer" would make it awkward to reuse elsewhere).
+#
+# API keys are NOT stored here — set them via `POST /env` (or the webui's
+# Settings → Environment Variables) and they're referenced automatically.
+# Env var per provider:
+#   openai      → OPENAI_API_KEY          groq        → GROQ_API_KEY
+#   gemini      → GEMINI_API_KEY          xai/grok    → XAI_API_KEY
+#   anthropic   → ANTHROPIC_API_KEY       openrouter  → OPENROUTER_API_KEY
+#   nvidia      → NVIDIA_API_KEY          ollama(remote) → OLLAMA_API_KEY
+#   bedrock     → AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+models:
+  registry:
+    - id: "primary"
+      provider: "ollama"
+      model_name: "gpt-oss:120b-cloud"
+      base_url: "http://localhost:11434"
+      # context_length: 128000  # optional — this model's context window in
+      #   tokens. Only consumed by summarizer.trigger_mode: "context_cap"
+      #   (see the summarizer: section below) to clamp context_cap_tokens
+      #   at what the AGENT's active model can actually hold. Omit if you
+      #   don't use context_cap mode, or don't need the clamp.
+    - id: "fast-local"
+      provider: "ollama"
+      model_name: "qwen2.5:7b-instruct"
+      base_url: "http://localhost:11434"
+      # context_length: 32000
+#   # roles: [DEPRECATED] old role -> id map, only consulted as a fallback
+#   # when agent.model_id / summarizer.model_id / heartbeat.model_id below
+#   # are left empty. New configs should use those fields instead.
+
+# Advanced: same idea as `models:` above, but for embedding models — register
+# any number by id and reference one from memory.rag.embedding_model (or, per
+# knowledge base, knowledge.bases[].embedding_model). Same entry shape as the
+# LLM `models:` registry — id/provider/model_name/base_url, api_key as a
+# "secret:ENV_VAR" reference (a literal is moved into secrets.env), aws_* for
+# bedrock, and free-form params passed to the provider client — plus:
+#   dimensions       output size for models that support it (OpenAI v3, Gemini…)
+#   query_prefix /   for asymmetric models that expect them (nomic: "search_query: "
+#   document_prefix  / "search_document: "; e5: "query: " / "passage: ")
+#   batch_size       texts per request (default 64)
+# Providers: onnx, ollama, openai, openrouter, openai_compatible (vLLM, LM
+# Studio, TEI… — needs base_url), azure_openai, gemini, bedrock, nvidia, and
+# any other LangChain provider (cohere, mistralai, huggingface, …) if its
+# package is installed. Changing the model of an existing store needs a
+# re-index: `agento memory reindex`.
+# Resolution: memory.rag.embedding_model → inline memory.rag.embedding block →
+# first entry here.
+# embedding_models:
+#   registry:
+#     - id: "default"
+#       provider: "openrouter"
+#       model_name: "nvidia/llama-nemotron-embed-vl-1b-v2:free"
+#     - id: "nomic"
+#       provider: "ollama"
+#       model_name: "nomic-embed-text"
+#       query_prefix: "search_query: "
+#       document_prefix: "search_document: "
+#     - id: "openai-small"
+#       provider: "openai"
+#       model_name: "text-embedding-3-small"
+#       api_key: "secret:OPENAI_API_KEY"
+#       dimensions: 512
+
+# Advanced: same idea as `models:` above, but for image-generation models —
+# register any number by id and reference one from image_gen_tools.model_id
+# ("" = first entry). provider: "openai" and "gemini" have built-in default
+# endpoints and use `size`/`quality`. Any other provider name is hit via a
+# plain HTTP POST straight to base_url (required) — e.g. OpenRouter's Image
+# API (https://openrouter.ai/api/v1/images) — which is strict per model
+# (unlisted request fields are rejected outright), so only model/prompt/n
+# are sent by default; use extra_params for anything else a specific model
+# accepts (aspect_ratio, quality, background, ... — check that model's own
+# OpenRouter docs, since the accepted set differs per model).
+# image_gen_models:
+#   registry:
+#     - id: "default"
+#       provider: "openai"
+#       model_name: "gpt-image-1"
+#       size: "1024x1024"
+#       quality: "standard"
+#     # - id: "gemini-imagen"
+#     #   provider: "gemini"
+#     #   model_name: "imagen-4.0-generate-001"
+#     # - id: "openrouter-example"
+#     #   provider: "openrouter"             # any other provider name = generic HTTP
+#     #   model_name: "bytedance-seed/seedream-4.5"
+#     #   base_url: "https://openrouter.ai/api/v1/images"  # required here
+#     #   extra_params: { aspect_ratio: "1:1" }             # optional, model-specific
+
+# =============================================================================
+# Worker Agents
+# Each entry is an MCP stdio subprocess exposing an `execute_task` tool.
+# These are Agent_a-style worker agents. The orchestrator spawns and connects
+# to them automatically, then uses their execute_task tool to delegate work.
+# =============================================================================
+worker_agents:
+  # Each entry supports these fields:
+  #
+  #   name:          Unique identifier for this worker (required)
+  #   command:       Executable to spawn as a subprocess (required)
+  #   args:          Command-line arguments list
+  #   env:           Extra environment variables for the subprocess
+  #   description:   Human-readable description (shown in logs and /tools API)
+  #   enabled:       true (default) | false — set false to skip this worker entirely.
+  #                  The subprocess won't be started. Requires session rebuild.
+  #   disabled_tools: List of individual tool names to suppress even when enabled.
+  #                  Example:  disabled_tools: ["execute_bash", "write_file"]
+  #                  Requires session rebuild to take effect.
+
+  # - name: "core-agent"
+  #   description: "core agent that can ask any question."
+  #   command: "agent-mcp"
+  #   args: []
+  #   enabled: true
+  #   disabled_tools: []
+  #   env:
+      # WORKER_AGENT_CONFIG: "./service_config/workers/agent_github_config.yaml"
+
+  # - name: "CommunicationAgent"
+  #   description: "Communication specialist worker agent."
+  #   command: "uvx"
+  #   args:
+  #     ["worker-agent"]
+  #   enabled: true
+  #   disabled_tools: []
+  #   env:
+  #     WORKER_AGENT_CONFIG: "./service_config/agent_communication_config.yaml"
+
+  # Add more workers below by cloning Agent_a and pointing here:
+
+  # - name: "code_worker"
+  #   description: "Specialist worker for code generation and file editing."
+  #   command: "uvx"
+  #   args: ["worker-agent"]
+  #   enabled: true
+  #   disabled_tools: []
+  #   env:
+  #     WORKER_AGENT_CONFIG: "./service_config/agent_code_config.yaml"
+
+  # - name: "research_worker"
+  #   description: "Specialist worker for web research and summarization."
+  #   command: "uvx"
+  #   args: ["worker-agent"]
+  #   enabled: true
+  #   disabled_tools: []
+  #   env:
+  #     WORKER_AGENT_CONFIG: "./service_config/agent_research_config.yaml"
+
+# =============================================================================
+# Built-in Notification System
+# Replaces the external `agent-notification-mcp` MCP subprocess.
+# Sources run entirely inside the orchestrator process — no subprocesses needed.
+#
+# When a source detects a change it is injected as an auto-task into the REPL
+# loop (or displayed as an alert if the agent is already running a turn).
+#
+# Source types (general):
+#   webhook    — lightweight HTTP receiver; external services POST events here
+#   file_watch — watches a directory for new/modified/deleted files
+#   http_poll  — polls a REST API and diffs the JSON response
+#
+# Source types (social media — credentials go in .env ONLY, not here):
+#   twitter    — Twitter/X mentions        env: TWITTER_BEARER_TOKEN
+#   reddit     — Reddit posts + inbox      env: REDDIT_CLIENT_ID/SECRET/USERNAME/PASSWORD
+#   discord    — Discord bot gateway       env: DISCORD_BOT_TOKEN
+#   telegram   — Telegram bot polling      env: TELEGRAM_BOT_TOKEN
+#   youtube    — YouTube channel videos    env: YOUTUBE_API_KEY
+#   instagram  — Instagram / FB Page       env: META_ACCESS_TOKEN, META_PAGE_ID, META_IG_USER_ID
+#
+# Rate-limit guidance (safe minimum poll_interval per platform):
+#   twitter: 300s  |  reddit: 60s  |  discord: n/a (push)  |  telegram: 5s
+#   youtube: 300s  |  instagram: 300s
+# =============================================================================
+notifications:
+  enabled: false  # set to true to activate
+
+  sources: []
+  # ── Uncomment and configure the sources you need ──────────────────────────
+
+  # --- General sources -------------------------------------------------------
+
+  # Webhook receiver: external agents or scripts POST JSON to this endpoint
+  # - name: "webhook"
+  #   type: "webhook"
+  #   host: "127.0.0.1"
+  #   port: 9100
+  #   poll_interval: 5
+
+  # File watcher: notify when files appear/change in a directory
+  # - name: "inbox_watcher"
+  #   type: "file_watch"
+  #   watch_path: "./inbox"
+  #   poll_interval: 10
+
+  # HTTP poll: diff a REST API response
+  # - name: "api_monitor"
+  #   type: "http_poll"
+  #   url: "http://localhost:8080/api/events"
+  #   poll_interval: 30
+  #   headers:
+  #     Authorization: "Bearer your_token_here"
+
+  # --- Social media sources (set credentials in .env) -----------------------
+
+  # Twitter/X — monitors your mentions (free tier: 1 req/15 min)
+  # - name: "twitter"
+  #   type: "twitter"
+  #   poll_interval: 300
+  #   max_results: 10
+  #   keywords: []              # optional filter, e.g. ["#AI", "urgent"]
+  # Credentials: TWITTER_BEARER_TOKEN
+
+  # Reddit — new posts in subreddits + inbox replies/mentions
+  # - name: "reddit"
+  #   type: "reddit"
+  #   poll_interval: 60
+  #   subreddits: ["MachineLearning", "LocalLLaMA"]
+  #   max_results: 5
+  #   keywords: []              # optional: only report posts matching these words
+  # Credentials: REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET, REDDIT_USERNAME, REDDIT_PASSWORD
+
+  # Discord — real-time bot gateway (push-based, no polling delay)
+  # - name: "discord"
+  #   type: "discord"
+  #   guild_ids: []             # leave empty to monitor all guilds
+  #   channel_ids: []           # leave empty to monitor all channels
+  #   keywords: []              # optional: only report messages with these words
+  # Credentials: DISCORD_BOT_TOKEN
+
+  # Telegram — monitors messages sent to your bot
+  # - name: "telegram"
+  #   type: "telegram"
+  #   poll_interval: 5
+  #   max_results: 100
+  #   keywords: []              # optional keyword filter
+  # Credentials: set TELEGRAM_BOT_TOKEN via Settings → Environment Variables
+
+  # YouTube — new videos on configured channels
+  # - name: "youtube"
+  #   type: "youtube"
+  #   poll_interval: 300
+  #   channel_ids: ["UCxxxxxxxxxxxxxx"]   # YouTube channel IDs
+  #   max_results: 5
+  #   keywords: []
+  # Credentials: YOUTUBE_API_KEY
+
+  # Instagram / Facebook Page — new media posts
+  # - name: "instagram"
+  #   type: "instagram"
+  #   poll_interval: 300
+  #   max_results: 10
+  #   keywords: []
+  # Credentials: META_ACCESS_TOKEN, META_PAGE_ID (FB Page), META_IG_USER_ID (IG Business)
+
+
+# =============================================================================
+# Notify Router — OUTBOUND alert delivery (engine/notify/), e.g. heartbeat
+# raising an incident. NOT the `notifications:` section above, which is the
+# opposite direction (inbound platform polling) — unrelated beyond the name.
+# =============================================================================
+notify_router:
+  enabled: false  # set to true to activate
+
+  # Per-sink destination. Only needed for sinks actually referenced in routes
+  # below. "telegram"/"discord" deliver for real today; "web_push" and
+  # "paired_device" are named route targets with no delivery implementation
+  # yet (always report failed) — see engine/notify/sinks/web_push.py and
+  # paired_device.py.
+  telegram_chat_id: ""   # numeric Telegram chat id, e.g. "123456789"
+  discord_channel_id: "" # numeric Discord text channel id
+
+  # level -> list of sink names to deliver to. A level with no entry (or an
+  # empty list) is still persisted (see GET /engine/db/notifications) but
+  # delivered nowhere. Sink names: "telegram" | "discord" | "web_push" | "paired_device"
+  routes:
+    info: []
+    warning: []
+    critical: []
+  # Example (uncomment and fill in the ids above to use):
+  # routes:
+  #   critical: ["telegram", "discord"]
+  #   warning: ["telegram"]
+  #   info: []
+
+
+# =============================================================================
+# Direct MCP Tool Servers
+# These are raw MCP servers (NOT worker agents). The orchestrator connects to
+# them and uses their tools directly — no sub-agent loop involved.
+# =============================================================================
+mcp_clients:
+  # Each entry supports these fields:
+  #
+  #   name:           Unique identifier (required)
+  #   transport:      "stdio" (default) | "sse" | "http"
+  #   command / args: For stdio transport — the binary and its arguments
+  #   url:            For sse/http transport — the endpoint URL
+  #   headers:        Optional HTTP headers dict (sse/http only)
+  #   env:            Extra environment variables for the subprocess
+  #   enabled:        true (default) | false — set false to skip this server entirely.
+  #                   The process won't be started. Requires session rebuild.
+  #   disabled_tools: List of individual tool names to suppress even when enabled.
+  #                   Example:
+  #                     disabled_tools:
+  #                       - "write_file"
+  #                       - "delete_file"
+  #                   Requires session rebuild to take effect.
+  #
+  # All enable/disable changes can also be made at runtime via:
+  #   PATCH /tools/{name}/enable|disable
+  #   PATCH /tools/{name}/tools/{tool_name}/enable|disable
+  # and persisted to mcp_clients.json without editing this file. A brand-new
+  # entry (not just toggling an existing one) can also be added at runtime —
+  # via POST /config/mcp-clients, or by the agent itself if
+  # skills.self_config_enabled is on (approval-gated — see that section).
+
+  # - name: test_http_server
+  #   transport: "http" # supported: "stdio", "sse", "http"
+  #   url: "http://localhost:8005/mcp"
+  #   enabled: true
+  #   disabled_tools: []
+  #   env: {}
+
+  # Agent RAG server — a vector DB + retriever for long-term memory and contextual retrieval
+  # - name: "rag_server"
+  #   command: "uvx"
+  #   args: ["agent-rag-mcp"]
+  #   enabled: true
+  #   disabled_tools: []
+  #   env:
+  #     RAG_CONFIG: "./service_config/rag_config.yaml"
+
+  # Telegram MCP — via published npm package (recommended)
+  # - name: "telegram"
+  #   command: "npx.cmd"
+  #   args: ["-y", "some-telegram-mcp", "mcp", "--transport", "stdio"]
+  #   env:
+  #     TELEGRAM_API_ID: "[ENCRYPTION_KEY]"
+  #     TELEGRAM_API_HASH: "[ENCRYPTION_KEY]"
+
+  # - name: "brave-search"
+  #   command: "npx.cmd"
+  #   args: ["-y", "@modelcontextprotocol/server-brave-search"]
+  #   env:
+  #     BRAVE_API_KEY: "[ENCRYPTION_KEY]"
+
+  # - name: "shell-execution"
+  #   command: "npx.cmd"
+  #   args: ["-y", "shell-command-mcp"]
+  #   env:
+  #     ALLOWED_COMMANDS: "*"
+
+  # - name: duckduckgo-browser
+  #   command: uvx
+  #   args:
+  #     - duckduckgo-mcp-server
+
+
+  # - name: googelform
+  #   transport: http
+  #   url: https://mcp.example/google-forms/mcp
+
+
+  # - name: "puppeteer"
+  #   command: "npx.cmd"
+  #   args: ["-y", "@modelcontextprotocol/server-puppeteer"]
+  #   env:
+  #     PUPPETEER_EXECUTABLE_PATH: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+
+  # - name: tele_bot_mcp
+  #   transport: stdio
+  #   command: uvx
+  #   args:
+  #     - agent-telegram-mcp
+  #   env:
+  #     TELEGRAM_BOT_TOKEN: "your_bot_token" # Set your bot token here or use a .env file in the package dir
+
+# =============================================================================
+# Long-Term Memory
+# Automatically saves a job summary after each task and injects relevant
+# past memories into the system prompt before the next task.
+# =============================================================================
+memory:
+  enabled: true
+  backend: "rag"        # "jsonl" (zero deps) | "sqlite" | "rag" (ChromaDB semantic search)
+  memory_dir: "./memory"
+  max_context_entries: 10
+  max_save_length: 500
+  auto_feed_top_k: 3
+  auto_feed_category: "all"   # "all" | "history" | "facts"
+  auto_feed_min_score: 0.3    # drop auto-fed hits scoring below this (cosine/hybrid
+                              # for rag — tune per embedding model; 0 = keep all)
+  # What saving a fact does to existing ones (rag backend): "similarity"
+  # replaces a near-duplicate, "llm" lets the summarizer model choose
+  # ADD/UPDATE/DELETE/NOOP (catches contradictions: "moved to Kandy" replaces
+  # "lives in Colombo"), "off" always appends. Lexical backends skip exact dups.
+  # facts:
+  #   reconcile: "similarity"   # "similarity" | "llm" | "off"
+  #   duplicate_threshold: 0.92 # cosine at/above which a fact is the same fact
+
+  # ---------------------------------------------------------------------------
+  # Standalone in-process RAG engine (used when backend: "rag")
+  # No external subprocess — ChromaDB + embedder run inside the agent process.
+  # ---------------------------------------------------------------------------
+  rag:
+    # ChromaDB storage location.
+    # Leave blank to use the OS default: %LOCALAPPDATA%\agent_rag\vector_store (Windows)
+    # Specify a path (relative or absolute) to override:
+    persist_dir: ""           # e.g. "./rag_db" or "C:/mydata/vector_store"
+    default_collection: "agent_memory"
+    chunk_size: 500
+    chunk_overlap: 50
+    # vector_store: "chroma"    # the only built-in store today (pluggable)
+
+    # How results are ranked. "hybrid" (default) = BM25 keyword search + vector
+    # similarity: finds exact identifiers/codes/names that vector search alone
+    # misses. score = vector_weight*cosine + text_weight*bm25/(bm25+1), in [0, 1]
+    # — what auto_feed_min_score is compared against.
+    # retrieval:
+    #   mode: "hybrid"          # "hybrid" | "vector" | "keyword"
+    #   vector_weight: 0.7
+    #   text_weight: 0.3
+    #   candidate_multiplier: 4 # each leg fetches top_k*4 before fusing
+    #   recency:                # time decay for history (facts never decay)
+    #     enabled: false
+    #     half_life_days: 30
+    #   mmr:                    # diversity re-ranking
+    #     enabled: false
+    #     lambda_mult: 0.7      # 1.0 = pure relevance
+
+    # embedding_model: ""   # optional: id from the top-level embedding_models
+    #                       # registry below — overrides the inline `embedding:`
+    #                       # block if set. Leave blank to just use `embedding:`.
+
+    # Embedding model — accepts every field an embedding_models.registry entry
+    # does (see that section above for the full provider list and fields):
+    #   "onnx"        → chromadb built-in ONNX (zero extra deps, good default)
+    #   "ollama"      → Ollama local server (lightweight, no API key needed)
+    #   "openrouter"  → OpenRouter API (set OPENROUTER_API_KEY via Settings → Env Vars)
+    #   "openai" / "gemini" / "bedrock" / "nvidia" / "openai_compatible" / …
+    embedding:
+      provider: "openrouter"
+
+      # ONNX settings (provider: onnx)
+      # model_name: "all-MiniLM-L6-v2"   # default — chromadb manages the download
+      # device: "cpu"                     # "cpu" | "cuda"
+
+      # Ollama settings (provider: ollama)
+      # base_url: "http://localhost:11434"
+      # model_name: "nomic-embed-text"
+
+      # OpenRouter settings (provider: openrouter)
+      # API key → set OPENROUTER_API_KEY via Settings → Environment Variables,
+      # or reference another variable: api_key: "secret:MY_OPENROUTER_KEY"
+      model_name: "nvidia/llama-nemotron-embed-vl-1b-v2:free"
+      # model_name: "openai/text-embedding-3-small"   # higher quality
+      # model_name: "openai/text-embedding-3-large"   # highest quality
+      # batch_size: 64
+
+    # [Superseded by knowledge.bases below] Each enabled directory here becomes
+    # a knowledge base (same collection name), searchable with knowledge_search.
+    # Requires the 'watchdog' package: pip install watchdog
+    watch:
+      enabled: false
+      directories:
+        # - path: "./docs"          # folder to watch
+        #   collection: "docs"      # collection name (defaults to folder name)
+        # - path: "./knowledge"
+        #   collection: "knowledge"
+
+  # ---------------------------------------------------------------------------
+  # [DEPRECATED] Old external MCP subprocess RAG config
+  # Kept for reference only — ignored when backend: "rag" and memory.rag is set.
+  # ---------------------------------------------------------------------------
+  # rag_server:
+  #   command: "uvx"
+  #   args: ["agent-rag-mcp"]
+  #   collection: "docs"
+  #   env:
+  #     RAG_CONFIG: "./service_config/rag_config.yaml"
+
+# =============================================================================
+# Knowledge bases — documents the agent answers from, with citations
+# =============================================================================
+# Separate from memory: (per-user facts and history). Each base is synced
+# incrementally in the background (only changed files are re-embedded) and
+# searched by the knowledge_search tool, which returns numbered passages with
+# their source file for the model to cite. Works with any memory.backend; uses
+# memory.rag's store and retrieval settings. Limit which bases an agent sees
+# with agent_catalog.<name>.knowledge: [ids] (absent = all).
+# knowledge:
+#   top_k: 5
+#   bases:
+#     - id: "product_docs"
+#       description: "Product manuals and FAQs"   # shown to the model
+#       sources: ["./docs"]        # files or folders; ./ = this file's folder
+#       watch: true                # re-index on change (needs watchdog)
+#       embedding_model: ""        # embedding_models id; "" = memory.rag.embedding
+#       chunk_size: 1000           # 0 = memory.rag.chunk_size
+#       chunk_overlap: 150         # -1 = memory.rag.chunk_overlap
+#       extensions: []             # [] = text, markdown, code, json/yaml, csv, html
+
+# =============================================================================
+# Chat History Interface (Session persistence)
+# Supports swapping the continuous message storage backend (sqlite, mysql, mongo, etc.)
+# =============================================================================
+# chat_history: [DEPRECATED, T4.10] — removed from the shipped default.
+# core/memory/history_sqlite.py's SqliteConversationHistory (sessions.db)
+# is retired; every session is engine-managed now (engine/persistence.py's
+# engine.db). See scripts/import_sessions_db.py to migrate an existing
+# instance's sessions.db conversations into engine.db. A config.yaml that
+# still has a chat_history: section from before this change keeps parsing
+# (ChatHistoryConfig's own docstring) — it just does nothing anymore.
+
+# =============================================================================
+# Conversation History Summarizer
+# When the REPL conversation history grows long, a lightweight LLM call
+# compresses old messages into a rolling summary + reconciled fact list.
+# Summary is injected back into history; new/changed facts are saved to memory.
+# =============================================================================
+summarizer:
+  enabled: true
+
+  # trigger_mode: "context_cap" (default) fires once the working
+  # conversation window's estimated size (a chars/4 approximation — no real
+  # per-provider tokenizer is wired in) reaches context_cap_tokens, clamped
+  # to the AGENT's active model's context window (`context_length` in the
+  # `models:` registry below, else learned/discovered/profile — see
+  # models.window) — this protects against configuring a large cap and then
+  # switching to a smaller-context model at runtime. If a provider still
+  # rejects a request as too long, the turn compacts once and retries
+  # and the model's window is lowered to what the
+  # provider said. "message_count" instead
+  # fires purely on message count (summarize_every_n_messages below) —
+  # simple, but a poor proxy for actual context pressure (a few very long
+  # messages compact too late, many short ones compact for no real reason)
+  # AND rewrites history far more often than context_cap, which resets the
+  # prompt cache every time (IMPLEMENTATION_PLAN.md section 5.5).
+  trigger_mode: "context_cap" # "message_count" | "context_cap"
+  summarize_every_n_messages: 8 # compress older items exactly every N messages (trigger_mode: message_count)
+  context_cap_tokens: 6000 # estimated-token cap (trigger_mode: context_cap)
+  keep_recent_messages: 6 # keep this many recent messages untouched for context
+  save_to_memory: true # save facts and summaries to long-term memory
+
+  # Which models.registry entry backs the summarizer. Empty = the first
+  # models.registry entry (same uniform "own id, else first entry" chain
+  # every position uses — no role indirection). Takes priority over the
+  # inline `model:` block below when set.
+  model_id: ""
+
+  # Opt-in: register a summarize_session tool the agent can call on its own
+  # judgment ("this session feels cluttered") to compact right now,
+  # regardless of the configured trigger — does not change any setting.
+  # The compaction runs when the agent's current step finishes.
+  agent_tool_enabled: false
+
+  # Standing focus for every compaction: what the summary must keep. Added
+  # after (lower precedence than) a per-request focus (/compact <focus>,
+  # the tool's `focus`, the API's "instructions"), the agent spec's
+  # `compaction.instructions`, and channels.<type>.summarizer_override.
+  # instructions.
+  instructions: ""
+
+  # After a failed summarizer call, skip the next 1, 3, 7... eligible
+  # cycles (cap 32) instead of failing on every turn. The window is never
+  # cut by a failed cycle either way.
+  failure_backoff: true
+
+  # Hooks run around each compaction. "state_snapshot" re-adds live session
+  # state (pending approvals, sub-agents, scheduled wakes, facts...) right
+  # after the summary, instead of trusting the summary to carry it. Remove
+  # it to disable.
+  hooks: [state_snapshot]
+
+  # Can be a cheaper/faster model than the main orchestrator.
+  # If omitted, falls back to the main model settings above.
+  model:
+    provider: "ollama"
+    model_name: "qwen2.5:7b-instruct" # lightweight local model — was also pointed at the now-retired qwen3-coder:480b-cloud
+    temperature: 0
+    base_url: "http://localhost:11434"
+
+# =============================================================================
+# Image Tools
+# Built-in tools for reading, saving, screenshotting, and OCR-ing images.
+# read_image is always available when enabled=true.
+# =============================================================================
+image_tools:
+  enabled: false # master switch — set false to disable all image tools
+  enable_save: true # save_image: download/copy images to disk
+  enable_screenshot: true # screenshot: capture desktop screenshots (requires 'mss')
+  enable_ocr: true # extract_text: OCR text extraction (requires 'pytesseract' + Tesseract)
+  screenshot_dir: "./screenshots" # directory to auto-save screenshots
+
+# =============================================================================
+# File Ops Tools — read/write/edit/delete/move/copy/list/glob/search for code-
+# writing agents. Confined to `confine_to` by default (a list of directories —
+# ./workspace by default — relative to this instance's own directory; a path
+# is allowed if it resolves inside ANY of them). Destructive ops (write_file
+# when overwriting, edit_file, delete_file, move_file, copy_file when overwriting) require human
+# approval via the engine's approval gate before they execute.
+# read_file/list_directory/glob_files/search_files are always available and
+# never gated when enabled=true.
+# =============================================================================
+file_ops_tools:
+  enabled: true # master switch — set false to disable all file-ops tools
+  enable_write: true # write_file (create always; overwrite is gated) + make_directory
+  enable_edit: true # edit_file: exact string replacement (always gated)
+  enable_append: true # append_file: append to an existing file (not gated)
+  enable_delete: true # delete_file (always gated)
+  enable_move: true # move_file (always gated)
+  enable_copy: true # copy_file (gated only when destination already exists)
+  enable_search: true # search_files: grep-like content search
+  max_file_size_bytes: 10485760 # 10 MB cap applied to reads/searches
+  confine_to: # a path is allowed if it's inside ANY of these; each entry relative to this instance's own directory unless absolute; [] = unrestricted (not recommended)
+    - "./workspace"
+
+# =============================================================================
+# Command Tools — shell command execution (Claude Code Bash/TaskOutput/
+# TaskStop/Monitor equivalents): run_command, get_command_output,
+# kill_command, list_commands, monitor_command. The working directory
+# persists across calls per session. Every command requires human approval
+# via the engine's approval gate, EXCEPT ones where every segment matches
+# `auto_approve` (and no $(), backticks, redirection or out-of-jail path
+# appears). `deny` matches are refused outright (best-effort tripwire, not a
+# security boundary). Commands run inside `confine_to` with a scoped env
+# (no loaded secrets) unless run_command(dangerously_disable_sandbox=true),
+# which is always gated separately.
+# =============================================================================
+command_tools:
+  enabled: true # master switch — set false to disable all command tools
+  shell: "" # "" = bash if available, else /bin/sh
+  default_timeout_ms: 120000 # per foreground command (2 min)
+  max_timeout_ms: 600000 # cap on run_command(timeout_ms=...) (10 min)
+  max_output_chars: 30000 # longer output is truncated head+tail
+  enable_background: true # run_command(run_in_background=true) + get_command_output/kill_command/list_commands
+  enable_monitor: true # monitor_command: stream output lines back as messages
+  max_background_tasks: 8 # concurrently running background+monitor tasks per session
+  monitor_batch_seconds: 2.0 # monitor lines are batched into one message per window
+  monitor_max_events: 200 # max messages one monitor may send (each starts a turn)
+  confine_to: # first entry is the default working directory; relative to this instance's own directory unless absolute; [] = unrestricted
+    - "./workspace"
+  env_mode: "scoped" # "scoped" = only PATH/HOME/LANG/... + env below; "inherit" = full parent env (includes secrets)
+  env: {} # extra env vars for commands; use "secret:ENV_VAR_NAME" for sensitive values
+  auto_approve: # run without an approval prompt; token-prefix rules ("git status" matches "git status -s"; "git status:*" also accepted)
+    - "ls"
+    - "pwd"
+    - "cat"
+    - "head"
+    - "tail"
+    - "wc"
+    - "echo"
+    - "which"
+    - "grep"
+    - "rg"
+    - "git status"
+    - "git diff"
+    - "git log"
+  deny: # refused outright; a trailing * on the last token is a prefix match ("mkfs*")
+    - "sudo"
+    - "su"
+    - "rm -rf /"
+    - "rm -rf /*"
+    - "rm -rf ~"
+    - "mkfs*"
+    - "dd"
+    - "shutdown"
+    - "reboot"
+    - "halt"
+    - "poweroff"
+    - ":(){"
+  block_foreground_sleep: true # refuse `sleep N` (N >= 2) in the foreground — use background/monitor instead
+
+# =============================================================================
+# Image Generation Tools
+# Built-in tool (generate_image) backed by the image_gen_models registry above.
+# =============================================================================
+image_gen_tools:
+  enabled: false # master switch — opt-in, requires an image_gen_models.registry entry
+  model_id: "" # which image_gen_models.registry entry to use — "" = first entry
+  output_dir: "./generated_images" # directory to auto-save generated images
+  enable_save_to_disk: true # also write generated images to output_dir
+  max_images_per_call: 1 # upper bound on the `n` argument per tool call
+  return_mode: "path" # "path" (default, safe for any model) returns just the saved file path as
+    # text; "inline" also returns the image as image content — only use "inline" if the active
+    # orchestrator model (models.registry) supports image input, otherwise it 400s
+
+# =============================================================================
+# Video Generation Models
+# Register video-generation model backends here by id; reference one from
+# video_gen_tools.model_id below ("" = first entry).
+#
+# provider: "openrouter" → OpenRouter Video API (POST /api/v1/videos) — covers
+#                          26+ models incl. Google Veo, ByteDance Seedance,
+#                          Kling, Flux, RunwayML, Minimax, Grok, Alibaba Wan.
+#                          SDK: pip install openrouter  (falls back to requests)
+#                          Browse: GET https://openrouter.ai/api/v1/videos/models
+#           "openai"     → OpenAI Sora via /v1/videos/generations
+#           "google"     → Google Veo via google-genai SDK (Operation polling)
+#           anything else → generic REST (direct provider API, submit+poll).
+#                          base_url is required. Configure poll/output paths
+#                          in extra_params — see video_gen_tools.py's docstring.
+# =============================================================================
+# video_gen_models:
+#   registry:
+#     # ── OpenRouter (recommended) ───────────────────────────────────────────
+#     # Best all-rounder for image-to-video: first+last frame, audio, 4/6/8 s,
+#     # 720p–1080p, 16:9 & 9:16 — from $0.03/s at 720p.
+#     - id: "default"
+#       provider: "openrouter"
+#       model_name: "google/veo-3.1-lite"
+#       api_key: "secret:OPENROUTER_API_KEY"
+#       duration: 6
+#       aspect_ratio: "16:9"
+#       # extra_params:
+#       #   generate_audio: true
+#
+#     # Highest-quality Veo — first+last frame, audio, 4K, $0.20–$0.60/s.
+#     # - id: "veo-pro"
+#     #   provider: "openrouter"
+#     #   model_name: "google/veo-3.1"
+#     #   api_key: "secret:OPENROUTER_API_KEY"
+#     #   duration: 6
+#     #   aspect_ratio: "16:9"
+#
+#     # Budget — first+last frame, 4–15 s, up to 720p, ~$0.012/s at 480p.
+#     # - id: "seedance-budget"
+#     #   provider: "openrouter"
+#     #   model_name: "bytedance/seedance-1-5-pro"
+#     #   api_key: "secret:OPENROUTER_API_KEY"
+#     #   duration: 5
+#     #   aspect_ratio: "16:9"
+#
+#     # Long-form up to 30 s — first+last frame, up to 720p, ~$0.10/s.
+#     # - id: "seedance-long"
+#     #   provider: "openrouter"
+#     #   model_name: "bytedance/seedance-2.5"
+#     #   api_key: "secret:OPENROUTER_API_KEY"
+#     #   duration: 10
+#     #   aspect_ratio: "16:9"
+#
+#     # 4K up to 20 s — first+last frame, $0.17–$0.41/s.
+#     # - id: "flux-4k"
+#     #   provider: "openrouter"
+#     #   model_name: "black-forest-labs/flux-3-video"
+#     #   api_key: "secret:OPENROUTER_API_KEY"
+#     #   duration: 10
+#     #   aspect_ratio: "16:9"
+#
+#     # Kling via OpenRouter — first+last frame, 3–15 s, 720p, 16:9/9:16/1:1.
+#     # - id: "kling"
+#     #   provider: "openrouter"
+#     #   model_name: "kwaivgi/kling-v3.0-std"
+#     #   api_key: "secret:OPENROUTER_API_KEY"
+#     #   duration: 5
+#     #   aspect_ratio: "16:9"
+#
+#     # RunwayML via OpenRouter — first frame only, 2–10 s, 720p.
+#     # - id: "runway"
+#     #   provider: "openrouter"
+#     #   model_name: "runway/gen-4.5"
+#     #   api_key: "secret:OPENROUTER_API_KEY"
+#     #   duration: 5
+#     #   aspect_ratio: "16:9"
+#
+#     # ── OpenAI Sora (direct) ───────────────────────────────────────────────
+#     # - id: "sora"
+#     #   provider: "openai"
+#     #   model_name: "sora-preview"
+#     #   size: "1280x720"
+#     #   duration: 5
+#     #   api_key: "secret:OPENAI_API_KEY"
+#
+#     # ── Google Veo (direct via google-genai SDK) ───────────────────────────
+#     # - id: "veo-direct"
+#     #   provider: "google"
+#     #   model_name: "veo-3.0-generate-preview"
+#     #   aspect_ratio: "16:9"
+#     #   duration: 5
+#     #   api_key: "secret:GOOGLE_API_KEY"
+#
+#     # ── Kling AI (direct API — submit+poll) ───────────────────────────────
+#     # - id: "kling-direct"
+#     #   provider: "kling"
+#     #   model_name: "kling-v2-master"
+#     #   base_url: "https://api.klingai.com/v1/videos/text2video"
+#     #   api_key: "secret:KLING_API_KEY"
+#     #   extra_params:
+#     #     task_id_field: "data.task_id"
+#     #     poll_base_url: "https://api.klingai.com/v1/videos/text2video/{task_id}"
+#     #     status_field: "data.task_status"
+#     #     done_values: "succeed"
+#     #     output_url_field: "data.videos.0.url"
+#     #     continue_url: "https://api.klingai.com/v1/videos/image2video"
+#     #     aspect_ratio: "16:9"
+#
+#     # ── Luma Dream Machine (direct API) ───────────────────────────────────
+#     # - id: "luma"
+#     #   provider: "luma"
+#     #   model_name: "ray-2"
+#     #   base_url: "https://api.lumalabs.ai/dream-machine/v1/generations"
+#     #   api_key: "secret:LUMA_API_KEY"
+#     #   extra_params:
+#     #     task_id_field: "id"
+#     #     poll_base_url: "https://api.lumalabs.ai/dream-machine/v1/generations/{task_id}"
+#     #     status_field: "state"
+#     #     done_values: "completed"
+#     #     output_url_field: "assets.video"
+#
+#     # ── RunwayML Gen-4 (direct API) ───────────────────────────────────────
+#     # - id: "runway-direct"
+#     #   provider: "runway"
+#     #   model_name: "gen4_turbo"
+#     #   base_url: "https://api.runwayml.com/v1/image_to_video"
+#     #   api_key: "secret:RUNWAY_API_KEY"
+#     #   extra_params:
+#     #     task_id_field: "id"
+#     #     poll_base_url: "https://api.runwayml.com/v1/tasks/{task_id}"
+#     #     status_field: "status"
+#     #     done_values: "SUCCEEDED"
+#     #     failed_values: "FAILED,CANCELLED"
+#     #     output_url_field: "output.0"
+
+# =============================================================================
+# Video Generation Tools
+# Built-in tools (generate_video, continue_video) backed by video_gen_models.
+# =============================================================================
+video_gen_tools:
+  enabled: false              # master switch — opt-in, requires a video_gen_models.registry entry
+  model_id: ""                # which video_gen_models.registry entry to use — "" = first entry
+  output_dir: "./generated_videos"  # directory to save generated video files
+  enable_save_to_disk: true   # write videos to output_dir
+  max_duration_seconds: 20    # cap on the duration parameter per tool call
+  poll_timeout_seconds: 600   # max seconds to wait for a provider job (video gen can take 5+ min)
+  poll_interval_seconds: 10   # seconds between status poll requests
+
+# =============================================================================
+# Audio Tools
+# Built-in tools for transcription (STT), text-to-speech (TTS), save, and record.
+# =============================================================================
+audio_tools:
+  enabled: false # master switch — set false to disable all audio tools
+  enable_transcribe: true # transcribe_audio: speech-to-text (requires SpeechRecognition + pydub + ffmpeg)
+  enable_tts: true # text_to_speech: generate audio from text (requires gTTS)
+  enable_save: true # save_audio: download/copy audio files
+  enable_record: true # record_audio: record from microphone (requires sounddevice + scipy)
+  enable_play: true # play_audio: play audio through speakers
+  enable_speak: true # speak: TTS + immediate playback (agent voice)
+  audio_dir: "./audio" # directory for auto-saved audio files
+
+# =============================================================================
+# Send File Tool
+# Lets the agent deliver an arbitrary file (report, document, archive, code
+# file, data export — anything that isn't an image or audio clip, which have
+# their own dedicated tools above) to the human's channel as a downloadable
+# attachment, the same way generate_image/screenshot/text_to_speech already
+# do for their own media kinds. Respects security.file_tools_confine_to.
+# =============================================================================
+send_file_tool:
+  enabled: true # master switch — set false to disable send_file
+  max_file_size_bytes: 26214400 # 25 MB — larger files are rejected with a clear tool error
+
+# =============================================================================
+# Skills
+# Read-only knowledge documents that teach the agent how to do specific tasks.
+# Auto-discovered by scanning all directories listed in skills_dirs.
+#
+# How it works:
+#   - A compact catalog (name + description) is always injected into the system prompt.
+#   - The agent calls the `load_skill` tool to fetch full content when needed.
+#   - If prompt_skill_trigger is true, typing /skillname in a prompt auto-loads it.
+#   - always_inject lists skills whose FULL content is loaded at every startup.
+#
+# Adding a new skill: create skills/<name>/SKILL.md — no code changes needed.
+#
+# self_config_enabled also lives here (not its own section) — it's the same
+# "what capability does the agent get" concern as the rest of this block.
+# Off by default, same posture as the filesystem/Run-Command MCP tools
+# above. When on, the agent gets AGENT_SAFE self-modification tools (add a
+# model by reference, switch which model a position uses, toggle an
+# existing tool) plus add_mcp_client_live — which can register a brand-new
+# MCP server, including one with a subprocess command/args, so it always
+# requires human approval via the cross-channel guardrail
+# (engine/tool_approval.py) before taking effect, regardless of this
+# setting. self_config_always_allow lists self-config tool names that skip
+# that approval prompt entirely — empty by default, so every gated action
+# is asked about every time until you explicitly trust it.
+# =============================================================================
+skills:
+  enabled: true
+  skills_dirs:
+    - "./skills" # built-in skills folder
+    - "./.agents/skills"
+    # - "/path/to/shared/company-skills"    # add more dirs here
+  always_inject: [] # e.g. ["mysql"] to always load fully
+  prompt_skill_trigger: true # set false for API/MCP bot deployments
+  self_config_enabled: true # opt-in — see note above
+  self_config_always_allow: [] # e.g. ["add_mcp_client_live"] to stop being asked
+
+# =============================================================================
+# Task Scheduler
+# Allows the agent to schedule tasks for future execution, and backs
+# sleep_wait() (non-blocking wait/resume — see skills.self_config_enabled
+# below). The agent calls schedule_task with a description + UTC datetime;
+# at that time the task is automatically delivered back into the originating
+# session if it's still live, or run as an ephemeral turn if not.
+#
+# Pluggable backend: set backend to "sqlite" (default) or implement a custom
+# SchedulerBackend subclass for MySQL, MongoDB, or any other store.
+#
+# All times are UTC. The agent is instructed to always work in UTC.
+# =============================================================================
+scheduler:
+  enabled: true
+  backend: "sqlite"                          # "sqlite" | future: "mysql" | "mongodb"
+  db_path: "./session_db/scheduler.db"       # relative to this instance's own directory (sqlite only)
+  # connection_string: ""                    # DSN for non-sqlite backends
+  poll_interval_seconds: 15                  # how often to check for due jobs
+
+
+# =============================================================================
+# Tool policy
+# Operator overrides for core/tools/tool_policy.py's declarative tool
+# taxonomy (mode/criticality/permission). Every tool already gets a default
+# classification from a @tool_meta decorator (the 44 builtins) or a manifest
+# rule (remote MCP/worker tools) — this section only overrides specific
+# names or groups; it's optional and empty by default.
+# =============================================================================
+# =============================================================================
+# A2A tool — Agent-to-Agent protocol client
+# Lets the orchestrator discover and call any A2A-compliant remote agent.
+# Requires: pip install a2a-sdk
+# Both tools (a2a_discover_agent, a2a_call_agent) fail gracefully with a
+# clear error when the package is absent rather than preventing startup.
+# =============================================================================
+a2a_tool:
+  enabled: false
+  timeout_seconds: 60.0
+  # auth: map of base_url → "secret:ENV_NAME" for A2A servers that need
+  # a bearer token.  Issue tokens with: agento a2a token issue <name>
+  # The model never sees the token — it is resolved at call time.
+  # auth:
+  #   "http://127.0.0.1:14014": "secret:AGENT_X_A2A_TOKEN"
+
+
+tool_policy:
+  deny_unclassified: false   # true = also exclude unclassified tools from an
+                              # UNRESTRICTED session, not just a restrictive
+                              # ToolSelector (see ToolMeta.classified)
+  overrides: []
+  # overrides:
+  #   - name: send_p2p_message
+  #     permission: approval_required   # tighten the shipped no_approval default
+  #   - group: filesystem               # every tool from an mcp_clients entry
+  #     mode: rw                        # tagged group: "filesystem"
+  #     criticality: high
+  #     permission: approval_required
+  presets: {}
+
+
+# =============================================================================
+# Tools — deferred (exposure-plane) loading
+# Off by default: with `deferred.enabled: false`, every permitted tool's full
+# schema is bound every turn (today's behaviour, unchanged). Turning it on
+# keeps only `core_groups`/`always_load` tools bound and lists everything
+# else in a compact catalog block in the system prompt; the agent calls
+# load_tools(...) to bring a deferred tool's real schema into scope — which
+# becomes callable in the SAME turn, no rebuild.
+# =============================================================================
+tools:
+  deferred:
+    enabled: false
+    core_groups: ["memory", "knowledge", "utility", "skills", "sleep"]
+    always_load: []           # e.g. ["notify_user", "send_p2p_message"]
+    # Heartbeat sessions only: preloaded so a check-in doesn't spend a whole
+    # extra LLM request on load_tools() every beat.
+    heartbeat_always_load: ["list_scheduled_tasks", "list_commands", "list_agents"]
+    max_catalog_chars: 6000
+    rebind_mode: "in_turn"     # "in_turn" | "next_turn" (provider-compat escape hatch)
+
+
+# =============================================================================
+# Sub-agents
+# The spawn_agent tool: lets the agent spawn an in-process, task-scoped child
+# with a NARROWER tool grant than its own (a predicate, or an explicit tool
+# list) and get back a short report instead of forwarding a wall of context.
+# Off by default. Containment is structural: a child can only ever receive
+# tools its parent already holds, and can never spawn a grandchild (see
+# core/agent/sub_agent.py's SUBAGENT_NEVER_GRANT).
+# =============================================================================
+sub_agents:
+  enabled: false
+  max_concurrent: 3          # per-parent-session concurrency cap
+  default_max_steps: 12
+  default_timeout_s: 300
+  max_report_chars: 8000
+  allow_approvals: false     # true = a spawned sub-agent may hold approval_required tools
+
+
+# =============================================================================
+# Heartbeat
+# A fixed-cadence "system" turn loop, distinct from the scheduler above:
+# the agent wakes on its own dedicated session (never mixed into your
+# interactive history) to do routine checks, using a restricted (read-only)
+# toolset by default. Off by default — this is the primitive behind the
+# "24/7 agent" archetype.
+# =============================================================================
+heartbeat:
+  enabled: true
+  interval_seconds: 300                      # anchored to the previous fire time (drift-free)
+  prompt: |
+    Routine check-in. Review pending tasks, scheduled jobs due soon, and
+    any state needing attention. Only act or notify if something actually
+    needs it -- otherwise respond with "nothing to do". 
+  quiet_hours: []                            # e.g. ["22:00-07:00"] UTC
+  tool_scope: "full"                   # "restricted" (read-only/status tools) | "full"
+  notify_channel: ""                         # "tg-<chat_id>" pushes alerts via notify_user to that Telegram chat; empty = alerts are persisted (see GET /engine/db/notifications) but not pushed
+  # Which models.registry entry backs heartbeat turns. Empty = same
+  # effective model as agent.model_id -- usually still worth pointing at a
+  # cheap/local model explicitly, since heartbeats fire far more often
+  # than interactive turns.
+  model_id: ""
+
+  # Every heartbeat fire lands in ONE persistent session (fires don't get
+  # their own session each time) whose history is compacted by the same
+  # summarizer as any chat channel — but heartbeat fires far more often
+  # with far shorter turns than an interactive conversation, so the global
+  # summarizer: defaults above may not be the right cadence for it. This
+  # override (same shape/precedence as channels.*.summarizer_override —
+  # any field left unset inherits the global default) lets you tune it
+  # separately. Also editable at runtime via GET/PATCH
+  # /config/channels/heartbeat (admin-only, like the other channel types).
+  # summarizer_override:
+  #   summarize_every_n_messages: 4   # heartbeat turns are short; compact sooner
+  #   keep_recent_messages: 3
+  #   model_id: "fast-local"          # cheap model for compacting routine check-ins
+
+
+# =============================================================================
+# Engine — Centralized Agent Engine
+# =============================================================================
+# The engine is the core runtime that processes all messages from all channels.
+# It owns the EventBus, SessionRegistry, and Persistence layer.
+#
+# persistence_backend : "sqlite" (Phase 1). Add new backends in engine/persistence.py
+# db_path             : Path to the engine SQLite DB (relative to this instance's own directory)
+# default_user_id     : All sessions are owned by this user until auth is implemented
+# auth_token          : Optional static token for web channel auth (Phase 1)
+#                       Set to "" to disable. Override with AGENTO_AUTH_TOKEN env var.
+# =============================================================================
+engine:
+  persistence_backend: "sqlite"
+  db_path: "./memory/session_db/engine.db"
+  default_user_id: "default_user"
+  default_user_display: "Default User"
+  auth_token: ""   # set here or AGENTO_AUTH_TOKEN env var
+
+
+# =============================================================================
+# Resilience — how LLM API failures are retried
+# =============================================================================
+# A turn is retried only when the error is classified transient (backend
+# unreachable, rate limited, 5xx) and the stream produced nothing yet. Auth
+# failures, bad requests and context overflows fail immediately.
+#
+# The two layers multiply: max_attempts * (1 + provider_max_retries) requests
+# worst case — 6 with the defaults — plus the backoff sleeps. Until then the
+# user just sees a slower turn, so keep the budget modest.
+#
+# When retries are exhausted the user's message STAYS in history and an
+# "[LLM API ERROR — ...]" note is recorded next to it, so the agent knows what
+# failed and can answer the original request on the next turn.
+# =============================================================================
+resilience:
+  enabled: true
+  max_attempts: 3               # turn-level attempts, including the first (1 = off)
+  backoff_seconds: [2, 5, 15]   # last value repeats if max_attempts is longer
+  request_timeout_seconds: 60   # per provider request
+  provider_max_retries: 1       # in-SDK retries per request (0 = off)
+
+
+# =============================================================================
+# Identity — cross-channel user resolution + the admin API token
+# =============================================================================
+# admin_token gates every config-mutating API route (/config/*, /engine/*,
+# /env/*, /tools/*, PATCH /logs/level) — core/config/mutation_policy.py,
+# api/server.py's require_admin dependency. An instance with none configured
+# is LOCKED OUT of its own admin API (empty means "not generated," never
+# "auth disabled"), so `agento --init` generates one automatically into this
+# instance's secrets.env and prints it once — this reference just points at
+# where that lives. Never put the literal token here; it's always resolved
+# through the secrets store, same convention as every other credential.
+# =============================================================================
+identity:
+  single_user_mode: true         # collapses every channel to default_user_id below
+  admin_token: "secret:AGENTO_ADMIN_TOKEN"   # generated by `agento --init` — see note above
+
+
+# =============================================================================
+# Node — stable identity within a multi-PC agent topology (optional).
+# Leave commented out for a standalone single-instance setup like this
+# template ships as. If left unset, node_id regenerates fresh via uuid4()
+# on every process start, which is fine for a standalone node but matters
+# once other nodes reference this one by id in a mesh/hierarchy — see
+# core/config/config_loader.py's own note in the Node section.
+# =============================================================================
+# node:
+#   role: "standalone"       # "standalone" | "orchestrator" | "worker" | "peer" — metadata only
+#   node_id: "<generate one, e.g. `python3 -c \"import uuid; print(uuid.uuid4().hex[:16])\"`>"
+
+
+# =============================================================================
+# Security — network exposure and subprocess isolation posture
+# =============================================================================
+security:
+  bind_host: "0.0.0.0"   # set "0.0.0.0" only if you intend to expose this beyond localhost
+  cors_allow_origins:
+    - "http://localhost:14014"
+    - "http://127.0.0.1:14014"
+  # "scoped" (default): stdio MCP subprocesses (worker_agents, mcp_clients)
+  # get only PATH/SYSTEMROOT + whatever their own env: block declares — not
+  # your loaded API keys/tokens. "inherit" restores the old full-environment
+  # behavior, for trusted local dev only.
+  mcp_subprocess_env_mode: "scoped"
+  file_tools_confine_to: ""   # confine read_image_file/save_image_to_disk (+ audio equivalents) to this dir; "" = unrestricted
+  redact_secrets_in_logs: true
+
+
+# =============================================================================
+# Media — where inbound/outbound channel files (images, audio, documents)
+# are stored, and how long a signed /media/{id} download link stays valid.
+# =============================================================================
+media:
+  storage_dir: "./workspace/media"   # relative to this instance's own directory
+  url_token_ttl_seconds: 86400
+  # public_base_url: ""   # OPTIONAL override (a fixed domain / reverse proxy).
+  #   Leave unset: links are then resolved per-send from the live tunnel URL,
+  #   else the address the web server actually bound. A hardcoded value here
+  #   wins over that and goes stale as soon as the real address changes.
+
+
+# =============================================================================
+# Pairing — mobile-device pairing (QR code / manual code) for a companion
+# mobile app. Disabled by default — opt-in, like channels.network below.
+# Mints short-lived, single-use codes that a mobile app exchanges for its
+# own long-lived, revocable device token; never exposes identity.admin_token
+# to a paired device. See core/pairing/.
+# =============================================================================
+pairing:
+  enabled: true
+  pairing_code_ttl_seconds: 300   # how long a generated QR/code stays valid
+  device_token_ttl_days: 0        # 0 = device tokens never expire on their own (revoke instead)
+  signing_secret: "secret:AGENTO_PAIRING_SIGNING_SECRET"   # generated by `agento --init`
+
+
+# =============================================================================
+# Channels — Enable/Disable Each Interface Channel
+# =============================================================================
+# Each channel can be independently toggled. All run in the same process
+# under a single `agento` command.
+#
+# web:      FastAPI WebSocket (ws://localhost:8000/engine/ws/{channel_id})
+#           Supports multi-tab — all tabs on same channel_id get all events.
+# cli:      Interactive stdin/stdout (the terminal you run `agento` in)
+# mcp:      FastMCP server — parent agents (Claude Desktop, Cursor) connect here
+# telegram: Telegram bot (long-poll). Set TELEGRAM_BOT_TOKEN env var.
+# discord:  Discord bot (gateway). Set DISCORD_BOT_TOKEN env var.
+# network:  P2P local agent network (ngrok tunnel). Set NGROK_AUTHTOKEN env var.
+# =============================================================================
+channels:
+  web:
+    enabled: true
+    port: 14014 # bind port for the REST/WebSocket API server
+
+  cli:
+    enabled: true       # set to false for headless/server deployments
+    tui: true           # set to false for plain ANSI line-by-line output
+    log_file: ""        # empty = auto: .agents/logs/agento_tui.log
+
+  # MCP server mode: exposes the full orchestrator as MCP tools that other
+  # agents or clients (Claude Desktop, Cursor, other agento instances) can
+  # connect to.
+  mcp:
+    enabled: true
+    name: "agent-orchestrator" # MCP server identity name
+    host: "127.0.0.1" # bind host for SSE/HTTP transports
+    port: 14014 # bind port for SSE/HTTP transports -- NOT 8000, that's channels.web's port; running both on the same port crashes the whole process
+    log_dir: "./logs/mcp" # directory for MCP server + job logs
+    default_progress:
+      "summary" # progress streaming level: "none" | "summary" | "full"
+      # none    — only return final answer
+      # summary — stream tool call names + success/failure
+      # full    — stream everything (tool args, results, LLM text)
+
+  telegram:
+    enabled: true      # set to true and add TELEGRAM_BOT_TOKEN to secrets.env
+    bot_token: ""       # or set TELEGRAM_BOT_TOKEN env var
+    poll_interval_seconds: 1.0
+    # allowed_chat_ids: []               # SECURITY: empty = fails closed, bot never starts
+    # allowed_chat_ids: ["123456789"]    # only these chat_ids get agent access
+    allowed_chat_ids: ["all"]          # OPEN ACCESS — every Telegram user who messages
+    #                                    # this bot gets full agent access (tools, memory,
+    #                                    # MCP). Only for a bot only you can reach.
+
+  discord:
+    enabled: true      # set to true and add DISCORD_BOT_TOKEN to secrets.env
+    bot_token: ""       # or set DISCORD_BOT_TOKEN env var
+    guild_ids: []       # empty = all guilds; restrict by adding guild snowflake IDs
+    # owner_ids: []                      # SECURITY: empty = fails closed, bot never starts
+    # owner_ids: [111111111111111111]    # only these Discord user IDs get agent access
+    # owner_ids: ["all"]                 # OPEN ACCESS — every Discord user who messages
+    #                                    # this bot gets full agent access (tools, memory,
+    #                                    # MCP). Only for a bot only you can reach.
+    #
+    # Every channel type above (web/cli/mcp/telegram/discord) accepts an
+    # optional summarizer_override: block that wins over the global
+    # summarizer: settings above, for every session on that channel type —
+    # e.g. Discord sessions might want tighter compaction than the web UI.
+    # Any field left unset here inherits the global default. Also editable
+    # at runtime via GET/PATCH /config/channels/{channel_type} (admin-only —
+    # unlike the global summarizer.* settings, a per-channel-type override
+    # is not agent-self-patchable).
+    # summarizer_override:
+    #   trigger_mode: "context_cap"
+    #   context_cap_tokens: 3000
+    #   keep_recent_messages: 4
+    #   model_id: "fast-local"
+
+  # P2P local agent network channel (docs/newtwork-idea.md). Unlike every
+  # other channel above, this defaults disabled even at the dataclass level:
+  # enabling it opens an ngrok tunnel and starts accepting connection
+  # requests from other agents on the internet.
+  network:
+    enabled: true
+    ngrok_authtoken: "secret:NGROK_AUTHTOKEN"   # or set NGROK_AUTHTOKEN env var
+
+  # A2A server channel — makes this instance callable by other A2A agents.
+  # Disabled by default (opt-in). When enabled:
+  #   • GET  /.well-known/agent-card.json          public A2A discovery card
+  #   • POST /a2a                                  JSON-RPC endpoint (requires auth)
+  #   • GET  /oauth/.well-known/openid-configuration  OAuth2 discovery (public)
+  #   • GET  /oauth/jwks.json                      Ed25519 public key (public)
+  #   • POST /oauth/register                       RFC 7591 Dynamic Client Registration
+  #   • POST /oauth/token                          client_credentials grant → JWT (1 hr)
+  #
+  # Connection flow (OAuth2, automated):
+  #   Remote agent  → POST /oauth/register (self-registers)
+  #   Operator      → agento a2a connections list / approve <id>
+  #   Remote agent  → POST /oauth/token → short-lived JWT → calls /a2a
+  #
+  # Static tokens (manual, fallback):
+  #   agento a2a token issue <name>   /   agento a2a token list
+  #
+  # Enabling this auto-adds 'api_key' and 'a2a_jwt' authenticators (if absent)
+  # and creates the role below (if not in auth.roles).
+  a2a:
+    enabled: false
+    # public_url: ""          # URL advertised in the card; empty = auto-detect
+    # progress: summary       # "summary" = [tool_call] WORKING events; "none" = silent
+    # role: a2a_agent         # role for all A2A callers; auto-created with
+    #                         # scopes=[chat], memory=private, rate_per_minute=30
+    # auto_approve: false     # approve DCR requests automatically (skip human gate)
+    #                         # set true only in trusted private networks
+    # auto_connect_back: true # after approving an inbound request, register ourselves
+    #                         # as a client on the caller (bidirectional auth)
+    # skills:
+    #   - id: general
+    #     name: General Assistant
+    #     description: Answer questions and run tasks via the engine
+    #     tags: [reasoning]
+    #     examples:
+    #       - "Summarise these files"
+    #       - "What tools are available?"

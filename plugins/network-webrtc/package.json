@@ -1,0 +1,26 @@
+{
+  "name": "@agento/network-webrtc",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "OneAgento plugin: direct WebRTC connections between agents (P2P over a data channel), with connection codes",
+  "keywords": [
+    "agento-plugin"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@agento/config": "*",
+    "@agento/engine": "*",
+    "@agento/p2p": "*",
+    "node-datachannel": "^0.33.7",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@agento/testkit": "*"
+  }
+}

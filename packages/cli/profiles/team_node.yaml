@@ -1,0 +1,9 @@
+# team_node — one agent in a team of agents that talk to each other. The public listener
+# carries agent-to-agent traffic; the operator API stays local.
+server:
+  host: 127.0.0.1
+  public:
+    enabled: true
+locks:
+  - "storage.**"
+  - "plugins"

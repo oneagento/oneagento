@@ -1,0 +1,83 @@
+# Changelog
+
+What changes for people who use OneAgento. The format follows [Keep a Changelog](https://keepachangelog.com), and
+versions follow [Semantic Versioning](https://semver.org).
+
+## Unreleased
+
+The first release of OneAgento, the successor of the Python AgentO, rebuilt for Node.js. The command, `agento.yaml` and the
+`.agento` folder keep their names.
+
+### What it can do
+
+- **One configuration for every kind of agent:** profiles for a private assistant, a public chatbot, a server bot, a sandbox
+  and a team member. Most settings can change while it runs, and a profile can lock them.
+- **Ways in:** terminal, a full-screen terminal app, HTTP, WebSocket, Telegram, Discord, MCP, A2A and P2P.
+- **Tools:** files, shell, web checks, memory, knowledge bases, schedules, alerts, sub-agents, skills and MCP servers.
+  Pictures, speech, video, the desktop and social sources come as plugins.
+- **Safe by default:** risky calls ask first, outside text gets reading tools only, private network addresses are blocked, and
+  dangerous combinations of settings refuse to start.
+- **Keeps going:** conversations, approvals and waiting work survive a restart. It runs as one process with SQLite, or as
+  several with Postgres and Redis.
+- **Checks:** `agento doctor`, `agento validate`, `agento security check`, and `agento eval` for your own test cases.
+
+### Good to know
+
+- A tool call with a parameter the tool does not have still runs, and the agent is told what was left out. If the call needs
+  your approval, it goes back to the agent to be corrected first, so you approve what will really happen.
+- MCP servers connect side by side. When two offer a tool with the same name, the first in the settings provides it.
+- An approval is for the tool of the server you were asked about. If another server has that tool name by the time you answer,
+  nothing runs and you are asked again.
+- Two Docker images: the core, and a full one with every plugin a server can use. Both run with a read-only system and
+  without privileges, and `agento` is a command in them.
+- Runs on Node.js 22.18, 24 and 26. The Docker images use 26.
+- `SECURITY.md` says how to report a vulnerability, and each release lists all its parts with versions and licences (SBOM).
+- Three complete setups for Docker Compose in `deploy/`: with Ollama, for a website behind Caddy, and with Postgres. Settings
+  and agent texts may be mounted for reading only.
+- Only one agent runs on a data folder, also when two containers share it. A folder the agent may not write to is
+  explained instead of ending in an error trace.
+- `agento plugin add` installs OneAgento's own plugins in the version of your OneAgento. After an upgrade, `agento doctor` names a
+  plugin that was left behind, and `agento plugin add` updates it. Adding a second plugin to an instance no longer fails.
+- Outside content, and visitors who are not trusted, cannot make the conversation switch to another agent.
+- Other agents, API keys and visitors cannot have files of the workspace read to them. An agent that should answer from its
+  files needs `trust: { untrusted_tools: { groups: [file_ops], modes: [r] } }`.
+- `/health` tells you when an agent's instruction names a tool that is not installed, or workers that are not connected.
+- A sub-agent that ran out of time stays stopped: an approval that comes later runs nothing. A sub-agent never gets the tool that
+  switches agents, and a named worker can take new work after its last question went unanswered.
+- When tools are loaded on demand (`tools.deferred`), sub-agents and agents with their own list of tools see all of their tools.
+  Before, they saw only the basic ones and could not load the rest. Tools in an agent's `tools.always` are always shown to it.
+- A tool that refuses or cannot do what it was asked is now recorded as failed, with the reason, not as done. This also covers a task
+  that another agent (A2A) failed or refused.
+- An MCP tool that calls itself both read-only and destructive asks first.
+- When the agent wants to move a file onto one that exists, the question says that it will be replaced.
+- `egress.allow_hosts` also takes ranges of addresses, such as `10.0.0.0/8`.
+- The agent asks before it opens a web address, because an address can carry data out: checking a site (`http_check`), a picture or
+  sound from a link, looking up another agent, and pages through the MCP rules `fetch`. Sites in `egress.auto_approve`, such as
+  `status.example.com` or `*.example.com`, need no question. Add the ones that schedules or the heartbeat watch. Files you
+  attach work as before. For outside callers, a link to a site that is not listed is refused.
+- A search with a pattern that would take forever ends with an error after 5 seconds, and nothing else has to wait for it.
+  This covers searching files, finding files by name, and filtering the output of a background command.
+- Shell commands with several wildcards in one name, `**`, or wildcards in more than two folders of a path now ask first.
+- The licence is MIT.
+- `/link` in a chat says "now linked to your account" only when the chat really speaks as you from then on. Otherwise it says
+  which setting is missing.
+- Links to files also work when the key that signs them cannot be stored; they then end when OneAgento stops, and `/health` says so.
+- `agento migrate config` keeps every tool an agent had through several levels of `extends`, its MCP servers included.
+
+- Settings from the environment: `AGENTO__PROFILE` chooses the profile, a variable for one setting wins over one for its whole
+  section, names of environment variables for MCP servers keep their capitals, text that looks like a number stays text where
+  text is expected, and a problem names the variable it comes from.
+- Debug captures of model calls also hold the request of a call that failed, and no pictures.
+- The model picker shows the context size of well-known models whose provider does not say it.
+
+### Coming from the Python version
+
+`agento migrate config` and `agento migrate import` bring settings and data across; see the guide
+*Move from the Python version*. The report names settings that still point into the Python folder. Different on purpose:
+
+- A chat bot that would answer everyone as you does not start.
+- Other agents' requests are treated as outside text. Python trusted them.
+- Tools of MCP servers that are not marked as only reading ask first, until you trust the server.
+- P2P is encrypted between two Node agents. Python agents, which send plain text, need your permission.
+- Webhooks must be signed.
+- Secrets are named in the settings, never written there. `${VAR}` in settings is not supported.

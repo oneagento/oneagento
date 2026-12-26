@@ -1,0 +1,23 @@
+{
+  "name": "@agento/memory",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@agento/config": "*",
+    "@agento/contracts": "*",
+    "@agento/kernel": "*",
+    "@agento/llm": "*",
+    "@agento/store": "*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@agento/testkit": "*"
+  }
+}

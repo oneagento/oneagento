@@ -1,0 +1,110 @@
+import { hasScope, newId } from '@agento/contracts';
+import type { Clock, Principal } from '@agento/contracts';
+import type { ConversationStore, PendingCall, PendingCalls } from '@agento/store';
+import type { ApprovalGate, ApprovalRequest } from './pipeline.ts';
+
+export type ApprovalDecision = 'approve_once' | 'approve_session' | 'deny';
+
+export class ApprovalError extends Error {
+  readonly code: 'not_found' | 'forbidden' | 'already_resolved';
+  constructor(code: ApprovalError['code'], message: string) {
+    super(message);
+    this.name = 'ApprovalError';
+    this.code = code;
+  }
+}
+
+const grantKey = (tool: string, source: string) => `${source} ${tool}`;
+
+export interface ApprovalDeps {
+  pending: PendingCalls;
+  store: ConversationStore;
+  clock: Clock;
+  /** Hands the decision to the session, which runs the approved call in order with everything else. */
+  submit(sessionId: string, command: { t: 'approval_resolved'; approvalId: string; decision: ApprovalDecision | 'expired'; by?: string; note?: string }): Promise<void>;
+  /** How long a request waits before it expires. Unset = never. */
+  ttlMs?: number;
+}
+
+/**
+ * Approval requests are stored, so a restart does not lose them. "Approve for this session"
+ * grants live in memory only and reset on restart, by design.
+ */
+export class ApprovalService implements ApprovalGate {
+  private readonly deps: ApprovalDeps;
+  private readonly sessionGrants = new Map<string, Set<string>>();
+  constructor(deps: ApprovalDeps) {
+    this.deps = deps;
+  }
+
+  isGranted(sessionId: string, tool: string, _args: unknown, source: string): boolean {
+    return this.sessionGrants.get(sessionId)?.has(grantKey(tool, source)) ?? false;
+  }
+
+  /** For this provider's tool only: another MCP server with a tool of the same name asks again. */
+  grantForSession(sessionId: string, tool: string, source: string): void {
+    let set = this.sessionGrants.get(sessionId);
+    if (!set) this.sessionGrants.set(sessionId, (set = new Set()));
+    set.add(grantKey(tool, source));
+  }
+
+  forgetSession(sessionId: string): void {
+    this.sessionGrants.delete(sessionId);
+  }
+
+  /** Called by the tool pipeline when a call needs a human decision. */
+  async request(request: ApprovalRequest): Promise<{ approvalId: string; expiresAt?: number }> {
+    const now = this.deps.clock.now();
+    const approvalId = newId('apr', now);
+    const expiresAt = this.deps.ttlMs ? now + this.deps.ttlMs : undefined;
+    await this.deps.pending.register({
+      sessionId: request.sessionId, callId: request.callId, turnId: request.turnId, tool: request.tool, source: request.source, kind: 'approval', ref: approvalId, suspend: true,
+      args: request.args, preview: request.preview, principal: request.principal, trust: request.trust, ...(expiresAt ? { expiresAt } : {}),
+    });
+    return { approvalId, ...(expiresAt ? { expiresAt } : {}) };
+  }
+
+  /** Open requests the caller may answer. */
+  async list(by: Principal, sessionId?: string): Promise<PendingCall[]> {
+    const waiting = await this.deps.pending.waiting({ kind: 'approval', ...(sessionId ? { sessionId } : {}) });
+    const out: PendingCall[] = [];
+    for (const p of waiting) if (await this.mayResolve(by, p.sessionId)) out.push(p);
+    return out;
+  }
+
+  /**
+   * Records a human decision. The caller needs the `approvals:resolve` scope and must own
+   * the session (or hold `sessions:all`). The approved call itself runs inside the session.
+   */
+  async resolve(given: string, decision: ApprovalDecision, by: Principal, note?: string): Promise<void> {
+    const approvalId = await this.fullId(given, by);
+    const call = await this.deps.pending.byRef(approvalId);
+    if (!call || call.kind !== 'approval') throw new ApprovalError('not_found', 'no such approval request');
+    if (!(await this.mayResolve(by, call.sessionId))) throw new ApprovalError('forbidden', 'you may not answer this approval request');
+    if (call.status !== 'waiting') throw new ApprovalError('already_resolved', 'this approval request was already answered');
+    await this.deps.submit(call.sessionId, { t: 'approval_resolved', approvalId, decision, by: by.id, ...(note && decision === 'deny' ? { note } : {}) });
+  }
+
+  /**
+   * The event's `shortId` (the id's last characters) is enough to answer with, when it
+   * matches exactly one open request the caller may answer. Anything else is taken as a full id.
+   */
+  private async fullId(id: string, by: Principal): Promise<string> {
+    if (id.length > 12 || id.includes('_')) return id;
+    const matches = (await this.list(by)).filter((p) => p.ref.endsWith(id));
+    return matches.length === 1 ? (matches[0] as PendingCall).ref : id;
+  }
+
+  /** Expires requests past their deadline. Returns how many. Called by housekeeping. */
+  async expireDue(): Promise<number> {
+    const due = (await this.deps.pending.due()).filter((p) => p.kind === 'approval');
+    for (const p of due) await this.deps.submit(p.sessionId, { t: 'approval_resolved', approvalId: p.ref, decision: 'expired' });
+    return due.length;
+  }
+
+  private async mayResolve(by: Principal, sessionId: string): Promise<boolean> {
+    if (!hasScope(by, 'approvals:resolve')) return false;
+    if (hasScope(by, 'sessions:all')) return true;
+    return (await this.deps.store.getOwnedSession(sessionId, by.userId)) !== undefined;
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "@agento/tools-desktop",
+  "version": "0.0.0",
+  "private": true,
+  "description": "agento plugin: screenshot, record and play audio, and speak out loud on this computer (desktop mode only; never in a server image).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "agento-plugin"
+  ],
+  "dependencies": {
+    "@agento/config": "*",
+    "@agento/contracts": "*",
+    "@agento/engine": "*",
+    "@agento/kernel": "*",
+    "@agento/llm": "*",
+    "@agento/store": "*",
+    "@agento/tools-core": "*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@agento/testkit": "*"
+  }
+}

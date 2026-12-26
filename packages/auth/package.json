@@ -1,0 +1,23 @@
+{
+  "name": "@agento/auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@agento/config": "*",
+    "@agento/contracts": "*",
+    "@agento/kernel": "*",
+    "@agento/store": "*",
+    "jose": "^6.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@agento/testkit": "*"
+  }
+}

@@ -1,0 +1,54 @@
+# A server bot that keeps its data in Postgres, with pgvector for search by meaning.
+# Runs the agent in examples/server-bot.
+#
+# 1. Write a file .env next to this one:
+#      PG_PASSWORD=<a long random password: openssl rand -hex 24>
+#      MONITORING_HOOK=<another one; your monitoring signs its events with it>
+#      OPENROUTER_API_KEY=<your key>
+# 2. docker compose up -d --build
+#
+# Back up both: `docker compose exec postgres pg_dump -U agento agento`, and the volume agento-data,
+# which holds the keys and the files.
+name: agento-postgres
+
+services:
+  agento:
+    build: { context: ../.. }
+    image: agento:dev
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:14014:14014"
+    environment:
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:?write it in .env}"
+      MONITORING_HOOK: "${MONITORING_HOOK:?write it in .env}"
+      PG_PASSWORD: "${PG_PASSWORD:?write it in .env}"
+      AGENTO__STORAGE__DSN: "postgres://agento:$${secret:PG_PASSWORD}@postgres:5432/agento"
+    volumes:
+      - agento-data:/data
+      - ../../examples/server-bot/agento.yaml:/data/agento.yaml:ro
+      - ../../examples/server-bot/agents:/data/agents:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  postgres:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agento
+      POSTGRES_DB: agento
+      POSTGRES_PASSWORD: "${PG_PASSWORD}"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    shm_size: 256m
+    healthcheck:
+      test: [CMD, pg_isready, -U, agento]
+      interval: 5s
+      retries: 20
+
+volumes:
+  agento-data:
+  postgres:

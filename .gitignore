@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*
+secrets.env
+.agento/
+*.log
+.npm-cache/
+
+# Agent worktrees (local only)
+.claude/worktrees/
+reports/
+.stryker-tmp/
+site/.vitepress/cache/

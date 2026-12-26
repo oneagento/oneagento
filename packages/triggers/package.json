@@ -1,0 +1,26 @@
+{
+  "name": "@agento/triggers",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@agento/auth": "*",
+    "@agento/config": "*",
+    "@agento/contracts": "*",
+    "@agento/engine": "*",
+    "@agento/kernel": "*",
+    "@agento/server": "*",
+    "@agento/store": "*",
+    "croner": "^11.2.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@agento/testkit": "*"
+  }
+}

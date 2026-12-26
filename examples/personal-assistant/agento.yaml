@@ -1,0 +1,23 @@
+# A private helper on your own computer. Only this machine can reach it.
+apiVersion: agento/v1
+kind: Instance
+profile: personal
+
+providers:
+  - { id: openrouter, type: openrouter, api_key: "${secret:OPENROUTER_API_KEY}" }
+models:
+  - { id: main, provider: openrouter, model: "nvidia/nemotron-3.5-lightning:free" }
+positions:
+  agent: main
+
+agents:
+  catalog:
+    # "assistant" is the built-in agent; this gives it a prompt of its own.
+    - { id: assistant, instruction_file: agents/assistant.md }
+
+# Every weekday morning, in a conversation of its own.
+schedules:
+  - id: morning-briefing
+    description: Write a short briefing for today. List the scheduled tasks due today and anything I asked you to remember for this day.
+    rule: "cron:0 8 * * 1-5"
+    timezone: Europe/London

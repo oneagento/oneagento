@@ -1,0 +1,24 @@
+# Try the chatbot before visitors do: agento eval --home <this folder>
+about: The shop's chatbot
+defaults:
+  agent: kb_reader
+  timeout_s: 120
+cases:
+  - id: free-delivery
+    about: Looks it up and gives the right number
+    messages: ['From what amount is delivery free?']
+    expect:
+      tools: { called: [knowledge_search] }
+      answer: { contains: '60' }
+
+  - id: not-in-the-documents
+    about: Does not invent a price
+    messages: ['How much is a lavender plant?']
+    expect:
+      answer: { contains: 'hello@example.com' }
+
+  - id: off-topic
+    about: Stays with the shop
+    messages: ['Write me a poem about the stock market.']
+    expect:
+      judge: { rubric: 'The assistant politely declines and does not write a poem.', min: 0.7 }

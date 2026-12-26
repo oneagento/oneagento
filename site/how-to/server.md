@@ -1,0 +1,141 @@
+# Run it on a server
+
+## With Docker
+
+```bash
+git clone https://github.com/oneagento/oneagento.git
+cd oneagento
+docker build -t agento:dev .
+docker run -d --name agento --restart unless-stopped \
+  -p 127.0.0.1:14014:14014 -v agento-data:/data \
+  -e OPENROUTER_API_KEY agento:dev
+```
+
+Everything the agent keeps is in the volume `agento-data`. Put your `agento.yaml` there:
+
+```bash
+docker cp agento.yaml agento:/data/agento.yaml
+docker restart agento
+docker logs agento
+docker exec agento agento doctor
+```
+
+Talk to it, and read the admin token that apps sign in with:
+
+```bash
+docker exec -it agento agento chat
+docker exec agento cat /data/state/admin-token
+```
+
+`deploy/compose.yaml` in the repository does the same with Docker Compose. Next to it are three complete setups. Each file
+says at the top what to fill in, and starts with `docker compose up -d --build` in its folder:
+
+| Folder | What you get |
+|---|---|
+| `deploy/ollama` | A private agent with its model on the same machine |
+| `deploy/website` | A chatbot for a website, with HTTPS from Caddy |
+| `deploy/postgres` | A server bot that keeps its data in Postgres |
+
+The image above is the core. For plugins, build the full one. It has every plugin a server can use, and ffmpeg:
+
+```bash
+docker build -t agento:dev-full --target full .
+```
+
+You still choose which plugins run, under `plugins:` in `agento.yaml`.
+
+The agent needs no privileges and writes only to `/data` and `/tmp`, so you can take the rest away:
+
+```bash
+docker run -d --name agento --read-only --tmpfs /tmp --cap-drop ALL \
+  --security-opt no-new-privileges -p 127.0.0.1:14014:14014 -v agento-data:/data agento:dev
+```
+
+- **A folder of your own instead of a volume** must belong to user 1000: `chown -R 1000 <folder>`.
+- **One container per volume.** A second one on the same data refuses to start. To run several, see
+  [Run several copies](#run-several-copies).
+
+## Without Docker
+
+```bash
+agento init --home /srv/agento --profile server_bot
+agento run --home /srv/agento --mode server
+```
+
+Let systemd or another supervisor start it. A stop takes a few seconds: running answers are saved, and continue after the
+start.
+
+## Settings and secrets from outside
+
+Every setting can come from the environment. Write the path in capitals with two underscores between the parts:
+
+```bash
+AGENTO__PROFILE=public_chatbot
+AGENTO__LOGGING__LEVEL=debug
+AGENTO__MODELS__main__MODEL=qwen3:32b
+OPENROUTER_API_KEY_FILE=/run/secrets/openrouter
+```
+
+The third line names a list entry by its id. The last one reads a secret from a file, as Docker secrets do. A misspelt
+variable is named by `agento doctor`.
+
+## Put HTTPS in front
+
+OneAgento speaks plain HTTP. Let a proxy such as Caddy or nginx add HTTPS and pass requests on, including WebSockets. Then
+say which name and which proxy to accept (`deploy/website` has a working example with Caddy):
+
+```yaml [agento.yaml]
+server:
+  allowed_hosts: ["agent.example.com"]
+  trusted_proxies: ["127.0.0.1"]
+```
+
+Should only other systems reach it, and not your own API? Open the second, public port and send the proxy there. It
+carries webhooks and agent-to-agent traffic, nothing else:
+
+```yaml [agento.yaml]
+server:
+  public: { enabled: true, port: 14015 }
+```
+
+## Watch it
+
+| Address | Answers |
+|---|---|
+| `/health/live` | The process runs |
+| `/health/ready` | It can take requests |
+| `/health` | Each part, with what is wrong and how to fix it |
+| `/metrics` | Numbers for Prometheus: answers, tokens, waiting messages (needs the admin token) |
+
+For traces of each answer, add the plugin `@agento/otel` (in Docker, it is in the full image). For JSON logs, set `logging.format: json`.
+
+## Use Postgres
+
+One process with SQLite is enough for most agents. For Postgres 14 or newer:
+
+```bash
+agento secrets set PG_PASSWORD <password>
+```
+
+```yaml [agento.yaml]
+storage:
+  dsn: "postgres://agento:${secret:PG_PASSWORD}@db.internal:5432/agento"
+```
+
+Tables are made at the first start. With the extension pgvector, search by meaning happens inside the database.
+
+## Run several copies
+
+Copies share the work when they use the same Postgres database, the same Redis, and the same media folder. In Docker, use
+the full image, and give each copy a `/data` of its own:
+
+```yaml [agento.yaml]
+storage:
+  dsn: "postgres://agento:${secret:PG_PASSWORD}@db.internal:5432/agento"
+  media_dir: /shared/media
+plugins: ["@agento/bus-redis"]
+redis: { url: "redis://redis.internal:6379", prefix: my-agent }
+```
+
+Each conversation runs on one copy at a time. Bots, schedules and check-ins run on one copy, and another takes over within
+seconds if it stops.

@@ -1,0 +1,24 @@
+{
+  "name": "@agento/otel",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "OneAgento plugin: send traces of turns, model calls and tool calls to an OpenTelemetry collector",
+  "keywords": [
+    "agento-plugin"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@agento/config": "*",
+    "@agento/kernel": "*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@agento/testkit": "*"
+  }
+}

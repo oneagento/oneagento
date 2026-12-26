@@ -1,0 +1,31 @@
+# Dependency updates (spec 12 SEC-V08). Minor and patch bumps are grouped so
+# they arrive as one weekly PR; majors come one by one, since they may break an API.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: weekly
+    groups:
+      docs:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker-compose
+    directories: [/deploy/ollama, /deploy/website, /deploy/postgres]
+    schedule:
+      interval: weekly

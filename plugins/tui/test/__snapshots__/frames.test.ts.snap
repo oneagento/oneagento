@@ -1,0 +1,109 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`frames > a conversation with a tool that waits for approval 1`] = `
+" OneAgento  port 1                                 ● IDLE                                  12:34:56
+ Model   : main (openrouter/free-model)                           ╭────────────────────────────────╮
+ Tools   : 3                                                      │ ● IDLE                         │
+ ────────────────────────────────────────────────────────         │ OneAgento                      │
+ Type your goal and press Enter to submit.                        │ Model     main                 │
+ F3 for help · F2 to clear log · Ctrl+C to quit                   │ (openrouter/free-model)        │
+                                                                  │ Session   ses_new              │
+ ▶ You                                                            │ Turns     0                    │
+ tidy up                                                          │ Tokens    0                    │
+ ────────────────────────────────────────────────────────         │ Workers   none                 │
+ ╭──────────────────────────────────────────────────────────────╮ │ MCP       files                │
+ │ ⚠ Approval needed  tool=delete_file  risk=high               │ │ Alerts    0                    │
+ │ {"file_path":"old.txt"}                                      │ │ Schedules 0                    │
+ │ /approve ap77 once      allow this call                      │ │ Logs      ⚠ 1 warning(s)       │
+ │ /approve ap77 session   allow it for this conversation       │ │ (F4 to view)                   │
+ │ /approve ap77 deny      refuse                               │ │                                │
+ │ /approve ap77 <text>    refuse, and tell the agent what to   │ │                                │
+ │ do instead                                                   │ │                                │
+ ╰──────────────────────────────────────────────────────────────╯ │                                │
+╭────────────────────────────────────────────────────────────────╮│                                │
+│   Type a message, or / for commands                            ││                                │
+╰────────────────────────────────────────────────────────────────╯│                                │
+ ⚠ deploy waits for approval:  y once · s session · n deny · /app…╰────────────────────────────────╯
+ F2 clear · F3 help · F4 logs · F5 conversations · PgUp/PgDn scroll · Ctrl+C quit"
+`;
+
+exports[`frames > help and the command menu 1`] = `
+" OneAgento  port 1                                 ● IDLE                                  12:34:56
+                                                                  ╭────────────────────────────────╮
+                                                                  │ ● IDLE                         │
+                                                                  │ OneAgento                      │
+                                                                  │ Model     main                 │
+                                                                  │ (openrouter/free-model)        │
+                                                                  │ Session   new                  │
+                                                                  │ Turns     0                    │
+                                                                  │ Tokens    0                    │
+ ════════════════════════════════════════════════════════         │ Workers   none                 │
+ OneAgento 9.9.9 · agent assistant                                │ MCP       files                │
+ Model   : main (openrouter/free-model)                           │ Alerts    0                    │
+ Tools   : 3                                                      │ Schedules 0                    │
+ ────────────────────────────────────────────────────────         │ Logs      ⚠ 1 warning(s)       │
+ Type your goal and press Enter to submit.                        │ (F4 to view)                   │
+ F3 for help · F2 to clear log · Ctrl+C to quit                   │                                │
+┌────────────────────────────────────────────────────────────────┐│                                │
+│ /theme <dark | light | terminal | mono> — Other colours, unti… ││                                │
+└────────────────────────────────────────────────────────────────┘│                                │
+╭────────────────────────────────────────────────────────────────╮│                                │
+│ /t                                                             ││                                │
+╰────────────────────────────────────────────────────────────────╯│                                │
+ Enter submit · Shift+Enter or Alt+Enter newline · / commands     ╰────────────────────────────────╯
+ F2 clear · F3 help · F4 logs · F5 conversations · PgUp/PgDn scroll · Ctrl+C quit"
+`;
+
+exports[`frames > help and the command menu 2`] = `
+" OneAgento  port 1                                 ● IDLE                                  12:34:56
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Help                                                                                             │
+│ Keys                                                                                             │
+│   Enter            send (or accept the highlighted / menu entry)                                 │
+│   Shift+Enter      new line (also Alt+Enter, Ctrl+J; Shift+Enter needs a terminal that reports … │
+│   Up / Down        earlier messages you typed; in the / menu: move                               │
+│   Tab              accept the / menu entry   Esc  close the menu                                 │
+│   PageUp/PageDown  scroll the chat                                                               │
+│   F2 / Ctrl+L      clear the chat log        F3  this help                                       │
+│   F4               logs                      F5  your conversations                              │
+│   Ctrl+C           quit (also: quit, exit, q, /quit)                                             │
+│                                                                                                  │
+│ Commands (type / to see them all)                                                                │
+│   /new [purpose]   a new conversation        /sessions  choose one (F5)                          │
+│   /model <id>      another model for this conversation; /models lists them                       │
+│   /theme <name>     other colours: dark, light, terminal or mono                                 │
+│   /compact [focus] compact the conversation now, keeping what you name                           │
+│   /approve <id> once|session|deny|<instructions>                                                 │
+│ Esc, F3 or q closes                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ F2 clear · F3 help · F4 logs · F5 conversations · PgUp/PgDn scroll · Ctrl+C quit
+
+"
+`;
+
+exports[`frames > the start screen 1`] = `
+" OneAgento  port 1                                 ● IDLE                                  12:34:56
+                                                                  ╭────────────────────────────────╮
+                                                                  │ ● IDLE                         │
+                                                                  │ OneAgento                      │
+                                                                  │ Model     main                 │
+                                                                  │ (openrouter/free-model)        │
+                                                                  │ Session   new                  │
+                                                                  │ Turns     0                    │
+                                                                  │ Tokens    0                    │
+                                                                  │ Workers   none                 │
+                                                                  │ MCP       files                │
+                                                                  │ Alerts    0                    │
+ ════════════════════════════════════════════════════════         │ Schedules 0                    │
+ OneAgento 9.9.9 · agent assistant                                │ Logs      ⚠ 1 warning(s)       │
+ Model   : main (openrouter/free-model)                           │ (F4 to view)                   │
+ Tools   : 3                                                      │                                │
+ ────────────────────────────────────────────────────────         │                                │
+ Type your goal and press Enter to submit.                        │                                │
+ F3 for help · F2 to clear log · Ctrl+C to quit                   │                                │
+╭────────────────────────────────────────────────────────────────╮│                                │
+│   Type a message, or / for commands                            ││                                │
+╰────────────────────────────────────────────────────────────────╯│                                │
+ Enter submit · Shift+Enter or Alt+Enter newline · / commands     ╰────────────────────────────────╯
+ F2 clear · F3 help · F4 logs · F5 conversations · PgUp/PgDn scroll · Ctrl+C quit"
+`;

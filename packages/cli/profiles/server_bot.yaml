@@ -1,0 +1,9 @@
+# server_bot — a 24/7 bot on a server with scheduled jobs. Local API only; operators may
+# tune it at runtime, but storage and plugins are fixed.
+server:
+  host: 127.0.0.1
+logging:
+  format: json
+locks:
+  - "storage.**"
+  - "plugins"

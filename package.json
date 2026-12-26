@@ -1,0 +1,54 @@
+{
+  "name": "oneagento",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "workspaces": [
+    "packages/*",
+    "plugins/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run && AGENTO_TEST_NATIVE=1 vitest run --retry 2",
+    "test:offline": "node tools/test/offline.mjs",
+    "coverage": "vitest run --coverage",
+    "mutation": "stryker run",
+    "layer-check": "node tools/layer-check/layer-check.mjs",
+    "check": "npm run typecheck && npm run lint && npm run layer-check && npm run test",
+    "openapi": "node packages/cli/scripts/openapi.ts && npm run docs:reference",
+    "docs:reference": "node packages/cli/scripts/reference-docs.ts",
+    "release:build": "node tools/release/build.mjs",
+    "release:smoke": "node tools/release/smoke.mjs",
+    "release:docker-smoke": "node tools/release/docker-smoke.mjs",
+    "release:compose-smoke": "node tools/release/compose-smoke.mjs",
+    "docs:install": "npm --prefix site ci",
+    "docs:dev": "npm --prefix site run dev",
+    "docs:build": "npm --prefix site run build"
+  },
+  "devDependencies": {
+    "@asyncapi/specs": "^6.11.1",
+    "@eslint/js": "^10.0.1",
+    "@seriousme/openapi-schema-validator": "^2.12.0",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "ajv": "^8.20.0",
+    "eslint": "^10.14.0",
+    "fast-check": "^5.0.1",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.72.2",
+    "vitest": "^5.1.0"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
+  }
+}

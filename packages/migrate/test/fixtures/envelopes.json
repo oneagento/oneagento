@@ -1,0 +1,223 @@
+{
+ "langchain_core": "1.5.6",
+ "human": {
+  "type": "human",
+  "data": {
+   "content": "<turn_context>\ntime: 2026-12-18 09:30 UTC\nchannel: web\n</turn_context>\n\nhello",
+   "additional_kwargs": {},
+   "response_metadata": {},
+   "type": "human",
+   "name": null,
+   "id": "m-human"
+  }
+ },
+ "ai": {
+  "type": "ai",
+  "data": {
+   "content": "Hi there",
+   "additional_kwargs": {},
+   "response_metadata": {
+    "model_name": "gpt-oss:120b",
+    "model_provider": "ollama",
+    "provider_message_id": "msg_01",
+    "done": true
+   },
+   "type": "ai",
+   "name": null,
+   "id": "m-ai",
+   "tool_calls": [],
+   "invalid_tool_calls": [],
+   "usage_metadata": {
+    "input_tokens": 10,
+    "output_tokens": 5,
+    "total_tokens": 15,
+    "input_token_details": {
+     "cache_read": 3
+    }
+   }
+  }
+ },
+ "tool_call": {
+  "type": "ai",
+  "data": {
+   "content": [
+    {
+     "type": "text",
+     "text": "Let me check."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_1",
+     "name": "read_file",
+     "input": {
+      "path": "a.txt"
+     }
+    }
+   ],
+   "additional_kwargs": {},
+   "response_metadata": {
+    "model_name": "claude-x",
+    "model_provider": "anthropic",
+    "provider_message_id": "msg_02"
+   },
+   "type": "ai",
+   "name": null,
+   "id": "m-tool-call",
+   "tool_calls": [
+    {
+     "name": "read_file",
+     "args": {
+      "path": "a.txt"
+     },
+     "id": "toolu_1",
+     "type": "tool_call"
+    }
+   ],
+   "invalid_tool_calls": [],
+   "usage_metadata": {
+    "input_tokens": 20,
+    "output_tokens": 7,
+    "total_tokens": 27
+   }
+  }
+ },
+ "tool_call_content": [
+  {
+   "name": "read_file",
+   "args": {
+    "path": "a.txt"
+   },
+   "id": "toolu_1",
+   "type": "tool_call"
+  }
+ ],
+ "tool": {
+  "type": "tool",
+  "data": {
+   "content": "file contents",
+   "additional_kwargs": {},
+   "response_metadata": {},
+   "type": "tool",
+   "name": "read_file",
+   "id": "m-tool",
+   "tool_call_id": "toolu_1",
+   "artifact": null,
+   "status": "success"
+  }
+ },
+ "tool_error": {
+  "type": "tool",
+  "data": {
+   "content": "Error: no such file",
+   "additional_kwargs": {},
+   "response_metadata": {},
+   "type": "tool",
+   "name": "read_file",
+   "id": "m-tool-err",
+   "tool_call_id": "toolu_2",
+   "artifact": null,
+   "status": "error"
+  }
+ },
+ "tool_artifact": {
+  "type": "tool",
+  "data": {
+   "content": [
+    {
+     "type": "text",
+     "text": "[Generated image: a.png (image/png)]"
+    },
+    {
+     "type": "image_url",
+     "image_url": {
+      "url": "data:image/png;base64,iVBORw0KGgo="
+     }
+    }
+   ],
+   "additional_kwargs": {},
+   "response_metadata": {},
+   "type": "tool",
+   "name": "generate_image",
+   "id": "m-tool-art",
+   "tool_call_id": "toolu_3",
+   "artifact": [
+    {
+     "base64_data": "iVBORw0KGgo=",
+     "mime_type": "image/png",
+     "file_name": "a.png",
+     "kind": "image"
+    }
+   ],
+   "status": "success"
+  }
+ },
+ "system_event": {
+  "type": "system",
+  "data": {
+   "content": "Scheduled task: water the plants",
+   "additional_kwargs": {
+    "agento_system_event": true
+   },
+   "response_metadata": {},
+   "type": "system",
+   "name": null,
+   "id": "m-sys"
+  }
+ },
+ "context_overflow": {
+  "type": "system",
+  "data": {
+   "content": "The conversation was too long for the model.",
+   "additional_kwargs": {
+    "agento_system_event": true,
+    "agento_event_kind": "context_overflow"
+   },
+   "response_metadata": {},
+   "type": "system",
+   "name": null,
+   "id": "m-overflow"
+  }
+ },
+ "summary": {
+  "type": "system",
+  "data": {
+   "content": "[Session summary] The user asked about a.txt.",
+   "additional_kwargs": {
+    "agento_system_event": true,
+    "agento_event_kind": "summary"
+   },
+   "response_metadata": {},
+   "type": "system",
+   "name": null,
+   "id": "m-summary"
+  }
+ },
+ "state_snapshot": {
+  "type": "system",
+  "data": {
+   "content": "Open tasks: none.",
+   "additional_kwargs": {
+    "agento_system_event": true,
+    "agento_event_kind": "state_snapshot"
+   },
+   "response_metadata": {},
+   "type": "system",
+   "name": null,
+   "id": "m-snap"
+  }
+ },
+ "legacy_summary": {
+  "type": "ai",
+  "data": {
+   "content": "[Session summary] Earlier we talked.",
+   "additional_kwargs": {},
+   "response_metadata": {},
+   "type": "ai",
+   "name": null,
+   "id": "m-legacy-summary",
+   "tool_calls": [],
+   "invalid_tool_calls": [],
+   "usage_metadata": null
+  }
+ }
+}

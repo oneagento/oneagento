@@ -1,0 +1,51 @@
+# A private agent with its model on the same machine: nothing you write leaves it.
+#
+#   docker compose up -d --build      the first start downloads the model (about 5 GB)
+#   docker compose exec agento agento chat
+#
+# Without a graphics card a model answers slowly. For an NVIDIA card, take the marks off below.
+name: agento-ollama
+
+services:
+  agento:
+    build: { context: ../.. }
+    image: agento:dev
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:14014:14014"
+    volumes:
+      - agento-data:/data
+      - ./agento.yaml:/data/agento.yaml:ro
+    depends_on:
+      model: { condition: service_completed_successfully }
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  ollama:
+    image: ollama/ollama:0.40.26@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
+    restart: unless-stopped
+    environment:
+      # The same number as llm.windows.ollama_context_length in agento.yaml.
+      OLLAMA_CONTEXT_LENGTH: "16384"
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: [CMD, ollama, list]
+      interval: 5s
+      retries: 20
+    # deploy:
+    #   resources: { reservations: { devices: [{ driver: nvidia, count: all, capabilities: [gpu] }] } }
+
+  # Fetches the model once, then ends.
+  model:
+    image: ollama/ollama:0.40.26@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
+    environment: { OLLAMA_HOST: "http://ollama:11434" }
+    command: [pull, "qwen3:8b"]
+    depends_on:
+      ollama: { condition: service_healthy }
+
+volumes:
+  agento-data:
+  ollama:

@@ -1,0 +1,29 @@
+{
+  "name": "@agento/tools-audio",
+  "version": "0.0.0",
+  "private": true,
+  "description": "agento plugin: speech to text and text to speech with the configured transcription and speech models; voice messages are transcribed for the agent.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "agento-plugin"
+  ],
+  "dependencies": {
+    "@agento/config": "*",
+    "@agento/contracts": "*",
+    "@agento/engine": "*",
+    "@agento/kernel": "*",
+    "@agento/llm": "*",
+    "@agento/store": "*",
+    "@agento/tools-core": "*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@agento/testkit": "*"
+  }
+}

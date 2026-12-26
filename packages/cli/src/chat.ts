@@ -1,0 +1,258 @@
+import { AUTH } from '@agento/auth';
+import type { EngineEvent, Principal } from '@agento/contracts';
+import { APPROVALS, ENGINE, EVENT_BUS, HUB, replyFiles } from '@agento/engine';
+import type { ApprovalDecision, ReplyFile } from '@agento/engine';
+import { MEDIA, PENDING_CALLS } from '@agento/store';
+import type { App } from './app.ts';
+
+export interface ChatIo {
+  /** Prints a full line. */
+  out(text: string): void;
+  /** Prints text without a newline (streamed model output). */
+  write(text: string): void;
+  /** What the person types, one line at a time. */
+  lines: AsyncIterator<string>;
+}
+
+/** The person at the keyboard of the machine the agent runs on. */
+export function localOperator(app: App): Principal {
+  return app.kernel.services.get(AUTH).console();
+}
+
+function brief(value: unknown, limit = 100): string {
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  return text.length > limit ? `${text.slice(0, limit)}…` : text;
+}
+
+/** A file of a reply, as a line: a terminal cannot show it, so it says where it is. */
+export function fileLine(file: ReplyFile, path?: string): string {
+  const what = `File: ${file.filename} (${file.mime}${file.size !== undefined ? `, ${file.size} bytes` : ''})`;
+  return path ? `${what}: ${path}` : `${what}, id ${file.mediaId}`;
+}
+
+/** Runs one message to completion and prints the answer. Exit code 0 only if it succeeded. */
+export async function runTask(app: App, text: string, io: Pick<ChatIo, 'out'>): Promise<number> {
+  const services = app.kernel.services;
+  // Watch from the start: a background call can finish while the first reply is printed.
+  const later: EngineEvent[] = [];
+  let sessionId: string | undefined;
+  const unsubscribe = services.get(EVENT_BUS).subscribeAll((e) => void later.push(e));
+  try {
+    const reply = await services.get(ENGINE).ask({ surface: 'cli', principal: localOperator(app), content: [{ type: 'text', text }] });
+    sessionId = reply.sessionId;
+    const code = printTaskReply(reply, io, await localPaths(app, reply.files));
+    if (code !== 0) return code;
+    return await awaitBackground(app, sessionId, later, io);
+  } finally {
+    unsubscribe();
+  }
+}
+
+async function localPaths(app: App, files: readonly ReplyFile[] | undefined): Promise<Map<string, string>> {
+  const media = app.kernel.services.tryGet(MEDIA);
+  const paths = new Map<string, string>();
+  for (const f of files ?? []) {
+    const path = await media?.localPath(f.mediaId);
+    if (path) paths.set(f.mediaId, path);
+  }
+  return paths;
+}
+
+/**
+ * A tool still working in the background (a video being made) finishes after the reply. A task
+ * run would otherwise exit and the result would reach nobody, so it waits for it, prints the
+ * agent's follow-up and its files, and only then exits.
+ */
+async function awaitBackground(app: App, sessionId: string, events: EngineEvent[], io: Pick<ChatIo, 'out'>): Promise<number> {
+  const services = app.kernel.services;
+  const pending = services.tryGet(PENDING_CALLS);
+  if (!pending) return 0;
+  const waiting = async () => (await pending.waiting({ sessionId })).filter((p) => !p.suspend);
+  const first = await waiting();
+  if (first.length === 0) return 0;
+  const deadline = Math.max(...first.map((p) => p.expiresAt ?? Date.now() + 3_600_000)) + 60_000;
+  io.out(`(waiting for ${[...new Set(first.map((p) => p.tool))].join(', ')} to finish…)`);
+  const start = events.length;
+  while ((await waiting()).length > 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 500));
+  if ((await waiting()).length > 0) {
+    io.out('Stopped waiting: it has not finished. It carries on when the agent next runs; see `agento chat`.');
+    return 1;
+  }
+  await services.get(HUB).idle(sessionId);
+  const mine = events.slice(start).filter((e) => e.sessionId === sessionId);
+  const end = mine.findLast((e) => e.type === 'turn.completed' || e.type === 'turn.failed');
+  const files = replyFiles(mine);
+  return printTaskReply(end?.type === 'turn.failed' ? { status: 'error', text: end.payload.message } : { status: 'ok', text: end?.type === 'turn.completed' ? end.payload.text : '', files }, io, await localPaths(app, files));
+}
+
+export function printTaskReply(reply: { status: string; text: string; files?: ReplyFile[] }, io: Pick<ChatIo, 'out'>, paths: ReadonlyMap<string, string> = new Map()): number {
+  if (reply.status === 'ok') {
+    io.out(reply.text);
+    for (const f of reply.files ?? []) io.out(fileLine(f, paths.get(f.mediaId)));
+    return 0;
+  }
+  if (reply.status === 'suspended') io.out(`${reply.text ? `${reply.text}\n` : ''}Stopped: a step needs your approval. Continue it with \`agento chat\`.`);
+  else io.out(`Failed: ${reply.text || reply.status}`);
+  return 1;
+}
+
+/** What the chat loop needs from an agent, whether it runs in this process or in another one. */
+export interface ChatBackend {
+  onEvent(listener: (event: EngineEvent) => void): () => void;
+  send(text: string, sessionId?: string): Promise<{ sessionId: string }>;
+  /** Resolves when the conversation has stopped working: finished, failed, or waiting for approval. */
+  settled(sessionId: string): Promise<void>;
+  approvals(sessionId: string): Promise<{ id: string; tool: string; preview: unknown }[]>;
+  resolve(approvalId: string, decision: ApprovalDecision): Promise<void>;
+  cancel(sessionId: string): Promise<boolean>;
+  /** Where a file of a reply is on this machine, when the agent runs here. */
+  filePath?(mediaId: string): Promise<string | undefined>;
+  close?(): Promise<void>;
+}
+
+/** The agent inside this process. */
+export function localBackend(app: App): ChatBackend {
+  const services = app.kernel.services;
+  const principal = localOperator(app);
+  return {
+    onEvent: (listener) => services.get(EVENT_BUS).subscribeAll(listener),
+    send: (text, sessionId) => services.get(ENGINE).send({ surface: 'cli', principal, content: [{ type: 'text', text }], ...(sessionId ? { target: { sessionId } } : {}) }),
+    settled: (sessionId) => services.get(HUB).idle(sessionId),
+    approvals: async (sessionId) => (await services.get(APPROVALS).list(principal, sessionId)).map((p) => ({ id: p.ref, tool: p.tool, preview: p.preview ?? p.args })),
+    resolve: (approvalId, decision) => services.get(APPROVALS).resolve(approvalId, decision, principal),
+    cancel: (sessionId) => Promise.resolve(services.get(HUB).cancel(sessionId)),
+    filePath: async (mediaId) => services.tryGet(MEDIA)?.localPath(mediaId),
+  };
+}
+
+/**
+ * Interactive chat in the terminal. Model output streams as it arrives; tool calls are
+ * shown; steps that need approval ask before running.
+ * Commands: /new (fresh conversation), /cancel, /exit.
+ */
+export async function runChat(target: App | ChatBackend, io: ChatIo): Promise<number> {
+  const backend = 'kernel' in target ? localBackend(target) : target;
+  let sessionId: string | undefined;
+  let midLine = false;
+  /** Files tools made for the person during the current reply; listed once it is done. */
+  let files: ReplyFile[] = [];
+  /** True while a typed message is being answered; a turn that ends otherwise was started by a background result. */
+  let busy = false;
+  const listFiles = async () => {
+    const list = files;
+    files = [];
+    for (const f of list) io.out(fileLine(f, await backend.filePath?.(f.mediaId)));
+  };
+
+  const endLine = () => {
+    if (midLine) io.write('\n');
+    midLine = false;
+  };
+  const show = (e: EngineEvent) => {
+    if (e.sessionId !== sessionId) return;
+    for (const f of replyFiles([e])) if (!files.some((x) => x.mediaId === f.mediaId)) files.push(f);
+    if (e.type === 'text.delta') {
+      io.write(e.payload.text);
+      midLine = true;
+    } else if (e.type === 'tool.call') {
+      endLine();
+      io.out(`  → ${e.payload.name} ${brief(e.payload.args)}`);
+    } else if (e.type === 'tool.result' && e.payload.status !== 'pending') {
+      const first = e.payload.content[0];
+      io.out(`  ${e.payload.status === 'ok' ? '✓' : '✗'} ${brief(first?.type === 'text' ? first.text.split('\n')[0] : '')}`);
+    } else if (e.type === 'tool.resumed') {
+      // An error here is a refusal or the tool's own failure: its first line says which.
+      const first = e.payload.content[0];
+      const line = first?.type === 'text' ? first.text.trim().split('\n')[0] : '';
+      io.out(e.payload.status === 'ok' ? `  ✓ ${e.payload.name} ran` : `  ✗ ${e.payload.name}${line ? `: ${brief(line)}` : ' did not run'}`);
+    } else if (e.type === 'turn.retry') {
+      endLine();
+      io.out(e.payload.kind === 'fallback' ? `  (switching model: ${e.payload.detail ?? ''})` : `  (retrying after ${e.payload.kind}…)`);
+    } else if (e.type === 'turn.failed') {
+      endLine();
+      io.out(`✗ ${e.payload.message}`);
+    } else if (e.type === 'turn.cancelled') {
+      endLine();
+      io.out('(cancelled)');
+    } else if (e.type === 'turn.completed') {
+      endLine();
+      // A video finished in the background: its follow-up was shown, and so are its files, now.
+      if (!busy && files.length) void listFiles();
+    }
+  };
+  // Events of a brand-new conversation can arrive before its id is known here; they are shown once it is.
+  let early: EngineEvent[] | undefined;
+  const unsubscribe = backend.onEvent((e) => {
+    if (early) early.push(e);
+    else show(e);
+  });
+
+  const next = async (prompt: string): Promise<string | undefined> => {
+    io.write(prompt);
+    const { value, done } = await io.lines.next();
+    return done ? undefined : String(value).trim();
+  };
+
+  try {
+    io.out('Type a message. /new starts over, /exit quits.');
+    for (;;) {
+      const line = await next('\n> ');
+      if (line === undefined || line === '/exit' || line === '/quit') break;
+      if (line === '') continue;
+      if (line === '/new') {
+        sessionId = undefined;
+        io.out('Started a new conversation.');
+        continue;
+      }
+      if (line === '/cancel') {
+        io.out(sessionId && (await backend.cancel(sessionId)) ? 'Cancelling…' : 'Nothing is running.');
+        continue;
+      }
+      if (line.startsWith('/')) {
+        io.out(`Unknown command ${line}. Commands: /new, /cancel, /exit.`);
+        continue;
+      }
+
+      early = [];
+      busy = true;
+      try {
+        sessionId = (await backend.send(line, sessionId)).sessionId;
+      } catch (err) {
+        io.out(`✗ ${err instanceof Error ? err.message : String(err)}`);
+        busy = false;
+        continue;
+      } finally {
+        const held = early;
+        early = undefined;
+        for (const e of held) show(e);
+      }
+
+      // The turn may stop for approvals several times before it finishes.
+      for (;;) {
+        await backend.settled(sessionId);
+        const waiting = await backend.approvals(sessionId);
+        if (waiting.length === 0) break;
+        let answered = true;
+        for (const request of waiting) {
+          endLine();
+          io.out(`The agent wants to run ${request.tool}:\n  ${brief(request.preview, 400)}`);
+          const answer = (await next('Allow? [y] once  [s] for this conversation  [n] no: '))?.toLowerCase();
+          if (answer === undefined) {
+            answered = false;
+            break;
+          }
+          await backend.resolve(request.id, answer === 'y' || answer === 'yes' ? 'approve_once' : answer === 's' ? 'approve_session' : 'deny');
+        }
+        if (!answered) break;
+      }
+      endLine();
+      await listFiles();
+      busy = false;
+    }
+    return 0;
+  } finally {
+    endLine();
+    unsubscribe();
+    await backend.close?.();
+  }
+}

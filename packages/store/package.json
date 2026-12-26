@@ -1,0 +1,23 @@
+{
+  "name": "@agento/store",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@agento/config": "*",
+    "@agento/contracts": "*",
+    "@agento/kernel": "*",
+    "kysely": "^0.29.10",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@agento/testkit": "*",
+    "@types/pg": "^8.23.1"
+  }
+}

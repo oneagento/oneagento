@@ -1,0 +1,27 @@
+{
+  "name": "@agento/bus-redis",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "OneAgento plugin: share events, rate limits and locks between replicas through Redis",
+  "keywords": [
+    "agento-plugin"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@agento/config": "*",
+    "@agento/contracts": "*",
+    "@agento/engine": "*",
+    "@agento/kernel": "*",
+    "@redis/client": "^6.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@agento/testkit": "*"
+  }
+}

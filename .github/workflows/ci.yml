@@ -1,0 +1,109 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # The oldest and the newest Node; the jobs below run on the one between.
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 26]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  # Quality gates beyond `npm run check` (spec 12 SEC-V08).
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Known-vulnerable dependencies fail the build (SEC-V08); Dependabot proposes the bumps.
+      - run: npm audit --audit-level=high
+      # Tests in a random order, so a test that leans on another's leftovers shows up, and without
+      # the internet, so none depends on somebody else's server.
+      - run: npm run test:offline -- --sequence.shuffle
+      # Coverage with a ratchet: thresholds in vitest.config.ts sit at the current
+      # level; raise them as coverage grows, never lower them.
+      - run: npm run coverage
+      # The documentation builds, and no link in it leads nowhere.
+      - run: npm run docs:install && npm run docs:build
+
+  # The npm packages: built, installed the way a person would (from a registry on this machine),
+  # and used, optional plugins included, on the oldest and the newest supported Node.
+  package:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ['22.18', 26]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run release:build -- --version 0.0.1-ci.${{ github.run_number }}
+      - run: npm run release:smoke
+
+  # Both Docker images: built, then started and used under strict settings.
+  image:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target: [slim, full]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: docker build -t agento:ci --target ${{ matrix.target }} --build-arg VERSION=0.0.1-ci.${{ github.run_number }} .
+      - run: node tools/release/docker-smoke.mjs --image agento:ci --version 0.0.1-ci.${{ github.run_number }} ${{ matrix.target == 'full' && '--full' || '' }}
+      - run: docker compose -f deploy/compose.yaml config --quiet
+      # The setups in deploy/ as they are, with a stand-in for the model.
+      - if: matrix.target == 'slim'
+        run: node tools/release/compose-smoke.mjs --image agento:ci
+
+  # Every suite again with Postgres as the database (each test gets a schema of its own).
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      # The scale seams: @agento/bus-redis runs its tests against this.
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      AGENTO_TEST_PG: postgresql://postgres:postgres@localhost:5432/postgres
+      AGENTO_TEST_REDIS: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run

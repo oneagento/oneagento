@@ -1,0 +1,38 @@
+# One agent in a team. You give it work, which it shares with a helper; other agents can ask it questions.
+# What another agent sends counts as outside text, so for those questions it only gets reading tools.
+# Keep nothing in the workspace that they may not see.
+apiVersion: agento/v1
+kind: Instance
+profile: team_node
+
+providers:
+  - { id: openrouter, type: openrouter, api_key: "${secret:OPENROUTER_API_KEY}" }
+models:
+  - { id: main, provider: openrouter, model: "nvidia/nemotron-3.5-lightning:free" }
+positions:
+  agent: main
+
+agents:
+  catalog:
+    - id: assistant
+      description: Researches a question and writes up the answer
+      instruction_file: agents/lead.md
+      sub_agents: { allowed: true, specs: [researcher], max_concurrent: 2 }
+      # Other agents may have the workspace read to them. Leave this out and they get no files.
+      trust: { untrusted_tools: { groups: [file_ops, utility], modes: [r] } }
+    - id: researcher
+      description: Finds facts in the workspace and reports them
+      instruction: You find facts in the files you are pointed to. Report what you found and in which file. Do not interpret.
+      tools: { groups: [file_ops, utility], modes: [r] }
+
+a2a:
+  # Other agents find it at /.well-known/agent-card.json. Set public_url to the address they reach.
+  server:
+    enabled: true
+    name: Research desk
+    description: Answers research questions from its own files
+    skills:
+      - { id: research, name: Research, description: Answers a question and names its sources, tags: [research, writing], examples: ["What do our notes say about the spring sale?"] }
+  # Lets this agent call others.
+  client:
+    enabled: true
