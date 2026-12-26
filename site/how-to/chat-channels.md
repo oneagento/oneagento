@@ -7,7 +7,7 @@ refuses to start if you allow everyone.
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and store its token:
    ```bash
-   agento secrets set TELEGRAM_BOT_TOKEN <token>
+   agento secrets set TELEGRAM_BOT_TOKEN
    ```
 2. Send the bot a message, then find your chat's id. The token is part of the address, so do not share this line:
    ```bash
@@ -30,7 +30,7 @@ Only one program can read a bot's messages. If nothing arrives, stop the others.
 1. In the [developer portal](https://discord.com/developers/applications), create an application, open **Bot**, switch on
    **Message Content Intent**, and copy the token:
    ```bash
-   agento secrets set DISCORD_BOT_TOKEN <token>
+   agento secrets set DISCORD_BOT_TOKEN
    ```
 2. Under **OAuth2**, make an invite link with the scope `bot` and the permissions *Send Messages*, *Read Message
    History* and *Attach Files*. Open it to invite the bot to your server.

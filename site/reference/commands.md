@@ -104,7 +104,7 @@ What `agento` can do in a terminal. `agento --help` prints the same list.
 | Command | What it does |
 |---|---|
 | `agento secrets list` | List secret names (never values) |
-| `agento secrets set <NAME> <v>` | Store a secret |
+| `agento secrets set <NAME>` | Store a secret: asks for the value without showing it, or reads it from a pipe |
 | `agento secrets rm <NAME>` | Remove a secret |
 
 ## Options

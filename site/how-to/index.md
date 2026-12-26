@@ -28,7 +28,9 @@ Each guide solves one task and assumes you have an agent that answers. If not, s
 [settings reference](../reference/settings.md), with when a change takes effect. `agento validate` checks the file and
 names the line of a mistake.
 
-**Secrets** never go into `agento.yaml`. Store them with `agento secrets set NAME <value>` and write `${secret:NAME}`.
+**Secrets** never go into `agento.yaml`. Store them with `agento secrets set NAME`, which asks for the value without
+showing it, and write `${secret:NAME}`. Never paste a key into a chat with an agent. If it happens, OneAgento removes keys of
+known formats before the message is stored or sent to a model (`engine.mask_pasted_keys`); passwords it cannot recognise.
 
 **Calls to the API** use these two shortcuts, set in the instance folder's parent:
 

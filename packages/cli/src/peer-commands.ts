@@ -1,4 +1,4 @@
-import { EXIT, usage, withApp, withLines } from './cli-io.ts';
+import { EXIT, readSecret, usage, withApp } from './cli-io.ts';
 import type { Io } from './cli-io.ts';
 import { pathsFor, readIfExists } from './instance.ts';
 import type { RunMode } from './instance.ts';
@@ -227,8 +227,7 @@ async function a2aPeers(root: string, mode: RunMode, io: Io, action: string | un
       // The secret is read from stdin, never the command line (shell history, process list).
       const target = baseOf(arg as string);
       if (!/^https?:\/\//i.test(target)) return usage(io, help);
-      if (!io.lines && process.stdin.isTTY) io.out('Paste the client secret and press Enter:');
-      const secret = String((await withLines(io, (lines) => lines.next())).value ?? '').trim();
+      const secret = await readSecret(io, 'Paste the client secret and press Enter (it is not shown): ');
       if (!secret) {
         io.err('agento: no client secret given on stdin');
         return EXIT.usage;

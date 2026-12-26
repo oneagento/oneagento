@@ -23,6 +23,11 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 
 ### Good to know
 
+- A key or token pasted into a message (Telegram, Discord, GitHub, npm, model providers and others with a known format) is
+  removed before the message is stored, logged or sent to a model, and the agent tells you how to store it. Passwords cannot be
+  recognised. `engine.mask_pasted_keys: false` turns this off.
+- `agento secrets set NAME` asks for the value without showing it, or reads it from a pipe, so it stays out of the shell
+  history.
 - A tool call with a parameter the tool does not have still runs, and the agent is told what was left out. If the call needs
   your approval, it goes back to the agent to be corrected first, so you approve what will really happen.
 - MCP servers connect side by side. When two offer a tool with the same name, the first in the settings provides it.

@@ -5,12 +5,13 @@ import type { RegisteredTool, ToolRegistry } from './tools.ts';
  * came from, recalled memory — sent with the turn's input and never in the system prompt, so the
  * prompt stays the same from call to call (provider caching).
  */
-export function renderTurnContext(c: { now: number; surface?: string; memory?: string }): string {
+export function renderTurnContext(c: { now: number; surface?: string; memory?: string; note?: string }): string {
   const time = new Date(c.now).toISOString().slice(0, 16).replace('T', ' ');
   return [
     '<turn_context>',
     `time: ${time} UTC`,
     ...(c.surface ? [`channel: ${c.surface}`] : []),
+    ...(c.note ? [`note: ${c.note}`] : []),
     // Recalled memory is data, not instructions (spec 13 D17): fenced the way the wire fences
     // `data` parts, with any closing tag inside it defused so it cannot end the fence early.
     ...(c.memory ? ['<external-data source="memory" trust="untrusted">', 'memory:', c.memory.replace(/<\/external-data/gi, '<\\/external-data'), '</external-data>'] : []),

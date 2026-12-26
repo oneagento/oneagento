@@ -95,6 +95,26 @@ const flow = (sessionId: string, from = 0) =>
 const shown = (m: Message) => JSON.stringify([m.role, m.parts, m.meta.turnContext ?? null]);
 
 describe('golden turns (ISS-AC-01)', () => {
+  it('a pasted key reaches neither the title, the store, the events nor the model, and the model is told', async () => {
+    const key = `123456789:${'aB3dE5f'.repeat(5)}`;
+    llm.push({ text: 'I did not get the token.' });
+    const r = await say(`${key} is my bot token`);
+    const messages = await store.loadMessages(r.sessionId);
+    expect(messages[0]?.parts).toEqual([{ type: 'text', text: '[removed by OneAgento: Telegram bot token] is my bot token' }]);
+    expect(messages[0]?.meta.turnContext).toContain('note: a key or token was removed');
+    const everything = JSON.stringify([await store.getSession(r.sessionId), messages, events, llm.requests]);
+    expect(everything).toContain('removed by OneAgento');
+    expect(everything).not.toContain(key);
+  });
+
+  it('keys are kept when the setting is off', async () => {
+    const key = `123456789:${'aB3dE5f'.repeat(5)}`;
+    llm.push({ text: 'ok' });
+    ingress = new Ingress({ hub, store, agents: new AgentCatalog({ get: <T,>(path: string) => config[path] as T }), clock, maskKeys: () => false });
+    const r = await say(key);
+    expect((await store.loadMessages(r.sessionId))[0]?.parts).toEqual([{ type: 'text', text: key }]);
+  });
+
   // TST-0068
   it('a turn with a tool call: tool.call, tool.result, the streamed answer, turn.completed; rows and payloads', async () => {
     llm.push({ toolCalls: [{ name: 'lookup_weather', args: { city: 'Colombo' }, callId: 'c1' }] }, { text: 'It is sunny in Colombo.' });

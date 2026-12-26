@@ -298,6 +298,20 @@ describe('agento config', () => {
 });
 
 describe('agento secrets', () => {
+  it('takes a secret from a pipe, so that it stays out of the shell history', async () => {
+    const dir = tmp();
+    await main(['init'], io(dir));
+    const typed = (...lines: string[]) => Object.assign(io(dir), { lines: (async function* () { yield* lines; })() });
+    const t = typed('piped-value-1');
+    expect(await main(['secrets', 'set', 'PIPED_KEY'], t)).toBe(EXIT.ok);
+    expect([...t.stdout, ...t.stderr].join('\n')).not.toContain('piped-value-1');
+    const file = join(dir, '.agento', 'secrets.env');
+    expect(readFileSync(file, 'utf8')).toContain('piped-value-1');
+    expect(await main(['secrets', 'set', 'EMPTY_KEY'], typed(''))).toBe(EXIT.usage);
+    expect(await main(['secrets', 'set', 'bad name'], typed('x'))).toBe(EXIT.usage);
+    expect(readFileSync(file, 'utf8')).not.toContain('EMPTY_KEY');
+  });
+
   it('stores secrets privately and never prints values', async () => {
     const dir = tmp();
     await main(['init'], io(dir));

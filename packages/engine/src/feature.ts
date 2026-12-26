@@ -336,6 +336,7 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
             max_live_actors: z.number().int().positive().default(1000).meta(meta({ description: 'At most this many conversations are kept in memory; the longest idle are dropped first.' })),
             max_queued_messages: z.number().int().min(0).default(100).meta(meta({ impact: 'live', description: 'At most this many messages wait unanswered in one conversation; a further one is refused as busy until it catches up. 0 = no cap.' })),
             max_tool_result_chars: z.number().int().positive().default(50_000).meta(meta({ description: 'Longer tool results are cut before the model sees them.' })),
+            mask_pasted_keys: z.boolean().default(true).meta(meta({ impact: 'live', description: 'Remove API keys, bot tokens and private keys of known formats from messages before they are stored, logged or sent to a model. Passwords have no format and are not recognised.' })),
             session_log: z.boolean().default(true).meta(meta({ impact: 'live', description: 'Write a log file per conversation under logs/sessions.' })),
           })
           .prefault({})
@@ -553,6 +554,7 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
         s.provide(INGRESS, (c) => new Ingress({ hub: c.get(HUB), store: c.get(CONVERSATIONS), agents: c.get(AGENTS), clock: c.get(CLOCK), allow: c.has(AUTH) ? (p) => c.get(AUTH).allowMessage(p) : undefined,
           mediaOwner: async (id) => (c.has(MEDIA) ? (await c.get(MEDIA).get(id))?.ownerUserId : undefined),
           refused: (reason) => c.tryGet(METRICS)?.count('agento_messages_refused_total', 'Messages not taken, by reason (rate_limited, budget_exceeded, busy, …).', { reason }),
+          maskKeys: () => c.get(CONFIG).get<boolean>('engine.mask_pasted_keys'),
         }));
         s.provide(ENGINE, (c) => new Engine({
           ingress: c.get(INGRESS), hub: c.get(HUB), bus: c.get(EVENT_BUS), store: c.get(CONVERSATIONS),

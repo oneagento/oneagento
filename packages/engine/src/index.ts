@@ -6,6 +6,7 @@ export * from './agents.ts';
 export * from './approvals.ts';
 export * from './hub.ts';
 export * from './ingress.ts';
+export * from './pasted-keys.ts';
 export * from './feature.ts';
 export * from './exposure.ts';
 export * from './prompt.ts';

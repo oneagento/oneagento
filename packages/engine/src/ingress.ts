@@ -3,6 +3,7 @@ import type { Clock, Principal, Session } from '@agento/contracts';
 import type { ConversationStore } from '@agento/store';
 import type { AgentCatalog } from './agents.ts';
 import type { SessionHub } from './hub.ts';
+import { maskKeysInParts } from './pasted-keys.ts';
 
 export class IngressError extends Error {
   readonly code: 'forbidden' | 'not_found' | 'closed' | 'invalid' | 'rate_limited' | 'budget_exceeded' | 'busy';
@@ -36,12 +37,14 @@ export class Ingress {
   private readonly allow?: (principal: Principal) => Promise<boolean> | boolean;
   private readonly mediaOwner?: (mediaId: string) => Promise<string | undefined>;
   private readonly refused?: (code: IngressError['code']) => void;
+  private readonly maskKeys: () => boolean;
 
   /**
    * `allow` counts one message against the caller's limit and returns false when it is over.
    * `mediaOwner` says who uploaded a file, so a message can only attach the caller's own files.
+   * `maskKeys`: remove pasted keys and tokens from messages (default yes).
    */
-  constructor(deps: { hub: SessionHub; store: ConversationStore; agents: AgentCatalog; clock: Clock; allow?: (principal: Principal) => Promise<boolean> | boolean; mediaOwner?: (mediaId: string) => Promise<string | undefined>; refused?: (code: IngressError['code']) => void }) {
+  constructor(deps: { hub: SessionHub; store: ConversationStore; agents: AgentCatalog; clock: Clock; allow?: (principal: Principal) => Promise<boolean> | boolean; mediaOwner?: (mediaId: string) => Promise<string | undefined>; refused?: (code: IngressError['code']) => void; maskKeys?: () => boolean }) {
     this.hub = deps.hub;
     this.store = deps.store;
     this.agents = deps.agents;
@@ -49,6 +52,7 @@ export class Ingress {
     this.allow = deps.allow;
     this.mediaOwner = deps.mediaOwner;
     this.refused = deps.refused;
+    this.maskKeys = deps.maskKeys ?? (() => true);
   }
 
   async receive(raw: unknown): Promise<Receipt> {
@@ -63,7 +67,8 @@ export class Ingress {
   private async accept(raw: unknown): Promise<Receipt> {
     const parsed = InboundEnvelope.safeParse(raw);
     if (!parsed.success) throw new IngressError('invalid', parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
-    const envelope = parsed.data;
+    // Before anything is stored: the title, the inbox, the logs and the model all get the masked text.
+    const envelope = this.maskKeys() ? { ...parsed.data, content: maskKeysInParts(parsed.data.content) } : parsed.data;
     const { principal, target } = envelope;
     if (!hasScope(principal, 'chat:send')) throw new IngressError('forbidden', 'this caller may not send messages');
     for (const part of envelope.content) {

@@ -18,7 +18,7 @@ import { api, baseUrl, readServerInfo, remoteBackend } from './remote.ts';
 import { formatReport } from './report.ts';
 import { OPTIONAL_PLUGINS, editPluginList, installPlugin, loadPlugins, outdatedPlugin, pluginDir, resolvePlugin, runNpm, uninstallPlugin } from './plugins.ts';
 import { tuiCommand } from './tui.ts';
-import { EXIT, defaultIo, untilProcessSignal, usage, withApp, withLines } from './cli-io.ts';
+import { EXIT, defaultIo, readSecret, untilProcessSignal, usage, withApp, withLines } from './cli-io.ts';
 import type { Io } from './cli-io.ts';
 import { evalCommand } from './eval/command.ts';
 import { HELP } from './help.ts';
@@ -502,7 +502,22 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
         }
       });
 
-    case 'secrets':
+    case 'secrets': {
+      const [name = '', given] = rest;
+      let value = given ?? '';
+      if (sub === 'set') {
+        const names = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
+        if (!name) return usage(io, 'secrets set <NAME> (asks for the value, or reads it from a pipe)');
+        if (names.test(name) && given === undefined) value = await readSecret(io, `Value for ${name} (it is not shown): `);
+        if (!names.test(name) || secretName(value)) {
+          io.err('agento: secret names use letters, digits, _ . - and the value must be the secret itself, not a reference');
+          return EXIT.usage;
+        }
+        if (!value) {
+          io.err('agento: no value given; nothing was stored');
+          return EXIT.usage;
+        }
+      }
       return withApp(root, mode, io, (app) => {
         switch (sub) {
           case 'list': {
@@ -514,18 +529,11 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
             return EXIT.ok;
           }
           case 'set': {
-            const [name, value] = rest;
-            if (!name || value === undefined) return usage(io, 'secrets set <NAME> <value>');
-            if (!/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(name) || secretName(value)) {
-              io.err('agento: secret names use letters, digits, _ . - and the value must be the secret itself, not a reference');
-              return EXIT.usage;
-            }
             app.secrets.store(name, value);
             io.out(`✓ ${name} stored. Refer to it in config as \${secret:${name}}`);
             return EXIT.ok;
           }
           case 'rm': {
-            const name = rest[0];
             if (!name) return usage(io, 'secrets rm <NAME>');
             io.out(app.secrets.remove(name) ? `✓ ${name} removed.` : `No stored secret named ${name}.`);
             return EXIT.ok;
@@ -534,6 +542,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
             return usage(io, 'secrets list|set|rm');
         }
       });
+    }
 
     case 'eval':
       return withApp(root, mode, io, (app) => evalCommand(app, io, [sub, ...rest].filter((p): p is string => Boolean(p)), parsed.values));

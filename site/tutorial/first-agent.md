@@ -26,11 +26,13 @@ That creates `~/pip/.agento`. Commands find it as long as you are in `~/pip` or 
 
 ## 3. Give it a model
 
-Store your key. It goes into a file that only you can read, not into the settings:
+Store your key. The command asks for it and does not show it. It goes into a file that only you can read, not into the settings:
 
 ```bash
-agento secrets set OPENROUTER_API_KEY <your key>
+agento secrets set OPENROUTER_API_KEY
 ```
+
+(In 1.0.0-rc.1, write the key at the end of the command instead.)
 
 Add this to the end of `.agento/agento.yaml`:
 

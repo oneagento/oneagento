@@ -1,4 +1,5 @@
 import { createInterface } from 'node:readline';
+import { Writable } from 'node:stream';
 import { createApp } from './app.ts';
 import type { App } from './app.ts';
 import type { RunMode } from './instance.ts';
@@ -46,6 +47,27 @@ export async function withLines<T>(io: Io, use: (lines: AsyncIterator<string>) =
   } finally {
     typed.close();
     process.stdin.destroy();
+  }
+}
+
+/**
+ * A secret from the keyboard, not shown while typed, or the first line of a pipe. Never from the
+ * command line, where it would stay in the shell history and the process list. Empty = none given.
+ */
+export async function readSecret(io: Io, prompt: string): Promise<string> {
+  if (io.lines || !process.stdin.isTTY) return String((await withLines(io, (lines) => lines.next())).value ?? '').trim();
+  process.stderr.write(prompt);
+  const hidden = createInterface({ input: process.stdin, output: new Writable({ write: (_chunk, _enc, done) => done() }), terminal: true, historySize: 0 });
+  try {
+    return await new Promise<string>((resolve) => {
+      hidden.once('line', (line) => resolve(line.trim()));
+      hidden.once('SIGINT', () => resolve(''));
+      hidden.once('close', () => resolve(''));
+    });
+  } finally {
+    hidden.close();
+    process.stdin.destroy();
+    process.stderr.write('\n');
   }
 }
 

@@ -10,6 +10,7 @@ import type { ConversationStore, NewEvent, NewMessage, PendingCalls } from '@age
 import type { ContextManager } from './context.ts';
 import type { EventSink } from './events.ts';
 import type { NamedStage } from './stages.ts';
+import { removedKeyNote } from './pasted-keys.ts';
 import type { PipelineOutcome, ToolPipeline } from './pipeline.ts';
 import { LOAD_TOOLS, catalogBlock, collectExposure } from './exposure.ts';
 import { capabilitiesBlock, instructionProblem, participantsBlock, renderTurnContext } from './prompt.ts';
@@ -256,7 +257,8 @@ export async function runTurn(deps: TurnDeps, given: TurnInput): Promise<TurnOut
         const memory = item.role === 'user' && deps.recall
           ? await deps.recall({ session, principal: input.principal, trust: input.trust, text: item.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n') }).catch(() => undefined)
           : undefined;
-        const turnContext = item.role === 'user' || item.withContext ? renderTurnContext({ now: clock.now(), surface: item.surface, ...(memory ? { memory } : {}) }) : undefined;
+        const note = item.role === 'user' ? removedKeyNote(item.parts) : undefined;
+        const turnContext = item.role === 'user' || item.withContext ? renderTurnContext({ now: clock.now(), surface: item.surface, ...(memory ? { memory } : {}), ...(note ? { note } : {}) }) : undefined;
         await save(
           item.role === 'user'
             ? { id: item.id, role: 'user', parts: item.parts, author: item.author ?? { kind: 'human', principalId: input.principal.id }, meta: { trust: input.trust, ...(turnContext ? { turnContext } : {}) } }

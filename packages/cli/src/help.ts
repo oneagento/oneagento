@@ -54,7 +54,7 @@ export const COMMANDS: readonly (readonly [usage: string, description: string])[
   ['config unset <path>', 'Remove a runtime change'],
   ['config reset', 'Remove all runtime changes'],
   ['secrets list', 'List secret names (never values)'],
-  ['secrets set <NAME> <v>', 'Store a secret'],
+  ['secrets set <NAME>', 'Store a secret: asks for the value without showing it, or reads it from a pipe'],
   ['secrets rm <NAME>', 'Remove a secret'],
   ['version', 'Print the version'],
 ];

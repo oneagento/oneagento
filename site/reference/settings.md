@@ -158,6 +158,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `engine.max_live_actors` | `1000` | restart | At most this many conversations are kept in memory; the longest idle are dropped first. |
 | `engine.max_queued_messages` | `100` | at once | At most this many messages wait unanswered in one conversation; a further one is refused as busy until it catches up. 0 = no cap. |
 | `engine.max_tool_result_chars` | `50000` | restart | Longer tool results are cut before the model sees them. |
+| `engine.mask_pasted_keys` | `true` | at once | Remove API keys, bot tokens and private keys of known formats from messages before they are stored, logged or sent to a model. Passwords have no format and are not recognised. |
 | `engine.session_log` | `true` | at once | Write a log file per conversation under logs/sessions. |
 
 ### compaction

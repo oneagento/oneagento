@@ -114,7 +114,7 @@ For traces of each answer, add the plugin `@agento/otel` (in Docker, it is in th
 One process with SQLite is enough for most agents. For Postgres 14 or newer:
 
 ```bash
-agento secrets set PG_PASSWORD <password>
+agento secrets set PG_PASSWORD
 ```
 
 ```yaml [agento.yaml]
