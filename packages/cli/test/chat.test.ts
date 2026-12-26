@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { Feature } from '@agento/config';
-import { TOOLS, defineTool, engineFeature } from '@agento/engine';
+import { EVENT_BUS, TOOLS, defineTool, engineFeature } from '@agento/engine';
 import type { AgentoPlugin } from '@agento/kernel';
 import { LLM, registerLlmSchema } from '@agento/llm';
 import type { Gateway } from '@agento/llm';
@@ -12,6 +12,8 @@ import { CONVERSATIONS, MEDIA, MediaStore } from '@agento/store';
 import { FakeLlm } from '@agento/testkit';
 import type { ScriptStep } from '@agento/testkit';
 import { authFeature } from '@agento/auth';
+import { serverFeature } from '@agento/server';
+import { NOTIFICATIONS, NOTIFIER, notifierFeature, triggersFeature } from '@agento/triggers';
 import { createApp, runChat, runTask } from '../src/index.ts';
 
 const ran: string[] = [];
@@ -54,12 +56,12 @@ const picturePlugin: AgentoPlugin = {
   },
 };
 
-async function start(script: ScriptStep[], extra: AgentoPlugin[] = []) {
+async function start(script: ScriptStep[], extra: AgentoPlugin[] = [], more: Feature[] = []) {
   ran.length = 0;
   const llm = new FakeLlm(script);
   const app = await createApp({
     root: join(mkdtempSync(join(tmpdir(), 'agento-chat-')), '.agento'), mode: 'desktop', env: {}, listen: false, logSink: () => undefined,
-    features: [authFeature(), fakeLlmFeature(llm), engineFeature()], plugins: [shellPlugin, ...extra],
+    features: [authFeature(), fakeLlmFeature(llm), engineFeature(), ...more], plugins: [shellPlugin, ...extra],
   });
   const result = await app.start();
   expect(result.failed).toEqual([]);
@@ -158,6 +160,45 @@ describe('agento chat', () => {
       expect(sessions).toHaveLength(2);
       expect(llm.requests[2]?.messages.filter((m) => m.role === 'user')).toHaveLength(2);
       expect(llm.requests[5]?.messages.filter((m) => m.role === 'user')).toHaveLength(1);
+    } finally {
+      await app.stop();
+    }
+  });
+
+  it('shows the alerts that came while no chat was open, and new ones of other conversations', async () => {
+    const { app } = await start([{ text: 'Hello.' }], [], [serverFeature({ mode: 'desktop', listen: false, version: '0' }), triggersFeature({ endsWithCaller: true }), notifierFeature()]);
+    try {
+      const notifier = app.kernel.services.get(NOTIFIER);
+      for (const n of [1, 2, 3, 4, 5, 6]) await notifier.notify({ userId: 'owner', source: 'schedule', level: 'info', text: `Reminder ${n}` });
+      await notifier.notify({ userId: 'someone', source: 'agent', level: 'info', text: 'Not yours' });
+      const t = terminal([]);
+      const lines = { next: async () => {
+        await notifier.notify({ userId: 'owner', source: 'agent', level: 'warning', text: 'The disk is full' });
+        await notifier.notify({ userId: 'someone', source: 'agent', level: 'info', text: 'Not yours either' });
+        return { value: undefined, done: true as const };
+      } };
+      await runChat(app, { ...t.io, lines });
+      const text = t.printed.join('\n');
+      expect(text).toMatch(/While you were away:\n🔔 .*: Reminder 2\n(?:.*\n){3}🔔 .*: Reminder 6\n {2}\(and 1 older\)/);
+      expect(text).toContain('⚠️  The disk is full');
+      expect(text).not.toContain('Not yours');
+      await expect.poll(async () => (await app.kernel.services.get(NOTIFICATIONS).list({ userId: 'owner', status: 'unread' })).items.map((n) => n.text)).toEqual(['Reminder 1']);
+    } finally {
+      await app.stop();
+    }
+  });
+
+  it('says that a reminder needs the agent to keep running, and counts as someone looking', async () => {
+    const { app, llm } = await start([{ toolCalls: [{ name: 'schedule_task', args: { task_description: 'Drink water', in_seconds: 3600 } }] }, { text: 'Set.' }], [], [serverFeature({ mode: 'desktop', listen: false, version: '0' }), triggersFeature({ endsWithCaller: true }), notifierFeature()]);
+    try {
+      const bus = app.kernel.services.get(EVENT_BUS);
+      let during: boolean | undefined;
+      let id = '';
+      const off = bus.subscribeAll((e) => { if (e.type === 'turn.completed') { id = e.sessionId; during = bus.hasAudience(id); } });
+      await runChat(app, terminal(['remind me in an hour']).io);
+      off();
+      expect(JSON.stringify(llm.requests[1]?.messages)).toContain('runs only while this window is open');
+      expect([during, bus.hasAudience(id)]).toEqual([true, false]);
     } finally {
       await app.stop();
     }

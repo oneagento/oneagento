@@ -36,6 +36,8 @@ export const ClientFrame = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('approve'), id, approvalId: z.string().min(1), decision: z.enum(['approve_once', 'approve_session', 'deny']) }),
   z.object({ type: z.literal('cancel'), id, sessionId: z.string().min(1) }),
+  /** Receive your own alerts (`notification.created`) on this connection, whichever conversation they come from. */
+  z.object({ type: z.literal('alerts'), id, on: z.boolean().default(true) }),
   z.object({ type: z.literal('ping'), id }),
   /** Opt in to flow control: at most `window` event frames may be unacknowledged; more wait on the server. */
   z.object({ type: z.literal('flow'), id, window: z.number().int().min(1).max(10_000) }),
@@ -84,6 +86,8 @@ class Connection {
   private authTimer?: NodeJS.Timeout;
   private queue: Promise<void> = Promise.resolve();
   private forget?: () => void;
+  /** Opted in with an `alerts` frame. */
+  private alerts = false;
   private readonly watching = new Map<string, () => void>();
 
   private readonly ws: WebSocket;
@@ -170,6 +174,11 @@ class Connection {
   }
 
   private onEvent(e: EngineEvent): void {
+    if (e.type === 'notification.created') {
+      // Alerts are for a person, not for whoever may read the conversation.
+      if (this.alerts && e.payload.userId === this.principal?.userId) this.send({ type: 'event', event: e });
+      return;
+    }
     const sub = this.subs.get(e.sessionId);
     if (!sub) {
       // A message is on its way in: its new session is not known yet, so keep what happens meanwhile.
@@ -281,6 +290,10 @@ class Connection {
         this.watching.get(frame.sessionId)?.();
         this.watching.delete(frame.sessionId);
         return ack();
+      case 'alerts':
+        need('notifications:read');
+        this.alerts = frame.on;
+        return ack({ on: frame.on });
       case 'message': {
         need('chat:send');
         if (Boolean(frame.text) === Boolean(frame.content)) throw new HttpProblem(400, 'Bad Request', 'give exactly one of text and content', { code: 'invalid' });

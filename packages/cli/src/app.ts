@@ -67,7 +67,7 @@ export function defaultFeatures(root: string, server: { mode: RunMode; listen?: 
     a2aFeature({ version: VERSION, baseDir: root }),
     p2pFeature(),
     serverFeature({ ...server, version: VERSION }),
-    triggersFeature(),
+    triggersFeature({ endsWithCaller: server.listen === false }),
     heartbeatFeature(),
     notifierFeature(),
     inboundFeature({ baseDir: root }),

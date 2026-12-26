@@ -463,7 +463,8 @@ describe('run_command', () => {
   it('kills a command that runs past its timeout, children included', async () => {
     const r = await call('run_command', { command: 'echo so far; (sleep 30 &) ; sleep 30', timeout_ms: 300 }, { approved: true });
     expect(r.status).toBe('error');
-    expect(r.text).toBe('Command timed out after 300 ms (process group killed). Partial output:\nso far');
+    // On a busy machine bash still reports its child's end ("… Terminated: 15 …") before it is killed itself.
+    expect(r.text).toMatch(/^Command timed out after 300 ms \(process group killed\)\. Partial output:\nso far(?:\n.*Terminated.*)?$/);
   }, 10_000);
 
   it('stops when the turn is cancelled', async () => {

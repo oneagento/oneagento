@@ -182,6 +182,7 @@ All errors are RFC 9457 `application/problem+json` documents with a machine-read
 | `GET /api/v2/notifications/{id}` | One alert, with where it was delivered | `notifications:read` |
 | `POST /api/v2/notifications/{id}/continue` | Deal with an alert: opens (or reopens) its incident conversation, owned by you, and gives the agent the handover | `notifications:read` |
 | `POST /api/v2/notifications/{id}/read` | Mark an alert read | `notifications:read` |
+| `GET /api/v2/notifications/stream` | Your new alerts as Server-Sent Events, as they are raised | `notifications:read` |
 
 ## Operations
 

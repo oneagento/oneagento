@@ -4877,6 +4877,30 @@ paths:
         "503":
           $ref: "#/components/responses/Problem"
           description: A part of the system this needs is not running.
+  /api/v2/notifications/stream:
+    get:
+      operationId: getNotificationsStream
+      summary: Your new alerts as Server-Sent Events, as they are raised
+      description: |-
+        For apps that show their own notifications (a browser tab, a phone, another program). Each is `event: notification.created` with the alert in `data`. Only alerts from now on: get the earlier ones with `GET /api/v2/notifications?status=unread`. The WebSocket sends the same after an `alerts` frame.
+
+        Requires `notifications:read`.
+      tags:
+        - Notifications
+      x-required-scope: notifications:read
+      responses:
+        "200":
+          description: Your new alerts as Server-Sent Events, as they are raised
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Problem"
+          description: Not signed in.
+        "403":
+          $ref: "#/components/responses/Problem"
+          description: Signed in, but without the scope this needs.
   /api/v2/operations:
     get:
       operationId: getOperations
@@ -7835,6 +7859,7 @@ components:
             - subagent.finished
             - subagent.question
             - presence.changed
+            - notification.created
             - mcp.sign_in
             - mcp.sign_in_failed
             - mcp.connected

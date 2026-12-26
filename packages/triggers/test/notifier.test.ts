@@ -22,6 +22,7 @@ let pushed: { sink: string; text: string }[];
 let phoneUp: boolean;
 let submitted: { sessionId: string; command: SessionCommand; key: string }[];
 let notifier: Notifier;
+let announced: string[];
 
 beforeEach(async () => {
   db = openDb({ dsn: testDsn() });
@@ -31,11 +32,13 @@ beforeEach(async () => {
   jobs = new JobQueue(db, clock);
   store = new ConversationStore(db, () => clock.now());
   pushed = [];
+  announced = [];
   submitted = [];
   phoneUp = true;
   const types: Record<string, SinkFactory> = {
     memo: (cfg): NotifySink => ({ deliver: async (_n, text) => { pushed.push({ sink: String(cfg.label), text }); return { ok: true }; } }),
     phone: (): NotifySink => ({ deliver: async (_n, text) => (phoneUp ? (pushed.push({ sink: 'phone', text }), { ok: true }) : { ok: false, error: 'phone offline' }) }),
+    nodesk: (): NotifySink => ({ unavailable: () => 'no desktop here', deliver: async () => ({ ok: false, permanent: true, error: 'no desktop here' }) }),
     broken: (): NotifySink => ({ deliver: async () => { throw new Error('boom'); } }),
   };
   settings = {
@@ -54,7 +57,7 @@ beforeEach(async () => {
       submitted.push({ sessionId, command, key });
       await store.appendMessage({ sessionId, role: 'assistant', parts: [{ type: 'text', text: 'Here is what happened with the backup.' }] });
     },
-    idle: async () => undefined,
+    idle: async () => undefined, announce: (n) => void announced.push(n.id),
   });
 });
 afterEach(async () => {
@@ -67,6 +70,33 @@ function must<T>(x: T | undefined): T {
 }
 
 describe('notifier (spec 15 §4.5)', () => {
+  it('announces every alert to open apps once, pushed or not', async () => {
+    const a = await notifier.notify({ userId: 'u1', source: 'agent', level: 'info', text: 'one' });
+    settings.enabled = false;
+    const b = await notifier.notify({ userId: 'u1', source: 'agent', level: 'info', text: 'two' });
+    expect(announced).toEqual([a.notification.id, b.notification.id]);
+  });
+
+  it('does not retry a sink that cannot work here, and says why', async () => {
+    settings.sinks.push({ name: 'desktop', type: 'nodesk', settings: {} });
+    settings.routes.info = ['desktop'];
+    const r = await notifier.notify({ userId: 'u1', source: 'agent', level: 'info', text: 'hello' });
+    expect(r.failed).toEqual([{ sink: 'desktop', error: 'no desktop here', permanent: true }]);
+    clock.advance(24 * 3_600_000);
+    expect(await notifier.dispatch()).toBe(0);
+    expect(await repo.deliveries(r.notification.id)).toMatchObject([{ sink: 'desktop', status: 'failed', attempts: 1 }]);
+    expect([notifier.problem('desktop'), notifier.problem('desk'), notifier.problem('nowhere')]).toEqual(['no desktop here', undefined, "sink 'nowhere' is not configured"]);
+  });
+
+  it('the answer of a scheduled task reads as a message and is continued in its own conversation', async () => {
+    await store.createSession({ id: 'ses_plan', ownerUserId: 'u1', agent: 'assistant' });
+    const r = await notifier.notify({ userId: 'u1', source: 'schedule', level: 'info', text: 'Drink water.', originSessionId: 'ses_plan' });
+    expect(pushed[0]?.text).toBe(`⏰ Drink water.\n\nReply \`/continue ${r.notification.id}\` to answer.`);
+    expect(await notifier.continue(r.notification.id, person('u1'))).toEqual({ sessionId: 'ses_plan', alreadyActioned: false, reply: 'Drink water.' });
+    expect(await notifier.continue(r.notification.id, person('u1'))).toMatchObject({ sessionId: 'ses_plan', alreadyActioned: true });
+    expect(submitted).toEqual([]);
+  });
+
   it('TST-1097 stores every alert, then pushes it to the sinks routed for its level, recording each', async () => {
     const r = await notifier.notify({ userId: 'u1', source: 'heartbeat', level: 'warning', text: ' Disk 91% full ', handover: 'df showed /var at 91%', originSessionId: 's1' });
     expect(r.sent).toEqual(['desk', 'phone']);
@@ -98,7 +128,7 @@ describe('notifier (spec 15 §4.5)', () => {
   it('TST-1094 TST-1095 TST-1096: Python\'s four sink names always exist; push and paired-device report why they did not deliver', async () => {
     const config = { get: (path: string) => (path === 'notify_router' ? { enabled: true, routes: { info: [], warning: [], critical: ['telegram', 'discord', 'web_push', 'paired_device'] }, sinks: [], telegram_chat_id: '', discord_channel_id: '', max_attempts: 3 } : undefined) } as unknown as Parameters<typeof notifierSettings>[0];
     settings = notifierSettings(config);
-    expect(settings.sinks.map((s) => s.name)).toEqual(['telegram', 'discord', 'web_push', 'paired_device']);
+    expect(settings.sinks.map((s) => s.name)).toEqual(['desktop', 'telegram', 'discord', 'web_push', 'paired_device']);
     const r = await notifier.notify({ userId: 'u1', source: 'agent', level: 'critical', text: 'x' });
     expect(r.sent).toEqual([]);
     expect(r.failed.map((f) => f.sink)).toEqual(['telegram', 'discord', 'web_push', 'paired_device']);

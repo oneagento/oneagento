@@ -476,6 +476,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `scheduler.enabled` | `true` | at once | Run scheduled tasks, and give the agent its scheduling tools. |
 | `scheduler.poll_interval_seconds` | `15` | at once | How often due tasks are looked for. |
 | `scheduler.timezone` | *empty* | at once | Timezone for daily, weekly and cron rules that do not name one. Empty = identity.timezone. |
+| `scheduler.alert_results` | `unseen` | at once | `unseen`: when nobody is looking at the conversation a scheduled task answers in, the answer is also raised as an alert (notify_router says where it goes). `never`: it is only in the conversation. |
 | `scheduler.catch_up` | `latest` | at once | After downtime: `latest` runs a missed task once; `none` skips to its next time. |
 | `scheduler.max_attempts` | `5` | at once | Tries to deliver a due run before giving up (and reporting it). |
 
@@ -537,13 +538,13 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 
 | Setting | Default | Applies | What it does |
 |---|---|---|---|
-| `notify_router.enabled` | `false` | at once | Push alerts (notify_user) to the sinks below. Off: alerts are only stored and shown in the apps. |
+| `notify_router.enabled` | `false` | at once | Push alerts to the sinks below. Off: alerts are only stored and shown in the apps. The `personal` profile turns it on, for this computer's desktop. |
 | `notify_router.routes.info` | `[]` | at once | Sinks for info alerts, tried in order. |
 | `notify_router.routes.warning` | `[]` | at once | Sinks for warning alerts, tried in order. |
 | `notify_router.routes.critical` | `[]` | at once | Sinks for critical alerts, tried in order. |
-| `notify_router.sinks` | `[]` | at once | Where alerts can go: {name, type, …settings}. Type webhook: url, format (json\|text), headers (may use ${secret:NAME}). |
+| `notify_router.sinks` | `[]` | at once | More places alerts can go: {name, type, …settings}. `desktop` (a notification on this computer) needs no entry. Type webhook: url, format (json\|text), headers (may use ${secret:NAME}). |
 | `notify_router.sinks[].name` | *string* | at once | Name the routes use. |
-| `notify_router.sinks[].type` | *string* | at once | `webhook`, or a type a channel adds (telegram, discord, …). |
+| `notify_router.sinks[].type` | *string* | at once | `desktop`, `webhook`, `telegram`, `discord`, or a type a plugin adds. |
 | `notify_router.telegram_chat_id` | *empty* | at once | Python setting: the sink named `telegram` sends to this chat. |
 | `notify_router.discord_channel_id` | *empty* | at once | Python setting: the sink named `discord` sends to this channel. |
 | `notify_router.max_attempts` | `5` | at once | Tries per sink before a delivery is given up. |

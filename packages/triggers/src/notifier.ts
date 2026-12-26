@@ -14,14 +14,25 @@ export const ALERT_LEVELS = ['info', 'warning', 'critical'] as const;
 export interface SinkResult {
   ok: boolean;
   error?: string;
+  /** Trying again cannot help (nothing there to show it on): no retries. */
+  permanent?: boolean;
 }
 
-/** Somewhere an alert can be pushed. Must not throw: failures are results (NTF-055). */
+/**
+ * Somewhere an alert can be pushed. Must not throw: failures are results (NTF-055). `alert` has
+ * the fields; `text` is a ready message for places that show plain text.
+ */
 export interface NotifySink {
   deliver(alert: Notification, text: string): Promise<SinkResult>;
+  /** Why it cannot work on this machine, for `agento doctor`; undefined when it can. */
+  unavailable?(): string | undefined;
 }
 
-/** Builds a sink of one type from its settings; channels register theirs (Telegram, Discord, push). */
+/**
+ * The extension point for ways to reach a person: a type name and a function that makes a sink
+ * from its settings. A plugin adds one with `ctx.register(NOTIFY_SINK_TYPES, 'my-type', factory)`;
+ * it can then be used in `notify_router.sinks`, with routing, retries and delivery records.
+ */
 export type SinkFactory = (settings: Record<string, unknown>) => NotifySink;
 export const NOTIFY_SINK_TYPES = registryKind<SinkFactory>('notify-sink');
 
@@ -49,6 +60,8 @@ export interface NotifierDeps {
   idle(sessionId: string): Promise<void>;
   /** The agent a person's new conversation gets (their pinned one, else the default). */
   agentFor(principal: Principal): string;
+  /** Tells the apps that are open now. */
+  announce?(alert: Notification): void;
   clock: Clock;
   logger: Logger;
   settings: () => NotifierSettings;
@@ -65,7 +78,9 @@ export class NotifyError extends Error {
 }
 
 /** The text a chat or push sink sends (NTF-056). */
-export function alertText(n: Pick<Notification, 'id' | 'level' | 'text'>): string {
+export function alertText(n: Pick<Notification, 'id' | 'level' | 'text'> & { source?: string }): string {
+  // The answer of a scheduled task is a message, not an incident.
+  if (n.source === 'schedule' && n.level === 'info') return `⏰ ${n.text}\n\nReply \`/continue ${n.id}\` to answer.`;
   return `⚠️ [${n.level.toUpperCase()}] ${n.text}\n\nReply \`/continue ${n.id}\` for full incident context.`;
 }
 
@@ -84,6 +99,12 @@ export class Notifier {
 
   constructor(deps: NotifierDeps) {
     this.deps = deps;
+  }
+
+  /** Why this sink cannot deliver on this machine or with these settings; undefined when it can. */
+  problem(name: string): string | undefined {
+    const sink = this.sink(name);
+    return typeof sink === 'string' ? sink : sink.unavailable?.();
   }
 
   private sink(name: string): NotifySink | string {
@@ -112,13 +133,14 @@ export class Notifier {
    * Stores the alert and pushes it (NTF-050..054). Never throws for delivery problems; the
    * result says where it went. A failed sink is retried in the background.
    */
-  async notify(input: { userId: string; source: string; level: AlertLevel; text: string; handover?: string; originSessionId?: string }): Promise<{ notification: Notification; sent: string[]; failed: { sink: string; error: string }[]; routed: boolean }> {
+  async notify(input: { userId: string; source: string; level: AlertLevel; text: string; handover?: string; originSessionId?: string }): Promise<{ notification: Notification; sent: string[]; failed: { sink: string; error: string; permanent?: boolean }[]; routed: boolean }> {
     const text = input.text.trim();
     if (!text) throw new NotifyError('invalid', 'the alert text is empty');
     const fields = { userId: input.userId, source: input.source, level: input.level, text, handover: input.handover?.trim() ?? '', ...(input.originSessionId ? { originSessionId: input.originSessionId } : {}) };
     const s = this.deps.settings();
     if (!s.enabled) {
       const n = await this.deps.repo.create(fields);
+      this.deps.announce?.(n);
       this.deps.logger.info('alert stored, not pushed: notify_router is off', { notification: n.id, level: n.level });
       return { notification: n, sent: [], failed: [], routed: false };
     }
@@ -129,18 +151,20 @@ export class Notifier {
     const { notification: n, jobIds } = await this.deps.repo.createQueued(fields, (created) =>
       names.map((sink) => ({ kind: DELIVER_JOB, payload: { notificationId: created.id, sink }, key: `notify:${created.id}:${sink}`, runAt: retryAt, maxAttempts: Math.max(1, s.maxAttempts - 1) })),
     );
+    this.deps.announce?.(n);
     const sent: string[] = [];
-    const failed: { sink: string; error: string }[] = [];
+    const failed: { sink: string; error: string; permanent?: boolean }[] = [];
     for (const [i, name] of names.entries()) {
       const r = await this.attempt(n, name);
       await this.deps.repo.setDelivery(n.id, name, r.ok ? 'sent' : 'failed', r.error);
       if (r.ok) sent.push(name);
       else {
-        failed.push({ sink: name, error: r.error ?? 'failed' });
-        this.deps.logger.warn('alert not delivered', { notification: n.id, sink: name, error: r.error });
+        failed.push({ sink: name, error: r.error ?? 'failed', ...(r.permanent ? { permanent: true } : {}) });
+        if (r.permanent) this.deps.logger.info('alert stored; this sink cannot show it here', { notification: n.id, sink: name, reason: r.error });
+        else this.deps.logger.warn('alert not delivered', { notification: n.id, sink: name, error: r.error });
       }
-      // Sent, or retries are off: the queued job is not needed.
-      if ((r.ok || s.maxAttempts <= 1) && jobIds[i]) await this.deps.jobs.cancel(jobIds[i]);
+      // Sent, hopeless, or retries are off: the queued job is not needed.
+      if ((r.ok || r.permanent || s.maxAttempts <= 1) && jobIds[i]) await this.deps.jobs.cancel(jobIds[i]);
     }
     return { notification: n, sent, failed, routed: names.length > 0 };
   }
@@ -164,7 +188,8 @@ export class Notifier {
       if (r.ok) {
         await this.deps.jobs.complete(job.id);
         sent++;
-      } else await this.deps.jobs.fail(job.id, r.error ?? 'failed', Math.min(3_600_000, 60_000 * 2 ** job.attempts));
+      } else if (r.permanent) await this.deps.jobs.complete(job.id);
+      else await this.deps.jobs.fail(job.id, r.error ?? 'failed', Math.min(3_600_000, 60_000 * 2 ** job.attempts));
     }
     return sent;
   }
@@ -200,6 +225,14 @@ export class Notifier {
     const { repo, store } = this.deps;
     let n = await this.visible(id, principal);
     if (n.sessionId && (await store.getSession(n.sessionId))) return { sessionId: n.sessionId, alreadyActioned: true, reply: null };
+    // The answer of a scheduled task is continued where it was given: the conversation has the context.
+    if (!n.sessionId && n.source === 'schedule' && n.originSessionId) {
+      const origin = await store.getSession(n.originSessionId);
+      if (origin && origin.state !== 'closed' && origin.ownerUserId === principal.userId) {
+        await repo.claim(n.id, origin.id, principal.id);
+        return { sessionId: origin.id, alreadyActioned: false, reply: n.text };
+      }
+    }
     const sessionId = n.sessionId ?? `ses_inc_${n.id.replace(/^ntf_/, '')}`;
     if (!n.sessionId && !(await repo.claim(n.id, sessionId, principal.id))) {
       n = (await repo.get(id)) as Notification;
@@ -286,7 +319,8 @@ export function notifyTool(notifier: () => Notifier | undefined): ToolDefinition
       if (!n) return failure('Alerts are unavailable on this instance.');
       const source = ctx.session.kind === 'heartbeat' ? 'heartbeat' : ctx.session.kind === 'incident' ? 'incident' : 'agent';
       const r = await n.notify({ userId: ctx.principal.userId, source, level: input.level, text: input.user_notify_text, handover: input.agent_handover_prompt, originSessionId: ctx.session.id });
-      const where = !r.routed ? 'stored for the user to see in the app; nothing is set up to push it' : r.sent.length ? `pushed to ${r.sent.join(', ')}` : 'stored; pushing it failed and will be retried';
+      const where = !r.routed ? 'stored for the user to see in the app; nothing is set up to push it' : r.sent.length ? `pushed to ${r.sent.join(', ')}`
+        : r.failed.every((f) => f.permanent) ? 'stored for the user to see in the app; it could not be pushed' : 'stored; pushing it failed and will be retried';
       return `Alert sent (notification_id=${r.notification.id}): ${where}.${r.failed.length ? ` Failed: ${r.failed.map((f) => `${f.sink} (${f.error})`).join('; ')}.` : ''}`;
     },
   }) as ToolDefinition;

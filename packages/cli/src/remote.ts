@@ -1,7 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EngineEvent } from '@agento/contracts';
-import type { ChatBackend } from './chat.ts';
+import type { ChatAlert, ChatBackend } from './chat.ts';
 import type { InstancePaths } from './instance.ts';
 
 /** Where a running instance can be reached, written when it starts listening. */
@@ -124,6 +124,8 @@ export async function remoteBackend(base: string, token: string): Promise<ChatBa
   });
   ws.send(JSON.stringify({ type: 'auth', token }));
   await ready;
+  // An agent older than this command does not know the frame; its alerts are then only listed at the start.
+  await request({ type: 'alerts' }).catch(() => undefined);
 
   return {
     onEvent(listener) {
@@ -171,6 +173,13 @@ export async function remoteBackend(base: string, token: string): Promise<ChatBa
     },
     async cancel(sessionId) {
       return (await request({ type: 'cancel', sessionId })).cancelled === true;
+    },
+    alerts: {
+      async unread(limit) {
+        const r = await api<{ notifications: ChatAlert[]; total: number }>(base, token, 'GET', `/api/v2/notifications?status=unread&limit=${limit}`);
+        return { alerts: r.notifications.reverse(), more: Math.max(0, r.total - limit) };
+      },
+      seen: async (id) => void (await api(base, token, 'POST', `/api/v2/notifications/${encodeURIComponent(id)}/read`)),
     },
     close() {
       ws.close();

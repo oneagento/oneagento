@@ -32,7 +32,9 @@ async function call(method: string, path: string, token: string, body?: unknown)
     headers: { connection: 'close', authorization: `Bearer ${token}`, ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
-  await res.arrayBuffer();
+  // An event stream has no end; its status is all that is asked here.
+  if (res.headers.get('content-type')?.startsWith('text/event-stream')) await res.body?.cancel();
+  else await res.arrayBuffer();
   return res.status;
 }
 

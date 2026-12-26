@@ -86,6 +86,15 @@ const payloads = {
     endpoints: z.array(z.object({ id: z.string(), surface: z.string(), since: z.number().int() })).default([]),
   }),
 
+  /**
+   * An alert for a person, on whatever they have open: sent to connections that asked for alerts,
+   * whichever conversation they show. `sessionId` of the event is where it came from.
+   */
+  'notification.created': z.object({
+    id: z.string(), userId: z.string(), source: z.string(), level: z.enum(['info', 'warning', 'critical']), text: z.string(),
+    originSessionId: z.string().optional(), createdAt: z.number().int(),
+  }),
+
   'mcp.sign_in': z.object({ client: z.string(), flowId: z.string(), url: z.string() }),
   'mcp.sign_in_failed': z.object({ client: z.string(), flowId: z.string(), error: z.string() }),
   'mcp.connected': z.object({ client: z.string(), flowId: z.string().optional(), tools: z.array(z.string()) }),
@@ -125,6 +134,7 @@ export const EVENT_DESCRIPTIONS: Record<EventType, string> = {
   'subagent.finished': 'The sub-agent reported back.',
   'subagent.question': 'The sub-agent needs an answer before it can go on.',
   'presence.changed': 'Someone started or stopped watching the conversation.',
+  'notification.created': 'An alert was raised for you: show it, for example as a browser or phone notification.',
   'mcp.sign_in': 'An MCP server needs you to sign in: open `url` in a browser.',
   'mcp.sign_in_failed': 'The sign-in did not work.',
   'mcp.connected': 'The MCP server is connected, with these tools.',
@@ -136,7 +146,7 @@ export type EventPayload<T extends EventType> = z.infer<(typeof payloads)[T]>;
  * Streamed but never stored: deltas are folded into `message.saved`, and sign-in prompts only
  * matter to whoever is watching right now (a sign-in link must not outlive its flow in the log).
  */
-export const EPHEMERAL_EVENTS: ReadonlySet<EventType> = new Set(['text.delta', 'reasoning.delta', 'mcp.sign_in', 'mcp.sign_in_failed', 'mcp.connected', 'presence.changed', 'tool.progress']);
+export const EPHEMERAL_EVENTS: ReadonlySet<EventType> = new Set(['text.delta', 'reasoning.delta', 'mcp.sign_in', 'mcp.sign_in_failed', 'mcp.connected', 'presence.changed', 'tool.progress', 'notification.created']);
 
 const envelope = {
   v: z.literal(EVENT_VERSION),

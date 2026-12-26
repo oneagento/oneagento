@@ -32,6 +32,7 @@ export default defineConfig({
           { text: 'Answer from your documents', link: '/how-to/knowledge' },
           { text: 'Put a chatbot on a website', link: '/how-to/public-chatbot' },
           { text: 'Let it work by itself', link: '/how-to/automation' },
+          { text: 'Get notified', link: '/how-to/notifications' },
           { text: 'Talk on Telegram or Discord', link: '/how-to/chat-channels' },
           { text: 'Write a client', link: '/how-to/clients' },
           { text: 'Connect agents to each other', link: '/how-to/other-agents' },

@@ -2,11 +2,10 @@ import { z } from 'zod';
 import { ContentPartInput, hasScope } from '@agento/contracts';
 import { AGENTS, APPROVALS, ApprovalError, CONTEXT, ENGINE, EVENT_BUS, HOUSEKEEPING, HUB, IngressError, compactionSettings, modelFor, redactValue } from '@agento/engine';
 import { CONFIG } from '@agento/config';
-import { httpContext } from '@agento/auth';
 import type { EngineEvent } from '@agento/contracts';
 import { newId } from '@agento/contracts';
-import { LIVE_CONNECTIONS } from '../live.ts';
 import { PRESENCE } from '../presence.ts';
+import { openEventStream } from '../sse.ts';
 import { REDACTOR } from '@agento/config';
 import type { ServiceContainer } from '@agento/kernel';
 import { CONVERSATIONS } from '@agento/store';
@@ -195,16 +194,15 @@ export const sessionRoutes: RouteModule = (router, services) => {
       const store = services.get(CONVERSATIONS);
       const header = Number(req.headers['last-event-id']);
       let lastSeq = Number.isInteger(header) && header >= 0 ? header : (query.since ?? (await store.eventsSince(session.id, Number.MAX_SAFE_INTEGER, 1)).lastSeq);
-      const raw = reply.raw;
-      for (const [k, v] of Object.entries(reply.getHeaders())) if (v !== undefined) raw.setHeader(k, v as string);
-      reply.hijack();
-      raw.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+      const stream = openEventStream({ req, reply, principal, clientHost }, services);
       const write = (e: EngineEvent) => {
+        // Alerts have a stream of their own (/api/v2/notifications/stream).
+        if (e.type === 'notification.created') return;
         if (e.seq > 0) {
           if (e.seq <= lastSeq) return;
           lastSeq = e.seq;
         }
-        raw.write(`${e.seq > 0 ? `id: ${e.seq}\n` : ''}event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`);
+        stream.send(e.type, e, e.seq > 0 ? e.seq : undefined);
       };
       // Live events wait while stored ones are replayed, so order is kept.
       let holding: EngineEvent[] | undefined = [];
@@ -218,18 +216,10 @@ export const sessionRoutes: RouteModule = (router, services) => {
       }
       for (const e of holding) write(e);
       holding = undefined;
-      const keepAlive = setInterval(() => raw.write(': keep-alive\n\n'), 15_000);
-      keepAlive.unref();
       const leave = services.tryGet(PRESENCE)?.attach(session.id, newId('sse'), 'sse');
-      const forget = services.tryGet(LIVE_CONNECTIONS)?.add({ context: httpContext(req.headers, clientHost), principalId: principal.id, close: () => raw.end(),
-        // Told before the end, so a client can tell a shutdown from a dropped line.
-        shutdown: () => raw.end(`event: server_shutdown\ndata: ${JSON.stringify({ reason: 'server is stopping' })}\n\n`),
-      });
-      raw.on('close', () => {
-        clearInterval(keepAlive);
+      stream.onClose(() => {
         stop();
         leave?.();
-        forget?.();
       });
     },
   });

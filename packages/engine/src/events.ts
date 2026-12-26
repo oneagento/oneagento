@@ -45,6 +45,7 @@ export class EventBus {
   private readonly bySession = new Map<string, Set<Listener>>();
   private readonly all = new Set<Listener>();
   private readonly allRemote = new Set<Listener>();
+  private readonly audiences = new Set<(sessionId: string) => boolean>();
   private transport?: BusTransport;
 
   subscribe(sessionId: string, listener: Listener): () => void {
@@ -69,6 +70,20 @@ export class EventBus {
 
   listenerCount(sessionId: string): number {
     return this.bySession.get(sessionId)?.size ?? 0;
+  }
+
+  /**
+   * Tells the bus which conversations a surface shows to a person right now (an open chat, a
+   * connected app, a bot's chat). Whoever wants to reach someone who is not looking asks `hasAudience`.
+   */
+  addAudience(shows: (sessionId: string) => boolean): () => void {
+    this.audiences.add(shows);
+    return () => void this.audiences.delete(shows);
+  }
+
+  /** Whether a surface of this process shows the conversation now. */
+  hasAudience(sessionId: string): boolean {
+    return this.listenerCount(sessionId) > 0 || [...this.audiences].some((shows) => shows(sessionId));
   }
 
   /** Connects the bus to other replicas. Returns the disconnect. */

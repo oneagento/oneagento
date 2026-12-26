@@ -12,6 +12,7 @@ const CLIENT_SUMMARY: Record<string, string> = {
   message: 'Send a message (a new conversation when sessionId is absent). The sender follows the conversation.',
   approve: 'Answer an approval request.',
   cancel: 'Stop the running turn.',
+  alerts: 'Receive your own alerts (`notification.created`) on this connection; `on: false` stops them.',
   ping: 'Answered with pong.',
   flow: 'Opt in to flow control: at most `window` event frames unacknowledged.',
   ack: 'With flow control: event frames up to number `upTo` were handled.',

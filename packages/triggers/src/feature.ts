@@ -43,6 +43,7 @@ export function registerTriggersSchema(registry: SchemaRegistry): void {
         enabled: z.boolean().default(true).meta(meta({ description: 'Run scheduled tasks, and give the agent its scheduling tools.' })),
         poll_interval_seconds: z.number().int().min(1).max(3600).default(15).meta(meta({ description: 'How often due tasks are looked for.' })),
         timezone: z.string().default('').refine((tz) => tz === '' || isValidTimezone(tz), 'not an IANA timezone (e.g. Europe/London)').meta(meta({ description: 'Timezone for daily, weekly and cron rules that do not name one. Empty = identity.timezone.' })),
+        alert_results: z.enum(['unseen', 'never']).default('unseen').meta(meta({ description: '`unseen`: when nobody is looking at the conversation a scheduled task answers in, the answer is also raised as an alert (notify_router says where it goes). `never`: it is only in the conversation.' })),
         catch_up: z.enum(['latest', 'none']).default('latest').meta(meta({ description: 'After downtime: `latest` runs a missed task once; `none` skips to its next time.' })),
         max_attempts: z.number().int().min(1).max(20).default(5).meta(meta({ description: 'Tries to deliver a due run before giving up (and reporting it).' })),
       })
@@ -80,7 +81,8 @@ interface SchedulerConfig {
  * tools, HTTP routes (v2, and the v1 ones the web app's Automations page calls) and
  * `schedules:` from config.
  */
-export function triggersFeature(): Feature {
+/** `endsWithCaller`: this process stops when the chat or task that started it ends, so the agent says so when it schedules something. */
+export function triggersFeature(options: { endsWithCaller?: boolean } = {}): Feature {
   return {
     name: 'triggers',
     schema: registerTriggersSchema,
@@ -129,7 +131,7 @@ export function triggersFeature(): Feature {
           // The tools exist while the scheduler is on (NTF-110).
           const syncTools = () => {
             registry.removeSource('builtin:scheduler');
-            if (config.get<boolean>('scheduler.enabled')) for (const t of schedulerTools(() => s.tryGet(SCHEDULER))) registry.add(t, { source: 'builtin:scheduler', priority: 20 });
+            if (config.get<boolean>('scheduler.enabled')) for (const t of schedulerTools(() => s.tryGet(SCHEDULER), options)) registry.add(t, { source: 'builtin:scheduler', priority: 20 });
           };
           const seed = () => {
             const defaultUser = config.get<string>('identity.default_user_id') || 'owner';

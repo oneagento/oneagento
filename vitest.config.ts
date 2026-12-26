@@ -11,6 +11,8 @@ export default defineConfig({
     include: native ? NATIVE : ['packages/*/test/**/*.test.ts', 'plugins/*/test/**/*.test.ts'],
     exclude: native ? configDefaults.exclude : [...configDefaults.exclude, ...NATIVE],
     environment: 'node',
+    // No pop-ups on the screen of whoever runs the tests.
+    env: { AGENTO_NO_DESKTOP_ALERTS: '1' },
     restoreMocks: true,
     globalSetup: ['tools/test/temp-folder.ts', 'tools/test/postgres-teardown.ts'],
     // `npm run coverage` (CI "gates" job). The thresholds are a ratchet at the measured level

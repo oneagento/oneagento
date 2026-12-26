@@ -1660,6 +1660,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/notifications/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your new alerts as Server-Sent Events, as they are raised
+         * @description For apps that show their own notifications (a browser tab, a phone, another program). Each is `event: notification.created` with the alert in `data`. Only alerts from now on: get the earlier ones with `GET /api/v2/notifications?status=unread`. The WebSocket sends the same after an `alerts` frame.
+         *
+         *     Requires `notifications:read`.
+         */
+        get: operations["getNotificationsStream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/operations": {
         parameters: {
             query?: never;
@@ -2615,7 +2637,7 @@ export interface components {
             sessionId: string;
             ts: number;
             /** @enum {string} */
-            type: "session.state" | "session.closed" | "session.model_changed" | "session.tools_changed" | "session.agent_changed" | "turn.started" | "turn.completed" | "turn.failed" | "turn.cancelled" | "turn.retry" | "model.call" | "text.delta" | "reasoning.delta" | "message.saved" | "tool.call" | "tool.result" | "tool.pending" | "tool.resumed" | "tools.exposed" | "tool.progress" | "approval.requested" | "approval.resolved" | "compaction.started" | "compaction.completed" | "compaction.failed" | "compaction.skipped" | "subagent.started" | "subagent.finished" | "subagent.question" | "presence.changed" | "mcp.sign_in" | "mcp.sign_in_failed" | "mcp.connected";
+            type: "session.state" | "session.closed" | "session.model_changed" | "session.tools_changed" | "session.agent_changed" | "turn.started" | "turn.completed" | "turn.failed" | "turn.cancelled" | "turn.retry" | "model.call" | "text.delta" | "reasoning.delta" | "message.saved" | "tool.call" | "tool.result" | "tool.pending" | "tool.resumed" | "tools.exposed" | "tool.progress" | "approval.requested" | "approval.resolved" | "compaction.started" | "compaction.completed" | "compaction.failed" | "compaction.skipped" | "subagent.started" | "subagent.finished" | "subagent.question" | "presence.changed" | "notification.created" | "mcp.sign_in" | "mcp.sign_in_failed" | "mcp.connected";
             turnId?: string;
             payload: unknown;
         };
@@ -6216,6 +6238,30 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description A part of the system this needs is not running. */
             503: components["responses"]["Problem"];
+        };
+    };
+    getNotificationsStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your new alerts as Server-Sent Events, as they are raised */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description Not signed in. */
+            401: components["responses"]["Problem"];
+            /** @description Signed in, but without the scope this needs. */
+            403: components["responses"]["Problem"];
         };
     };
     getOperations: {

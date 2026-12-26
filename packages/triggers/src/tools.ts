@@ -44,7 +44,10 @@ async function answer(run: () => Promise<ToolOutput>): Promise<ToolOutput> {
  * The agent's scheduling tools (spec 15 NTF-120..124). Everything is owned by the user who
  * made it: a schedule of another user is "not found", `mark_task_done` included (D-19 fixed).
  */
-export function schedulerTools(scheduler: () => Scheduler | undefined): ToolDefinition[] {
+export function schedulerTools(scheduler: () => Scheduler | undefined, options: { endsWithCaller?: boolean } = {}): ToolDefinition[] {
+  const closing = options.endsWithCaller
+    ? '\nTell the user: this agent runs only while this window is open. If it is closed at that time, the task runs when the agent is next started. `agento run` keeps it running.'
+    : '';
   const svc = () => {
     const s = scheduler();
     if (!s) throw new ScheduleError('the scheduler is not available on this instance');
@@ -82,7 +85,7 @@ export function schedulerTools(scheduler: () => Scheduler | undefined): ToolDefi
           ...(input.timezone.trim() ? { timezone: input.timezone } : {}),
           ...(input.deliver_to === 'this_conversation' ? { sessionId: ctx.session.id, target: 'origin_session' as const } : { target: 'new_session' as const }),
         });
-        return `Scheduled!\n${summary(s)}\nDelivered to: ${input.deliver_to === 'this_conversation' ? 'this conversation' : 'a new conversation'}`;
+        return `Scheduled!\n${summary(s)}\nDelivered to: ${input.deliver_to === 'this_conversation' ? 'this conversation' : 'a new conversation'}${closing}`;
       }),
     }) as ToolDefinition,
     defineTool({

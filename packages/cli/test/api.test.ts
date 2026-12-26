@@ -2709,6 +2709,40 @@ describe('alerts (P5-03)', () => {
     while (!(await ok()) && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
   };
 
+  it('a scheduled answer nobody sees reaches open apps and the sinks, and a watched one does not', async () => {
+    hooks.length = 0;
+    const yaml = 'scheduler: {poll_interval_seconds: 1}\nnotify_router:\n  enabled: true\n  routes: {info: [ops]}\n  sinks:\n    - {name: ops, type: webhook, url: "https://hooks.example/a"}\n';
+    await boot(yaml, [{ text: 'Drink some water.' }, { text: 'You see this one.' }], withAlerts);
+    const c = connect();
+    expect(await c.opened).toBe(true);
+    c.send({ type: 'auth', token: admin });
+    c.send({ type: 'alerts', id: 'a' });
+    expect(await c.frame((f) => f.type === 'ack' && f.id === 'a')).toMatchObject({ on: true });
+    const abort = new AbortController();
+    const stream = await fetch(`${base}/api/v2/notifications/stream`, { headers: { authorization: `Bearer ${admin}` }, signal: abort.signal });
+    expect(stream.headers.get('content-type')).toContain('text/event-stream');
+    let streamed = '';
+    void (async () => { for await (const chunk of stream.body as unknown as AsyncIterable<Uint8Array>) streamed += Buffer.from(chunk).toString(); })().catch(() => undefined);
+
+    await call('POST', '/api/v2/schedules', { body: { description: 'Remind me to drink water.', inSeconds: 1 } });
+    await until(() => hooks.length > 0 && streamed.includes('notification.created'));
+    expect(JSON.parse(hooks[0]?.body ?? '{}')).toMatchObject({ source: 'schedule', level: 'info', text: 'Drink some water.' });
+    const { event } = await c.frame((f) => f.type === 'event' && f.event.type === 'notification.created');
+    expect(event.payload).toMatchObject({ source: 'schedule', text: 'Drink some water.', originSessionId: event.sessionId });
+    expect(streamed).toContain(`"id":"${event.payload.id}"`);
+    expect((await call('POST', `/api/v2/notifications/${event.payload.id}/continue`)).json).toMatchObject({ sessionId: event.sessionId, reply: 'Drink some water.' });
+
+    // The same app now shows that conversation: the next answer there is seen, so it is no alert.
+    c.send({ type: 'subscribe', sessionId: event.sessionId });
+    await c.frame((f) => f.type === 'snapshot');
+    await call('POST', '/api/v2/schedules', { body: { description: 'Say something.', inSeconds: 1, sessionId: event.sessionId } });
+    await c.frame((f) => f.type === 'event' && f.event.type === 'turn.completed' && f.event.payload.text === 'You see this one.');
+    await new Promise((r) => setTimeout(r, 300));
+    expect((await call('GET', '/api/v2/notifications')).json.total).toBe(1);
+    abort.abort();
+    c.ws.close();
+  }, 20_000);
+
   it('raises an alert from a check-in, pushes it, lists it, and continues it in an incident conversation', async () => {
     hooks.length = 0;
     const yaml = 'notify_router:\n  enabled: true\n  routes: {warning: [ops], critical: [ops, telegram]}\n  sinks:\n    - {name: ops, type: webhook, url: "https://hooks.example.com/agento", headers: {authorization: "Bearer ${secret:AGENTO_TEST_HOOK_TOKEN}"}}\n';

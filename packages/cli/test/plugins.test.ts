@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AgentSpec } from '@agento/contracts';
 import { TOOLS } from '@agento/engine';
+import { NOTIFIER } from '@agento/triggers';
 import { OPTIONAL_PLUGINS, TUI_MISSING, createApp, editPluginList, editPluginsBlock, installPlugin, loadPlugins, outdatedPlugin, pluginCommand, pluginSpecs, resolvePlugin, tuiCommand } from '../src/index.ts';
 import type { TuiModule } from '../src/index.ts';
 import { createServer } from 'node:net';
@@ -44,6 +45,23 @@ describe('plugins: list (ADR 0020)', () => {
 });
 
 describe('plugins: loading', () => {
+  it('the notification channel of the guide works as printed there', async () => {
+    const guide = readFileSync(join(import.meta.dirname, '../../../site/how-to/notifications.md'), 'utf8');
+    const block = (label: string, holding: string) => [...guide.matchAll(/```\w+ \[([^\]]+)\]\n([\s\S]*?)```/g)].find((m) => m[1] === label && m[2]?.includes(holding))?.[2] ?? '';
+    const root = instance(block('agento.yaml', 'file-channel.mjs'));
+    writeFileSync(join(root, 'file-channel.mjs'), block('file-channel.mjs', 'agentoFeature'));
+    const a = await app(root);
+    try {
+      expect((await a.start()).failed).toEqual([]);
+      expect(a.plugins.map((p) => p.status)).toEqual(['loaded']);
+      const r = await a.kernel.services.get(NOTIFIER).notify({ userId: 'owner', source: 'agent', level: 'info', text: 'It works' });
+      expect(r).toMatchObject({ sent: ['diary'], failed: [] });
+      expect(readFileSync(join(root, 'alerts.txt'), 'utf8')).toBe('info: It works\n');
+    } finally {
+      await a.stop();
+    }
+  });
+
   it('loads a named plugin: its settings exist and its kernel plugin starts', async () => {
     const root = instance(`plugins: ["${HELLO}"]\nhello:\n  greeting: hello there\n`);
     const a = await app(root);

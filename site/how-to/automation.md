@@ -79,17 +79,5 @@ everything" has nothing to delete with.
 
 ## Get alerts
 
-The agent alerts you with the tool `notify_user`. Alerts are always stored; to have them pushed, say where:
-
-```yaml [agento.yaml]
-notify_router:
-  enabled: true
-  sinks:
-    - { name: phone, type: webhook, url: "https://ntfy.sh/your-secret-topic", format: text }
-  routes:
-    warning: [phone]
-    critical: [phone]
-```
-
-With a [Telegram or Discord bot](chat-channels.md), use `telegram` or `discord` as a sink. Reply `/continue <id>` to an alert
-there, and the agent goes on from what it found.
+The agent alerts you with the tool `notify_user`, and the answer of a scheduled task becomes an alert when nobody is looking.
+[Get notified](notifications.md) shows how alerts reach your desktop, phone, chat or own app.

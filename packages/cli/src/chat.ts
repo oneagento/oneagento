@@ -1,8 +1,9 @@
 import { AUTH } from '@agento/auth';
-import type { EngineEvent, Principal } from '@agento/contracts';
+import type { EngineEvent, EventPayload, Principal } from '@agento/contracts';
 import { APPROVALS, ENGINE, EVENT_BUS, HUB, replyFiles } from '@agento/engine';
 import type { ApprovalDecision, ReplyFile } from '@agento/engine';
 import { MEDIA, PENDING_CALLS } from '@agento/store';
+import { NOTIFICATIONS } from '@agento/triggers';
 import type { App } from './app.ts';
 
 export interface ChatIo {
@@ -12,6 +13,16 @@ export interface ChatIo {
   write(text: string): void;
   /** What the person types, one line at a time. */
   lines: AsyncIterator<string>;
+}
+
+/** How many missed alerts a chat starts with. */
+const MISSED_SHOWN = 5;
+
+/** An alert as a line; `dated`: with when it was raised, on this computer's clock. */
+export function alertLine(a: ChatAlert, dated = false): string {
+  const mark = a.level === 'info' ? '🔔' : a.level === 'warning' ? '⚠️ ' : '🚨';
+  const when = dated ? `${new Date(a.createdAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}: ` : '';
+  return `${mark} ${when}${a.text}`;
 }
 
 /** The person at the keyboard of the machine the agent runs on. */
@@ -96,6 +107,8 @@ export function printTaskReply(reply: { status: string; text: string; files?: Re
   return 1;
 }
 
+export type ChatAlert = Pick<EventPayload<'notification.created'>, 'id' | 'level' | 'text' | 'createdAt'>;
+
 /** What the chat loop needs from an agent, whether it runs in this process or in another one. */
 export interface ChatBackend {
   onEvent(listener: (event: EngineEvent) => void): () => void;
@@ -107,6 +120,10 @@ export interface ChatBackend {
   cancel(sessionId: string): Promise<boolean>;
   /** Where a file of a reply is on this machine, when the agent runs here. */
   filePath?(mediaId: string): Promise<string | undefined>;
+  /** The person's alerts: those not read yet, oldest first, and how to mark one read. New ones arrive as `notification.created` events. */
+  alerts?: { unread(limit: number): Promise<{ alerts: ChatAlert[]; more: number }>; seen(id: string): Promise<void> };
+  /** Tells the agent which conversation this chat shows, so that it raises no alert for what the person sees anyway. */
+  showing?(current: () => string | undefined): () => void;
   close?(): Promise<void>;
 }
 
@@ -115,7 +132,19 @@ export function localBackend(app: App): ChatBackend {
   const services = app.kernel.services;
   const principal = localOperator(app);
   return {
-    onEvent: (listener) => services.get(EVENT_BUS).subscribeAll(listener),
+    onEvent: (listener) => services.get(EVENT_BUS).subscribeAll((e) => {
+      if (e.type !== 'notification.created' || e.payload.userId === principal.userId) listener(e);
+    }),
+    ...(services.has(NOTIFICATIONS) ? {
+      alerts: {
+        async unread(limit) {
+          const { items, total } = await services.get(NOTIFICATIONS).list({ userId: principal.userId, status: 'unread', limit });
+          return { alerts: items.reverse(), more: Math.max(0, total - limit) };
+        },
+        seen: async (id) => void (await services.get(NOTIFICATIONS).markRead(id)),
+      },
+    } : {}),
+    showing: (current) => services.get(EVENT_BUS).addAudience((id) => id === current()),
     send: (text, sessionId) => services.get(ENGINE).send({ surface: 'cli', principal, content: [{ type: 'text', text }], ...(sessionId ? { target: { sessionId } } : {}) }),
     settled: (sessionId) => services.get(HUB).idle(sessionId),
     approvals: async (sessionId) => (await services.get(APPROVALS).list(principal, sessionId)).map((p) => ({ id: p.ref, tool: p.tool, preview: p.preview ?? p.args })),
@@ -148,7 +177,13 @@ export async function runChat(target: App | ChatBackend, io: ChatIo): Promise<nu
     if (midLine) io.write('\n');
     midLine = false;
   };
+  const seen = (id: string) => void backend.alerts?.seen(id).catch(() => undefined);
   const show = (e: EngineEvent) => {
+    if (e.type === 'notification.created') {
+      endLine();
+      io.out(alertLine(e.payload));
+      return seen(e.payload.id);
+    }
     if (e.sessionId !== sessionId) return;
     for (const f of replyFiles([e])) if (!files.some((x) => x.mediaId === f.mediaId)) files.push(f);
     if (e.type === 'text.delta') {
@@ -187,6 +222,7 @@ export async function runChat(target: App | ChatBackend, io: ChatIo): Promise<nu
     else show(e);
   });
 
+  const leave = backend.showing?.(() => sessionId);
   const next = async (prompt: string): Promise<string | undefined> => {
     io.write(prompt);
     const { value, done } = await io.lines.next();
@@ -195,6 +231,15 @@ export async function runChat(target: App | ChatBackend, io: ChatIo): Promise<nu
 
   try {
     io.out('Type a message. /new starts over, /exit quits.');
+    const missed = await backend.alerts?.unread(MISSED_SHOWN).catch(() => undefined);
+    if (missed?.alerts.length) {
+      io.out('\nWhile you were away:');
+      for (const a of missed.alerts) {
+        io.out(alertLine(a, true));
+        seen(a.id);
+      }
+      if (missed.more) io.out(`  (and ${missed.more} older)`);
+    }
     for (;;) {
       const line = await next('\n> ');
       if (line === undefined || line === '/exit' || line === '/quit') break;
@@ -252,6 +297,7 @@ export async function runChat(target: App | ChatBackend, io: ChatIo): Promise<nu
     return 0;
   } finally {
     endLine();
+    leave?.();
     unsubscribe();
     await backend.close?.();
   }

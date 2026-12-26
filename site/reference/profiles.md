@@ -22,6 +22,10 @@ auth:
 # `agento config set pairing.enabled true`) when you want to pair a phone.
 pairing:
   enabled: false
+# Alerts, and reminders nobody saw, appear as notifications on this computer.
+notify_router:
+  enabled: true
+  routes: { info: [desktop], warning: [desktop], critical: [desktop] }
 locks: []
 ```
 

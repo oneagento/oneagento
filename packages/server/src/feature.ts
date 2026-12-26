@@ -121,7 +121,11 @@ export function serverFeature(options: ServerFeatureOptions): Feature {
           }),
         );
         s.provide(OPERATIONS, (c) => new Operations({ now: () => c.get(CLOCK).now() }));
-        s.provide(PRESENCE, (c) => new Presence((e) => c.get(EVENT_BUS).publish(e), c.get(CLOCK)));
+        s.provide(PRESENCE, (c) => {
+          const presence = new Presence((e) => c.get(EVENT_BUS).publish(e), c.get(CLOCK));
+          c.get(EVENT_BUS).addAudience((sessionId) => presence.list(sessionId).length > 0);
+          return presence;
+        });
         s.provide(LIVE_CONNECTIONS, (c) => new LiveConnections(() => c.get(AUTH), ctx.logger));
         s.provide(MEDIA_LINKS, (c) => new MediaLinks(c, () => (options.listen === false ? undefined : c.tryGet(HTTP_SERVER))));
         // The public listener (server.public): only routes meant for the outside — what a tunnel exposes.

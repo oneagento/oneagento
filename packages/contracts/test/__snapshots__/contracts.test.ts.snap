@@ -32,6 +32,7 @@ exports[`Events and commands > keeps the event type list stable 1`] = `
   "subagent.finished",
   "subagent.question",
   "presence.changed",
+  "notification.created",
   "mcp.sign_in",
   "mcp.sign_in_failed",
   "mcp.connected",

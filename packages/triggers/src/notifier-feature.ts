@@ -3,23 +3,28 @@ import { CLOCK, CONFIG, SECRETS, meta } from '@agento/config';
 import type { ConfigService, Feature, SchemaRegistry } from '@agento/config';
 import { hasScope } from '@agento/contracts';
 import type { Principal } from '@agento/contracts';
-import { AGENTS, HUB, TOOLS } from '@agento/engine';
+import { EVENT_VERSION, newId } from '@agento/contracts';
+import type { EngineEvent } from '@agento/contracts';
+import { AGENTS, EVENT_BUS, HUB, TOOLS } from '@agento/engine';
 import { token } from '@agento/kernel';
 import type { ServiceContainer } from '@agento/kernel';
-import { Cursor, HTTP_ROUTES, HttpProblem, NextCursor, decodeCursor, page } from '@agento/server';
+import { Cursor, HTTP_ROUTES, HttpProblem, NextCursor, decodeCursor, openEventStream, page } from '@agento/server';
 import type { RouteModule, Router } from '@agento/server';
 import { CONVERSATIONS, DB, HOUSEKEEPERS, JOBS, NotificationsRepo } from '@agento/store';
 import type { AlertLevel, Notification, NotificationStatus } from '@agento/store';
 import { ALERT_LEVELS, NOTIFY_SINK_TYPES, NotifyError, Notifier, notifyTool, webhookSink } from './notifier.ts';
 import type { NotifierSettings, SinkDef } from './notifier.ts';
+import { desktopSink } from './desktop-sink.ts';
+import type { DesktopSinkOptions } from './desktop-sink.ts';
 import { isoSeconds } from './rules.ts';
+import { ScheduleAlerts } from './schedule-alerts.ts';
 
 export const NOTIFIER = token<Notifier>('notifier');
 export const NOTIFICATIONS = token<NotificationsRepo>('notifications');
 
 const SinkConfig = z.looseObject({
   name: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,62}$/, 'lowercase letters, digits, _ and -').meta(meta({ description: 'Name the routes use.' })),
-  type: z.string().min(1).meta(meta({ description: '`webhook`, or a type a channel adds (telegram, discord, …).' })),
+  type: z.string().min(1).meta(meta({ description: '`desktop`, `webhook`, `telegram`, `discord`, or a type a plugin adds.' })),
 });
 
 export function registerNotifierSchema(registry: SchemaRegistry): void {
@@ -28,12 +33,12 @@ export function registerNotifierSchema(registry: SchemaRegistry): void {
     'notify_router',
     z
       .object({
-        enabled: z.boolean().default(false).meta(meta({ description: 'Push alerts (notify_user) to the sinks below. Off: alerts are only stored and shown in the apps.' })),
+        enabled: z.boolean().default(false).meta(meta({ description: 'Push alerts to the sinks below. Off: alerts are only stored and shown in the apps. The `personal` profile turns it on, for this computer\'s desktop.' })),
         routes: z
           .object({ info: route('info'), warning: route('warning'), critical: route('critical') })
           .prefault({})
           .meta(meta({ description: 'Sink names per level, tried in order, e.g. {critical: [phone, ops-hook]}.' })),
-        sinks: z.array(SinkConfig).default([]).meta(meta({ description: 'Where alerts can go: {name, type, …settings}. Type webhook: url, format (json|text), headers (may use ${secret:NAME}).' })),
+        sinks: z.array(SinkConfig).default([]).meta(meta({ description: 'More places alerts can go: {name, type, …settings}. `desktop` (a notification on this computer) needs no entry. Type webhook: url, format (json|text), headers (may use ${secret:NAME}).' })),
         telegram_chat_id: z.string().default('').meta(meta({ description: 'Python setting: the sink named `telegram` sends to this chat.' })),
         discord_channel_id: z.string().default('').meta(meta({ description: 'Python setting: the sink named `discord` sends to this channel.' })),
         max_attempts: z.number().int().min(1).max(20).default(5).meta(meta({ description: 'Tries per sink before a delivery is given up.' })),
@@ -60,13 +65,15 @@ interface RouterConfig {
   max_attempts: number;
 }
 
-/** Sinks by name: configured ones, plus Python's fixed names (telegram, discord, web_push, paired_device). */
+/** Sinks by name: configured ones, plus `desktop` and Python's fixed names (telegram, discord, web_push, paired_device). */
 export function notifierSettings(config: ConfigService): NotifierSettings {
   const r = config.get<RouterConfig>('notify_router');
   const sinks: SinkDef[] = r.sinks.map(({ name, type, ...settings }) => ({ name, type, settings }));
   const named = new Set(sinks.map((s) => s.name));
+  const telegram: SinkDef = { name: 'telegram', type: 'telegram', settings: { chat_id: r.telegram_chat_id } };
   const builtin: SinkDef[] = [
-    { name: 'telegram', type: 'telegram', settings: { chat_id: r.telegram_chat_id } },
+    { name: 'desktop', type: 'desktop', settings: {} },
+    telegram,
     { name: 'discord', type: 'discord', settings: { channel_id: r.discord_channel_id } },
     { name: 'web_push', type: 'web_push', settings: {} },
     { name: 'paired_device', type: 'paired_device', settings: {} },
@@ -74,7 +81,6 @@ export function notifierSettings(config: ConfigService): NotifierSettings {
   let { enabled, routes } = r;
   // NTF-063: a Python config with only heartbeat.notify_channel "tg-<chat>" routes everything to that chat.
   const legacy = config.get<string | undefined>('heartbeat.notify_channel') ?? '';
-  const telegram = builtin[0] as SinkDef;
   if (!enabled && !r.telegram_chat_id && ALERT_LEVELS.every((l) => !routes[l].length) && legacy.startsWith('tg-')) {
     enabled = true;
     telegram.settings = { chat_id: legacy.slice(3) };
@@ -117,6 +123,17 @@ export const notificationRoutes: RouteModule = (router, services) => {
       const { items, total } = await services.get(NOTIFICATIONS).list({ ...ownerFilter(principal), ...(query.status ? { status: query.status } : {}), ...(query.source ? { source: query.source } : {}), limit: query.limit + 1, ...(query.cursor ? { before: decodeCursor(query.cursor) } : { offset: query.offset }) });
       const { rows, nextCursor } = page(items, query.limit, (n) => [n.createdAt, n.id]);
       return { notifications: rows, total, nextCursor };
+    },
+  });
+  router.add({
+    method: 'GET', path: '/api/v2/notifications/stream', scope: 'notifications:read', produces: 'text/event-stream', summary: 'Your new alerts as Server-Sent Events, as they are raised',
+    description: 'For apps that show their own notifications (a browser tab, a phone, another program). Each is `event: notification.created` with the alert in `data`. Only alerts from now on: get the earlier ones with `GET /api/v2/notifications?status=unread`. The WebSocket sends the same after an `alerts` frame.',
+    handler: ({ req, reply, principal, clientHost }) => {
+      const stream = openEventStream({ req, reply, principal, clientHost }, services);
+      // Remote too: the alert may be raised by another replica.
+      stream.onClose(services.get(EVENT_BUS).subscribeAll((e) => {
+        if (e.type === 'notification.created' && e.payload.userId === principal.userId) stream.send(e.type, e.payload);
+      }, { remote: true }));
     },
   });
   router.add({
@@ -182,7 +199,8 @@ export function notificationV1Routes(router: Router, services: ServiceContainer)
  * channels add theirs with `ctx.register(NOTIFY_SINK_TYPES, type, factory)`), `notify_user`,
  * routes, and retries of failed deliveries.
  */
-export function notifierFeature(options: { fetch?: typeof fetch } = {}): Feature {
+export function notifierFeature(options: { fetch?: typeof fetch; desktop?: DesktopSinkOptions } = {}): Feature {
+  let scheduleAlerts: ScheduleAlerts | undefined;
   return {
     name: 'notifier',
     schema: registerNotifierSchema,
@@ -192,6 +210,7 @@ export function notifierFeature(options: { fetch?: typeof fetch } = {}): Feature
       setup(ctx) {
         const s = ctx.services;
         ctx.register(NOTIFY_SINK_TYPES, 'webhook', (settings) => webhookSink((v) => s.get(SECRETS).interpolate(v), options.fetch)(settings));
+        ctx.register(NOTIFY_SINK_TYPES, 'desktop', desktopSink(options.desktop));
         const sinkTypes = ctx.registry(NOTIFY_SINK_TYPES);
         s.provide(NOTIFICATIONS, (c) => new NotificationsRepo(c.get(DB), () => c.get(CLOCK).now()));
         s.provide(NOTIFIER, (c) => {
@@ -202,6 +221,10 @@ export function notifierFeature(options: { fetch?: typeof fetch } = {}): Feature
             submit: (id, command, key) => hub.submit(id, command, key), idle: (id) => hub.idle(id),
             agentFor: (p) => (p.agentPin && agents.has(p.agentPin) ? p.agentPin : agents.defaultId),
             settings: () => notifierSettings(c.get(CONFIG)),
+            announce: ({ id, userId, source, level, text, originSessionId, createdAt }) => c.get(EVENT_BUS).publish({
+              v: EVENT_VERSION, id: newId('evt', createdAt), seq: 0, sessionId: originSessionId ?? 'alerts', ts: createdAt, type: 'notification.created',
+              payload: { id, userId, source, level, text, createdAt, ...(originSessionId ? { originSessionId } : {}) },
+            } as EngineEvent),
           });
         });
         ctx.register(HOUSEKEEPERS, 'notifications', {
@@ -222,8 +245,16 @@ export function notifierFeature(options: { fetch?: typeof fetch } = {}): Feature
           }
           s.get(TOOLS).add(notifyTool(() => s.tryGet(NOTIFIER)), { source: 'builtin:notifier', priority: 20 });
           s.get(NOTIFIER).start();
+          const bus = s.get(EVENT_BUS);
+          scheduleAlerts = new ScheduleAlerts({
+            subscribeAll: (listener) => bus.subscribeAll(listener), hasAudience: (id) => bus.hasAudience(id), logger: ctx.logger,
+            ownerOf: async (id) => (await s.get(CONVERSATIONS).getSession(id))?.ownerUserId,
+            notify: (alert) => s.get(NOTIFIER).notify(alert), enabled: () => s.get(CONFIG).get<string | undefined>('scheduler.alert_results') !== 'never',
+          });
+          scheduleAlerts.start();
         });
         ctx.onStop(() => {
+          scheduleAlerts?.stop();
           s.tryGet(NOTIFIER)?.stop();
         });
         ctx.onCheck(() => {
@@ -243,7 +274,12 @@ export function notifierFeature(options: { fetch?: typeof fetch } = {}): Feature
             return sinkTypes.get(def.type) ? [] : [`'${name}' needs sink type '${def.type}', which is not available`];
           });
           if (broken.length) ctx.diagnostics.degraded(`some alert routes cannot deliver: ${broken.join('; ')}`, { fix: { kind: 'config', path: 'notify_router', hint: 'configure the sink under notify_router.sinks, or take it out of notify_router.routes' } });
-          else ctx.diagnostics.ok(`pushing alerts to ${used.join(', ') || 'nothing (no routes)'}`);
+          else {
+            // A server or container without a desktop is not a fault: the alerts are in the apps.
+            const notes = used.flatMap((name) => { const why = s.get(NOTIFIER).problem(name); return why ? [`${name} not possible: ${why}`] : []; });
+            const works = used.filter((name) => !s.get(NOTIFIER).problem(name));
+            ctx.diagnostics.ok(`${works.length ? `pushing alerts to ${works.join(', ')}` : 'alerts are stored and shown in the apps'}${used.length ? '' : ' (no routes)'}${notes.length ? ` (${notes.join('; ')})` : ''}`);
+          }
         });
       },
     },

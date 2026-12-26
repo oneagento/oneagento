@@ -40,6 +40,8 @@ export interface ChannelHostDeps {
     surfaceBindings(surface: string): Promise<{ ownerUserId: string; key: string; sessionId: string }[]>;
   };
   subscribeAll(listener: (event: EngineEvent) => void): () => void;
+  /** Tells the engine which conversations this channel shows to people. */
+  addAudience?(shows: (sessionId: string) => boolean): () => void;
   media?: {
     put(input: { data: Uint8Array; filename: string; mime?: string; ownerUserId: string; sessionId?: string; direction: 'inbound' }): Promise<MediaItem>;
     get(id: string): Promise<MediaItem | undefined>;
@@ -85,6 +87,7 @@ export class ChannelHost {
   /** Chat → when it was last told its id, so a stranger cannot make the bot spam. */
   private readonly hinted = new Map<string, number>();
   private unsubscribe?: () => void;
+  private leave?: () => void;
 
   constructor(deps: ChannelHostDeps) {
     this.deps = deps;
@@ -99,11 +102,15 @@ export class ChannelHost {
     for (const b of await this.deps.store.surfaceBindings(this.type)) this.track(b.ownerUserId, b.key, b.sessionId, { chatId: chatOfKey(b.key) });
     this.unsubscribe = this.deps.subscribeAll((e) => this.onEvent(e));
     await this.deps.adapter.start({ message: (m) => this.message(m), action: (a) => this.action(a) });
+    // Only once the bot runs: until then, what it would show reaches nobody.
+    this.leave = this.deps.addAudience?.((sessionId) => this.targets.has(sessionId));
   }
 
   async stop(): Promise<void> {
     this.unsubscribe?.();
     this.unsubscribe = undefined;
+    this.leave?.();
+    this.leave = undefined;
     for (const t of this.typing.values()) clearInterval(t.timer);
     this.typing.clear();
     await this.deps.adapter.stop();

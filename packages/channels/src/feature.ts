@@ -189,6 +189,7 @@ export function hostDeps(services: ServiceContainer, adapter: ChannelAdapter, se
     store: services.get(CONVERSATIONS),
     // Remote too: the bot runs on one replica (a singleton), and its conversations may run on any.
     subscribeAll: (listener) => services.get(EVENT_BUS).subscribeAll(listener, { remote: true }),
+    addAudience: (shows) => services.get(EVENT_BUS).addAudience(shows),
     ...(services.has(MEDIA) ? { media: services.get(MEDIA) } : {}),
     services: commandServices(services),
   };

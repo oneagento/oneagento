@@ -25,6 +25,8 @@ channels:
         $ref: "#/components/messages/client_approve"
       client_cancel:
         $ref: "#/components/messages/client_cancel"
+      client_alerts:
+        $ref: "#/components/messages/client_alerts"
       client_ping:
         $ref: "#/components/messages/client_ping"
       client_flow:
@@ -58,6 +60,7 @@ operations:
       - $ref: "#/channels/live/messages/client_message"
       - $ref: "#/channels/live/messages/client_approve"
       - $ref: "#/channels/live/messages/client_cancel"
+      - $ref: "#/channels/live/messages/client_alerts"
       - $ref: "#/channels/live/messages/client_ping"
       - $ref: "#/channels/live/messages/client_flow"
       - $ref: "#/channels/live/messages/client_ack"
@@ -295,6 +298,27 @@ components:
         required:
           - type
           - sessionId
+    client_alerts:
+      name: client_alerts
+      title: alerts
+      summary: "Receive your own alerts (`notification.created`) on this connection; `on: false` stops them."
+      contentType: application/json
+      payload:
+        type: object
+        properties:
+          type:
+            type: string
+            const: alerts
+          id:
+            anyOf:
+              - type: string
+                maxLength: 100
+              - type: number
+          on:
+            default: true
+            type: boolean
+        required:
+          - type
     client_ping:
       name: client_ping
       title: ping
@@ -491,6 +515,7 @@ components:
                   - subagent.finished
                   - subagent.question
                   - presence.changed
+                  - notification.created
                   - mcp.sign_in
                   - mcp.sign_in_failed
                   - mcp.connected

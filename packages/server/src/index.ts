@@ -5,6 +5,8 @@ export { IdempotencyCache } from './idempotency.ts';
 export * from './feature.ts';
 export * from './ws.ts';
 export * from './media.ts';
+export { openEventStream } from './sse.ts';
+export type { EventStream } from './sse.ts';
 export { toV1, toV1History, pageNewestFirst } from './compat/translate.ts';
 export { hideSecrets } from './routes/admin.ts';
 export { REGISTRIES, applyOrRefuse, registryOf, removeItem, upsertItem } from './routes/registries.ts';

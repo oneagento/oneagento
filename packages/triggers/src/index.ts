@@ -1,4 +1,5 @@
 export * from './rules.ts';
+export * from './desktop-sink.ts';
 export * from './scheduler.ts';
 export * from './tools.ts';
 export * from './routes.ts';

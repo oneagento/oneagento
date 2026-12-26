@@ -1,3 +1,5 @@
+import { createServer } from 'node:net';
+import type { AddressInfo } from 'node:net';
 import { request as httpRequest } from 'node:http';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -62,6 +64,14 @@ notify_router:
   telegram_chat_id: "100"
   routes: {critical: [telegram]}
 `;
+
+/** The settings refuse port 0 and would use the default, which a running agent may hold. */
+const freePort = () => new Promise<number>((resolve) => {
+  const s = createServer().listen(0, '127.0.0.1', () => {
+    const { port } = s.address() as AddressInfo;
+    s.close(() => resolve(port));
+  });
+});
 
 async function boot(yaml = CONFIG, script: ScriptStep[] = [], root = join(mkdtempSync(join(tmpdir(), 'agento-tg-')), '.agento'), run: { env?: Record<string, string>; offForRun?: string; listen?: boolean; stopBudgetMs?: number; startRetry?: { firstMs: number; maxMs: number }; log?: (msg: string) => void } = {}) {
   ran.length = 0;
@@ -164,7 +174,7 @@ describe('Telegram end to end (P6-01)', () => {
   it('webhook mode: Telegram posts to the public listener with the bot\'s secret; switching back to polling removes the webhook', async () => {
     tg = new FakeTelegram();
     await boot(`
-server: {port: 0, public: {enabled: true, port: 0}}
+server: {port: ${await freePort()}, public: {enabled: true, port: ${await freePort()}}}
 channels:
   telegram: {enabled: true, allowed_chat_ids: [100], mode: webhook, webhook_url: "https://bot.example.test/"}
 `, [{ text: 'Hi over a webhook.' }], undefined, { listen: true });

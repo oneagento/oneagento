@@ -18,6 +18,7 @@ The exact shapes are in `docs/asyncapi.yaml` in the repository.
 | `message` | Send a message (a new conversation when sessionId is absent). The sender follows the conversation. |
 | `approve` | Answer an approval request. |
 | `cancel` | Stop the running turn. |
+| `alerts` | Receive your own alerts (`notification.created`) on this connection; `on: false` stops them. |
 | `ping` | Answered with pong. |
 | `flow` | Opt in to flow control: at most `window` event frames unacknowledged. |
 | `ack` | With flow control: event frames up to number `upTo` were handled. |
@@ -125,6 +126,12 @@ The exact shapes are in `docs/asyncapi.yaml` in the repository.
 | Event | What it means | Payload |
 |---|---|---|
 | `presence.changed` ⚡ | Someone started or stopped watching the conversation. | `connections`: number<br>`surfaces`: list of string<br>`endpoints`: list of { id, surface, since } |
+
+### notification
+
+| Event | What it means | Payload |
+|---|---|---|
+| `notification.created` ⚡ | An alert was raised for you: show it, for example as a browser or phone notification. | `id`: string<br>`userId`: string<br>`source`: string<br>`level`: info \| warning \| critical<br>`text`: string<br>`originSessionId?`: string<br>`createdAt`: number |
 
 ### mcp
 
