@@ -4,7 +4,7 @@ import { createServer, request } from 'node:http';
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { a2aFeature } from '@agento/a2a';
 import { authFeature } from '@agento/auth';
@@ -2467,6 +2467,29 @@ describe('model catalogue routes (spec 05 §4.18)', () => {
 describe('scheduled tasks (P5-01)', () => {
   const withScheduler = () => [triggersFeature()];
   const textOf = (r: { readonly messages: readonly unknown[] } | undefined) => JSON.stringify(r?.messages ?? []);
+
+  it('uses the owner\'s timezone for the model, the time tool and schedules that name none, and follows a change', async () => {
+    await boot([
+      'identity:', '  timezone: Asia/Colombo',
+      'schedules:', '  - { id: brief, description: Write a briefing., rule: "daily:08:00" }', '  - { id: london, description: Look at London., rule: "daily:08:00", timezone: Europe/London }', '',
+    ].join('\n'), [
+      { toolCalls: [{ name: 'get_current_time', args: {} }] },
+      { toolCalls: [{ name: 'schedule_task', args: { task_description: 'Say hello.', recurrence_rule: 'daily:09:00' } }] },
+      { text: 'Done.' },
+    ], withScheduler);
+    expect((await call('POST', '/api/v2/messages', { body: { text: 'every day at nine, say hello', wait: true } })).status).toBe(200);
+    const last = textOf(llm.requests.at(-1));
+    expect(last).toMatch(/time: \w{3} [\d-]+ [\d:]+ \(Asia\/Colombo, UTC\+05:30\); [\d-]+ [\d:]+ UTC/);
+    expect(last).toMatch(/Local : \w{3} [\d-]+ [\d:]+ \(Asia\/Colombo, UTC\+05:30\)/);
+    expect(last).toMatch(/Next run: \w{3}, .*09:00 GMT\+5:30 \(.*T03:30:00Z\)/);
+    const zones = async () => {
+      const r = (await call('GET', '/api/v2/schedules')).json as { timezone: string; schedules: { description: string; timezone: string }[] };
+      return [r.timezone, ...['briefing', 'London'].map((w) => r.schedules.find((s) => s.description.includes(w))?.timezone)];
+    };
+    expect(await zones()).toEqual(['Asia/Colombo', 'Asia/Colombo', 'Europe/London']);
+    expect((await call('PATCH', '/api/v2/config', { body: { ops: [{ path: 'identity.timezone', value: 'America/New_York' }] } })).status).toBe(200);
+    await vi.waitFor(async () => expect(await zones()).toEqual(['America/New_York', 'America/New_York', 'Europe/London']));
+  });
 
   // TST tags come with the parity pass (spec 15 NTF-090..136).
   it('runs a task the agent scheduled in the conversation it was made in, as its maker, until marked done', async () => {

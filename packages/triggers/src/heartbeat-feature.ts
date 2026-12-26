@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CLOCK, CONFIG, meta } from '@agento/config';
+import { CLOCK, CONFIG, isValidTimezone, meta, ownerTimezone } from '@agento/config';
 import type { Feature, SchemaRegistry } from '@agento/config';
 import { AUTH } from '@agento/auth';
 import { Principal as PrincipalSchema } from '@agento/contracts';
@@ -12,7 +12,6 @@ import { HTTP_ROUTES } from '@agento/server';
 import { CONVERSATIONS, DB, HOUSEKEEPERS, HeartbeatRepo } from '@agento/store';
 import { HEARTBEAT_AGENT, HEARTBEAT_HISTORY, HEARTBEAT_TOOLS, Heartbeat, heartbeatStateTool, quietRangeProblem } from './heartbeat.ts';
 import type { HeartbeatSettings } from './heartbeat.ts';
-import { isValidTimezone } from './rules.ts';
 
 export const HEARTBEAT = token<Heartbeat>('heartbeat');
 export const HEARTBEAT_REPO = token<HeartbeatRepo>('heartbeat-repo');
@@ -37,7 +36,7 @@ export function registerHeartbeatSchema(registry: SchemaRegistry): void {
           }))
           .default([])
           .meta(meta({ description: 'Ranges with no check-ins, "HH:MM-HH:MM" in `timezone` (overnight allowed, e.g. 22:00-07:00).' })),
-        timezone: z.string().default('UTC').refine(isValidTimezone, 'not an IANA timezone (e.g. Europe/London)').meta(meta({ description: 'Timezone of quiet_hours (IANA).' })),
+        timezone: z.string().default('').refine((tz) => tz === '' || isValidTimezone(tz), 'not an IANA timezone (e.g. Europe/London)').meta(meta({ description: 'Timezone of quiet_hours (IANA). Empty = identity.timezone.' })),
         tool_scope: z.enum(['restricted', 'full']).default('restricted').meta(meta({ description: '`restricted`: tools that only read, up to mid impact, plus its own; `full`: the default agent\'s tools.' })),
         model_id: z.string().default('').meta(meta({ description: 'Model for check-ins; empty = positions.heartbeat, else the agent\'s model.' })),
         timeout_seconds: z.number().int().min(10).max(3600).default(600).meta(meta({ description: 'A check-in still running after this is stopped.' })),
@@ -173,7 +172,7 @@ export function heartbeatFeature(): Feature {
             settings: (): HeartbeatSettings => {
               const h = config.get<HeartbeatConfig>('heartbeat');
               return {
-                enabled: h.enabled, intervalMs: h.interval_seconds * 1000, prompt: h.prompt, quietHours: h.quiet_hours, timezone: h.timezone, timeoutMs: h.timeout_seconds * 1000,
+                enabled: h.enabled, intervalMs: h.interval_seconds * 1000, prompt: h.prompt, quietHours: h.quiet_hours, timezone: h.timezone || ownerTimezone(config), timeoutMs: h.timeout_seconds * 1000,
                 archiveDays: h.archive_days, runAs: { userId: h.user_id || config.get<string>('identity.default_user_id') || 'owner', role: h.run_as_role },
               };
             },

@@ -3,7 +3,7 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { AUTH } from '@agento/auth';
-import { CLOCK, CONFIG, REDACTOR, meta } from '@agento/config';
+import { CLOCK, CONFIG, REDACTOR, meta, ownerTimezone, wallClock } from '@agento/config';
 import type { Feature } from '@agento/config';
 import { EPHEMERAL_EVENTS } from '@agento/contracts';
 import { LOAD_TOOLS } from './exposure.ts';
@@ -188,19 +188,16 @@ export class Engine {
   }
 }
 
-const currentTime = defineTool({
+const currentTimeTool = (timezone: () => string) => defineTool({
   name: 'get_current_time',
-  description: 'Get the current date and time, in UTC and in the local timezone of the machine the agent runs on.',
+  description: 'Get the current date and time, in the user\'s timezone and in UTC.',
   input: z.object({}),
   meta: { group: 'utility', modes: ['r'], criticality: 'low', permission: 'auto', core: true, idempotent: true },
   execute: (_args, ctx) => {
-    const now = new Date(ctx.clock.now());
-    const offsetMin = -now.getTimezoneOffset();
-    const sign = offsetMin >= 0 ? '+' : '-';
-    const pad = (n: number) => String(Math.abs(n)).padStart(2, '0');
-    const offset = `UTC${sign}${pad(Math.trunc(offsetMin / 60))}:${pad(offsetMin % 60)}`;
-    const local = new Date(now.getTime() + offsetMin * 60_000).toISOString().slice(0, 19).replace('T', ' ');
-    return `Local : ${local} (${offset})\nUTC   : ${now.toISOString()}`;
+    const now = ctx.clock.now();
+    const zone = timezone();
+    const local = wallClock(now, zone);
+    return `Local : ${local.weekday} ${local.date} ${local.time}:${local.seconds} (${zone}, UTC${local.offset})\nUTC   : ${new Date(now).toISOString()}`;
   },
 });
 
@@ -393,7 +390,7 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
         const promptSectionRegistry = ctx.registry(PROMPT_SECTIONS);
         s.provide(TOOLS, () => {
           const registry = new ToolRegistry();
-          registry.add(currentTime);
+          registry.add(currentTimeTool(() => ownerTimezone(s.get(CONFIG))));
           registry.add(escalateTool(() => s.get(AGENTS), () => s.get(HUB)), { source: 'builtin:session' });
           for (const t of subAgentTools(() => s.tryGet(SUBAGENTS))) registry.add(t, { source: 'builtin:subagents', priority: 20 });
           return registry;
@@ -500,6 +497,7 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
             actorIdleMs: () => Number(config.get('engine.actor_idle_seconds')) * 1000,
             midTurn: () => config.get<'queue' | 'inject'>('engine.mid_turn'),
             maxTokensPerSession: () => config.get<number>('engine.max_tokens_per_session'),
+            timezone: () => ownerTimezone(c.get(CONFIG)),
             capabilities: () => ({
               fileRoots: (config.get<string[] | undefined>('workspace.roots') ?? []).map((r) => (options.baseDir && !isAbsolute(r) ? resolve(options.baseDir, r) : r)),
               workersConfigured: (config.get<{ id: string; kind?: string; enabled?: boolean }[] | undefined>('mcp.clients') ?? []).filter((m) => m.kind === 'worker' && m.enabled !== false).map((m) => m.id),

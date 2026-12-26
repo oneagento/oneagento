@@ -70,7 +70,7 @@ agento chat
 ```text
 > What time is it in UTC?
   → get_current_time {}
-  ✓ Local : 2026-12-25 09:10:06 (UTC+05:30)
+  ✓ Local : Fri 2026-12-25 09:10:06 (Asia/Colombo, UTC+05:30)
 The current UTC time is 2026-12-25 03:40 UTC.
 ```
 

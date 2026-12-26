@@ -10,3 +10,4 @@ export * from './feature.ts';
 export * from './reference.ts';
 export * from './cidr.ts';
 export * from './hosts.ts';
+export * from './timezone.ts';

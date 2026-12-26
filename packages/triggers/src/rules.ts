@@ -52,15 +52,6 @@ export function parseRule(raw: string): Rule {
   throw new Error(`unknown recurrence '${rule}'; use ${VALID_FORMS}`);
 }
 
-export function isValidTimezone(tz: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: tz });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * The next fire time strictly after `now` (spec 15 NTF-093), drift-free: an interval stays on
  * the grid of its first fire time (whole periods are skipped, never shifted), cron rules are

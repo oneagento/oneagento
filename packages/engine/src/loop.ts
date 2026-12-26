@@ -31,6 +31,8 @@ export interface TurnDeps {
   logger: Logger;
   /** Facts about this instance for the capabilities block: where file tools reach, which workers are configured. */
   capabilities?: () => { fileRoots?: string[]; workersConfigured?: string[] };
+  /** The timezone of the person the agent works for. Without it the model is told UTC only. */
+  timezone?: () => string;
   /** What an agent's instruction gets wrong about this instance (tools nobody installed), or undefined when it is right. */
   onInstruction?: (agent: string, problem: string | undefined) => void;
   /** Builds what the model sees of the conversation. Without it the whole conversation is sent. */
@@ -258,7 +260,7 @@ export async function runTurn(deps: TurnDeps, given: TurnInput): Promise<TurnOut
           ? await deps.recall({ session, principal: input.principal, trust: input.trust, text: item.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n') }).catch(() => undefined)
           : undefined;
         const note = item.role === 'user' ? removedKeyNote(item.parts) : undefined;
-        const turnContext = item.role === 'user' || item.withContext ? renderTurnContext({ now: clock.now(), surface: item.surface, ...(memory ? { memory } : {}), ...(note ? { note } : {}) }) : undefined;
+        const turnContext = item.role === 'user' || item.withContext ? renderTurnContext({ now: clock.now(), ...(deps.timezone ? { timezone: deps.timezone() } : {}), surface: item.surface, ...(memory ? { memory } : {}), ...(note ? { note } : {}) }) : undefined;
         await save(
           item.role === 'user'
             ? { id: item.id, role: 'user', parts: item.parts, author: item.author ?? { kind: 'human', principalId: input.principal.id }, meta: { trust: input.trust, ...(turnContext ? { turnContext } : {}) } }

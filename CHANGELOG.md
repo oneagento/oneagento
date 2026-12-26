@@ -23,6 +23,8 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 
 ### Good to know
 
+- The agent tells and reads times in your timezone, and schedules and quiet hours use it unless they name another. It is the
+  computer's timezone, or `identity.timezone`. Before, it was UTC: set `identity.timezone: UTC` to keep that.
 - A key or token pasted into a message (Telegram, Discord, GitHub, npm, model providers and others with a known format) is
   removed before the message is stored, logged or sent to a model, and the agent tells you how to store it. Passwords cannot be
   recognised. `engine.mask_pasted_keys: false` turns this off.

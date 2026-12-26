@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CONFIG } from '@agento/config';
+import { CONFIG, ownerTimezone } from '@agento/config';
 import { MAX_ID_CHARS, MAX_NAME_CHARS, hasScope } from '@agento/contracts';
 import type { Principal } from '@agento/contracts';
 import type { ServiceContainer } from '@agento/kernel';
@@ -106,7 +106,7 @@ export const schedulerRoutes: RouteModule = (router, services) => {
       const scheduler = unavailable(services);
       const config = services.get(CONFIG);
       const list = await scheduler.list({ ...(seesAll(principal) ? {} : { ownerUserId: principal.userId }), ...(query.status === 'all' ? {} : { status: query.status as ScheduleStatus | 'active' }), ...(query.sessionId ? { sessionId: query.sessionId } : {}) });
-      return { enabled: config.get<boolean>('scheduler.enabled'), pollIntervalSeconds: config.get<number>('scheduler.poll_interval_seconds'), timezone: config.get<string>('scheduler.timezone'), schedules: list.map((s) => view(scheduler, s)) };
+      return { enabled: config.get<boolean>('scheduler.enabled'), pollIntervalSeconds: config.get<number>('scheduler.poll_interval_seconds'), timezone: config.get<string>('scheduler.timezone') || ownerTimezone(config), schedules: list.map((s) => view(scheduler, s)) };
     },
   });
   router.add({

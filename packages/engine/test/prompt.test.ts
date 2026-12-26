@@ -24,6 +24,12 @@ describe('the turn context block', () => {
     expect(renderTurnContext({ now: NOW })).toBe('<turn_context>\ntime: 2026-09-26 14:05 UTC\n</turn_context>');
   });
 
+  it('tells the time where the person is, with the offset, then UTC', () => {
+    expect(renderTurnContext({ now: NOW, timezone: 'Asia/Colombo' })).toContain('\ntime: Sat 2026-09-26 19:35 (Asia/Colombo, UTC+05:30); 2026-09-26 14:05 UTC\n');
+    expect(renderTurnContext({ now: NOW, timezone: 'America/New_York' })).toContain('\ntime: Sat 2026-09-26 10:05 (America/New_York, UTC-04:00); 2026-09-26 14:05 UTC\n');
+    expect(renderTurnContext({ now: NOW, timezone: 'UTC' })).toContain('\ntime: 2026-09-26 14:05 UTC\n');
+  });
+
   // TST-0137 TST-0127
   it('the order is time, channel, memory; memory may have several lines and stays fenced', () => {
     expect(renderTurnContext({ now: NOW, surface: 'telegram', memory: '- [fact] likes tea\n- [fact] lives in Kandy' })).toBe([

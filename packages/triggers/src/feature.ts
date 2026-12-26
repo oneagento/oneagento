@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CLOCK, CONFIG, meta } from '@agento/config';
+import { CLOCK, CONFIG, isValidTimezone, meta, ownerTimezone } from '@agento/config';
 import type { Feature, SchemaRegistry } from '@agento/config';
 import { AUTH } from '@agento/auth';
 import { HUB, INGRESS, TOOLS } from '@agento/engine';
@@ -7,7 +7,7 @@ import { describeError } from '@agento/kernel';
 import { CONVERSATIONS, DB, HOUSEKEEPERS, JOBS, SchedulesRepo } from '@agento/store';
 import type { RunAs } from '@agento/store';
 import { HTTP_ROUTES } from '@agento/server';
-import { isValidTimezone, parseRule } from './rules.ts';
+import { parseRule } from './rules.ts';
 import { schedulerRoutes, schedulerV1Routes } from './routes.ts';
 import { SCHEDULER, Scheduler } from './scheduler.ts';
 import type { SchedulerSettings } from './scheduler.ts';
@@ -42,7 +42,7 @@ export function registerTriggersSchema(registry: SchemaRegistry): void {
       .object({
         enabled: z.boolean().default(true).meta(meta({ description: 'Run scheduled tasks, and give the agent its scheduling tools.' })),
         poll_interval_seconds: z.number().int().min(1).max(3600).default(15).meta(meta({ description: 'How often due tasks are looked for.' })),
-        timezone: z.string().default('UTC').refine(isValidTimezone, 'not an IANA timezone (e.g. Europe/London)').meta(meta({ description: 'Timezone for daily, weekly and cron rules that do not name one.' })),
+        timezone: z.string().default('').refine((tz) => tz === '' || isValidTimezone(tz), 'not an IANA timezone (e.g. Europe/London)').meta(meta({ description: 'Timezone for daily, weekly and cron rules that do not name one. Empty = identity.timezone.' })),
         catch_up: z.enum(['latest', 'none']).default('latest').meta(meta({ description: 'After downtime: `latest` runs a missed task once; `none` skips to its next time.' })),
         max_attempts: z.number().int().min(1).max(20).default(5).meta(meta({ description: 'Tries to deliver a due run before giving up (and reporting it).' })),
       })
@@ -101,7 +101,7 @@ export function triggersFeature(): Feature {
             ...(auth ? { principalFor: (r: RunAs) => auth.system(r.userId, r.role) } : {}),
             settings: (): SchedulerSettings => {
               const k = config.get<SchedulerConfig>('scheduler');
-              return { enabled: k.enabled, pollIntervalMs: k.poll_interval_seconds * 1000, timezone: k.timezone, leaseMs: 5 * 60_000, maxAttempts: k.max_attempts, catchUp: k.catch_up };
+              return { enabled: k.enabled, pollIntervalMs: k.poll_interval_seconds * 1000, timezone: k.timezone || ownerTimezone(config), leaseMs: 5 * 60_000, maxAttempts: k.max_attempts, catchUp: k.catch_up };
             },
             report: (problem) => {
               if (problem) diagnostics.degraded(problem, { fix: { kind: 'config', path: 'scheduler', hint: 'see the log for the scheduled run that failed' } });
@@ -149,10 +149,13 @@ export function triggersFeature(): Feature {
           syncTools();
           config.subscribe('scheduler', () => {
             syncTools();
+            seed();
             scheduler.poke();
           });
           seed();
           config.subscribe('schedules', seed);
+          // Entries without a timezone of their own follow the owner's.
+          config.subscribe('identity', seed);
           scheduler.start();
         });
         ctx.onStop(() => {

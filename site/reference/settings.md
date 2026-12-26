@@ -386,6 +386,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | Setting | Default | Applies | What it does |
 |---|---|---|---|
 | `identity.default_user_id` | `owner` | at once | The user the owner is: whoever signs in with the admin token, from this machine or with a device paired as the owner. |
+| `identity.timezone` | *empty* | at once | Your timezone (IANA, e.g. Asia/Colombo): the agent tells and reads times in it, and schedules and quiet hours use it unless they name another. Empty = the timezone of the computer. |
 | `identity.admin_token` | *string* | at once | Overrides the generated admin token. |
 
 ### pairing
@@ -474,7 +475,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 |---|---|---|---|
 | `scheduler.enabled` | `true` | at once | Run scheduled tasks, and give the agent its scheduling tools. |
 | `scheduler.poll_interval_seconds` | `15` | at once | How often due tasks are looked for. |
-| `scheduler.timezone` | `UTC` | at once | Timezone for daily, weekly and cron rules that do not name one. |
+| `scheduler.timezone` | *empty* | at once | Timezone for daily, weekly and cron rules that do not name one. Empty = identity.timezone. |
 | `scheduler.catch_up` | `latest` | at once | After downtime: `latest` runs a missed task once; `none` skips to its next time. |
 | `scheduler.max_attempts` | `5` | at once | Tries to deliver a due run before giving up (and reporting it). |
 
@@ -501,7 +502,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `heartbeat.interval_seconds` | `1800` | at once | Time between check-ins (at least 60). |
 | `heartbeat.prompt` | `Routine check-in. Review pending tasks, scheduled jobs due soon, and any state needing attention. Only act or notify if something actually needs it — otherwise respond with "nothing to do".` | at once | What each check-in looks at. |
 | `heartbeat.quiet_hours` | `[]` | at once | Ranges with no check-ins, "HH:MM-HH:MM" in `timezone` (overnight allowed, e.g. 22:00-07:00). |
-| `heartbeat.timezone` | `UTC` | at once | Timezone of quiet_hours (IANA). |
+| `heartbeat.timezone` | *empty* | at once | Timezone of quiet_hours (IANA). Empty = identity.timezone. |
 | `heartbeat.tool_scope` | `restricted` | at once | `restricted`: tools that only read, up to mid impact, plus its own; `full`: the default agent's tools. |
 | `heartbeat.model_id` | *empty* | at once | Model for check-ins; empty = positions.heartbeat, else the agent's model. |
 | `heartbeat.timeout_seconds` | `600` | at once | A check-in still running after this is stopped. |

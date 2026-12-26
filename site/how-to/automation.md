@@ -22,6 +22,9 @@ schedules:
 | `weekly:0:09:00` | Mondays (0) to Sundays (6) |
 | `cron:0 8 * * 1-5` | A cron expression |
 
+Times are in your timezone: `identity.timezone`, or the computer's when that is not set. A server or a container is usually on
+UTC, so set it there. A schedule can name its own `timezone`.
+
 Write the description so that the agent can act on it alone; each schedule has a conversation of its own. If OneAgento was
 off when a run was due, it does it once when it is back, not once for every time it missed.
 

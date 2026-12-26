@@ -3,7 +3,8 @@ import type { Clock, ContentPart, Principal, Session, SessionCommand } from '@ag
 import { describeError, token } from '@agento/kernel';
 import type { Logger } from '@agento/kernel';
 import type { ConversationStore, JobQueue, RunAs, Schedule, ScheduleTarget, SchedulesRepo } from '@agento/store';
-import { isValidTimezone, isoSeconds, localTime, nextFire, parseInstant, parseRule } from './rules.ts';
+import { isValidTimezone } from '@agento/config';
+import { isoSeconds, localTime, nextFire, parseInstant, parseRule } from './rules.ts';
 import type { Rule } from './rules.ts';
 
 export const FIRE_JOB = 'trigger.fire';
@@ -256,6 +257,7 @@ export class Scheduler {
       `[Scheduled task ${s.id} is due — ${when}]`,
       ...(p.claimedAt ? [lateNote(p.claimedAt - p.fireAt, p.folded ?? 0)] : []),
       'Do it now: use the tools it needs and complete every step. Do not just acknowledge it.',
+      'If it is a reminder, your answer is the reminder: say to the person what they wanted to be reminded of, not that a task ran.',
       '',
       `Task: ${s.description}`,
       ...(s.notes ? [`Notes: ${s.notes}`] : []),

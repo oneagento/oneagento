@@ -231,7 +231,11 @@ function mapTriggers(ctx: ConvertCtx): void {
   ctx.set('heartbeat.interval_seconds', Math.max(60, interval));
   ctx.set('heartbeat.prompt', str(h.prompt) || PY_HEARTBEAT_PROMPT);
   const quiet = strList(h.quiet_hours).filter((q) => /^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/.test(q.trim()));
-  if (quiet.length) ctx.set('heartbeat.quiet_hours', quiet);
+  if (quiet.length) {
+    ctx.set('heartbeat.quiet_hours', quiet);
+    // Python read them in UTC; Node's default is the person's own timezone.
+    ctx.set('heartbeat.timezone', 'UTC');
+  }
   if (quiet.length < strList(h.quiet_hours).length) ctx.note('warn', 'heartbeat.quiet_hours', 'entries not in HH:MM-HH:MM form are left out');
   if (h.tool_scope !== undefined) ctx.set('heartbeat.tool_scope', str(h.tool_scope) === 'full' ? 'full' : 'restricted');
   if (str(h.notify_channel)) ctx.set('heartbeat.notify_channel', str(h.notify_channel));

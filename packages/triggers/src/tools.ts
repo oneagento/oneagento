@@ -13,8 +13,10 @@ const UNCHANGED = '__unchanged__';
 export const runAsOf = (ctx: ToolContext): RunAs => ({ userId: ctx.principal.userId, role: ctx.principal.role, memoryMode: ctx.principal.memoryMode, trust: ctx.trust });
 
 function when(s: Schedule): string {
-  if (s.nextFireAt === undefined) return s.lastFiredAt !== undefined ? `fired ${isoSeconds(s.lastFiredAt)}` : '-';
-  return s.timezone === 'UTC' ? isoSeconds(s.nextFireAt) : `${isoSeconds(s.nextFireAt)} (${localTime(s.nextFireAt, s.timezone)})`;
+  // The local time comes first: it is the one the agent repeats to the person.
+  const at = (ms: number) => (s.timezone === 'UTC' ? isoSeconds(ms) : `${localTime(ms, s.timezone)} (${isoSeconds(ms)})`);
+  if (s.nextFireAt === undefined) return s.lastFiredAt !== undefined ? `fired ${at(s.lastFiredAt)}` : '-';
+  return at(s.nextFireAt);
 }
 
 export function summary(s: Schedule): string {
@@ -58,7 +60,7 @@ export function schedulerTools(scheduler: () => Scheduler | undefined): ToolDefi
       name: 'schedule_task',
       description:
         'Schedule a task for yourself to do later, once or repeatedly: a reminder, a report, a check. When it is due you get the task as a message and do it with your tools. ' +
-        'Give the time as fire_at_utc (ISO-8601 with Z or an offset; call get_current_time first and convert) or as in_seconds from now. ' +
+        'Give the time as fire_at_utc (ISO-8601 with an offset or Z; the time and offset next to the user\'s message are theirs, so 9:00 for them can be 2026-12-27T09:00:00+05:30) or as in_seconds from now. ' +
         'recurrence_rule: "" (once), "interval:<seconds ≥ 60>", "daily:HH:MM", "weekly:D:HH:MM" (D 0=Mon … 6=Sun) or "cron:<expression>"; times of day are read in `timezone` (IANA, default the instance\'s). ' +
         'By default the result comes back to this conversation.',
       input: z.object({

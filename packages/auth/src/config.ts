@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { meta, secretRef } from '@agento/config';
+import { isValidTimezone, meta, secretRef } from '@agento/config';
 import type { ConfigService, SchemaRegistry } from '@agento/config';
 
 /**
@@ -79,6 +79,7 @@ export function registerAuthSchema(registry: SchemaRegistry): void {
     z
       .object({
         default_user_id: z.string().min(1).default('owner').meta(meta({ description: 'The user the owner is: whoever signs in with the admin token, from this machine or with a device paired as the owner.' })),
+        timezone: z.string().default('').refine((tz) => tz === '' || isValidTimezone(tz), 'not an IANA timezone (e.g. Europe/London)').meta(meta({ description: 'Your timezone (IANA, e.g. Asia/Colombo): the agent tells and reads times in it, and schedules and quiet hours use it unless they name another. Empty = the timezone of the computer.' })),
         admin_token: secretRef('Overrides the generated admin token.'),
       })
       .prefault({})

@@ -150,7 +150,7 @@ Group `utility`.
 
 | Tool | What it does | Can | Risk | Asks first |
 |---|---|---|---|---|
-| `get_current_time` | Get the current date and time, in UTC and in the local timezone of the machine the agent runs on. | r | low | no |
+| `get_current_time` | Get the current date and time, in the user's timezone and in UTC. | r | low | no |
 | `http_check` | Check that a web address responds with the expected HTTP status. | r, net | mid | depends |
 
 ## Sub-agents
