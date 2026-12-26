@@ -24,6 +24,7 @@
     "docs:reference": "node packages/cli/scripts/reference-docs.ts",
     "release:build": "node tools/release/build.mjs",
     "release:smoke": "node tools/release/smoke.mjs",
+    "release:trust": "node tools/release/trust.mjs",
     "release:docker-smoke": "node tools/release/docker-smoke.mjs",
     "release:compose-smoke": "node tools/release/compose-smoke.mjs",
     "docs:install": "npm --prefix site ci",

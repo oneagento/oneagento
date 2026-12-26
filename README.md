@@ -11,16 +11,17 @@ your own machine, a public chatbot, a 24/7 server bot, a sandbox, or one agent i
   P2P).
 - **Runs anywhere.** One process with SQLite, or several with Postgres and Redis.
 
-It is the successor of the Python AgentO, rebuilt from the ground up. The command is still called `agento`. It is not released
-yet: run it from this repository.
+It is the successor of the Python AgentO, rebuilt from the ground up. The command is still called `agento`.
+
+**This is a trial version.** It works, but details can still change before 1.0. Please
+[tell us](https://github.com/oneagento/oneagento/issues) what does not work for you.
 
 ## Try it
 
 Needs Node.js 22.18 or newer.
 
 ```bash
-npm install
-alias agento="node $PWD/packages/cli/bin/agento.mjs"
+npm install -g oneagento@next      # the command is called agento
 
 mkdir ~/my-agent && cd ~/my-agent
 agento init                        # creates ./.agento with a starter agento.yaml
@@ -48,8 +49,7 @@ agento run                         # or serve the API on http://127.0.0.1:14014
 In Docker:
 
 ```bash
-docker build -t agento:dev .
-docker run --rm -p 127.0.0.1:14014:14014 -v agento-data:/data agento:dev
+docker run --rm -p 127.0.0.1:14014:14014 -v agento-data:/data ghcr.io/oneagento/agento:1.0.0-rc.1
 ```
 
 Complete setups for Docker Compose: a private agent [with Ollama](deploy/ollama/compose.yaml), a website chatbot
@@ -69,6 +69,8 @@ Complete setups for Docker Compose: a private agent [with Ollama](deploy/ollama/
 ## Working on it
 
 ```bash
+npm install
+alias agento="node $PWD/packages/cli/bin/agento.mjs"   # run it from the sources
 npm run check      # types, lint, layers and tests
 npm run openapi    # after changing a route, an event or a request body
 ```

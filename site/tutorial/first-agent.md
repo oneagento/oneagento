@@ -3,20 +3,15 @@
 You will make a travel companion that runs on your own computer, talks to you in the terminal, writes
 files after asking, and remembers what you tell it.
 
-You need Node.js 22.18 or newer, git, and a free key from [OpenRouter](https://openrouter.ai/keys).
+You need Node.js 22.18 or newer and a free key from [OpenRouter](https://openrouter.ai/keys).
 
 ## 1. Get OneAgento
 
-It is not on npm yet, so run it from its repository:
-
 ```bash
-git clone https://github.com/oneagento/oneagento.git
-cd oneagento
-npm install
-alias agento="node $PWD/packages/cli/bin/agento.mjs"
+npm install -g oneagento@next
 ```
 
-The alias lasts until you close the terminal. Add it to your shell's startup file to keep it.
+The package is called `oneagento`, the command `agento`. `@next` asks for the newest trial version.
 
 ## 2. Make an instance
 
