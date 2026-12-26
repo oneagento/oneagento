@@ -162,7 +162,9 @@ describe('snapshots survive a restart (#28)', () => {
       writeFileSync(join(dir, 'inbox', 'b.txt'), 'b');
       const second = runner();
       await second.configure([watch]);
-      await new Promise((r) => setTimeout(r, 120));
+      // A poll may take a while on a busy machine; the ones after it must not report the file again.
+      await vi.waitFor(() => expect(delivered.length).toBeGreaterThan(0), { timeout: 10_000, interval: 20 });
+      await new Promise((r) => setTimeout(r, 80));
       await second.stop();
       expect(delivered).toEqual([{ source: 'drop', added: [expect.objectContaining({ path: join(dir, 'inbox', 'b.txt') })] }]);
 
