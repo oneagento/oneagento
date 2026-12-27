@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeClock, testDsn } from '@agento/testkit';
 import { silentLogger } from '@agento/kernel';
 import { Principal } from '@agento/contracts';
@@ -276,8 +276,8 @@ describe('heartbeat loop', () => {
     await clock.advance(1000);
     behaviour = 'answer';
     hb.start();
-    while ((await store.getSession(id)) && Date.now() < until + 2000) await new Promise((r) => setTimeout(r, 5));
-    expect(await repo.status()).toMatchObject({ lastStatus: 'error', lastError: 'interrupted by a restart' });
+    await vi.waitFor(async () => expect(await repo.status()).toMatchObject({ lastStatus: 'error', lastError: 'interrupted by a restart' }), { timeout: 5000 });
+    expect(await store.getSession(id)).toBeUndefined();
   });
 
   it('the restart sweep leaves alone a heartbeat conversation made after the loop started', async () => {

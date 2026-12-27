@@ -238,13 +238,15 @@ describe('while the embedding model does not answer', () => {
         await rag.fill('notes'); // the one the timer started, when there is one
         return embedCalls.length - calls;
       };
-      expect(vi.getTimerCount()).toBe(1);
+      // Not vi.getTimerCount(): the Postgres driver has timers of its own.
+      const waits = () => [...rag['retries'].values()].map((r) => r.waitMs);
+      expect(waits()).toEqual([60_000]);
       expect(await after(61_000)).toBeGreaterThan(0);
-      expect(vi.getTimerCount()).toBe(1);
+      expect(waits()).toEqual([120_000]);
       trouble = undefined;
       expect(await after(121_000)).toBe(1);
       expect(await store.missingVectors('notes')).toEqual([]);
-      expect(vi.getTimerCount()).toBe(0);
+      expect(waits()).toEqual([]);
     } finally {
       vi.useRealTimers();
     }
