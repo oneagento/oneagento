@@ -1,0 +1,61 @@
+# UPTIME WATCHER - looks at your websites every 15 minutes and tells you on your phone when something changes.
+# Secrets: OPENROUTER_API_KEY
+# Change:  the addresses (in the heartbeat prompt AND under egress), the ntfy topic, the timezone
+#          Install the ntfy app and subscribe to the same topic. Choose a name nobody can guess: whoever knows it can read along
+# Try:     agento run    with one address that does not exist
+# Note:    for watching day and night, run it on a computer or server that never sleeps.
+apiVersion: agento/v1
+kind: Instance
+profile: server_bot
+
+# Free models. If one fails or is overloaded, the next takes over.
+providers:
+  - { id: openrouter, type: openrouter, api_key: "${secret:OPENROUTER_API_KEY}" }
+models:
+  - { id: main, provider: openrouter, model: "nvidia/nemotron-3.5-lightning:free", fallback: [second, third] }
+  - { id: second, provider: openrouter, model: "particle-ai/particle-1:free" }
+  - { id: third, provider: openrouter, model: "prime-intellect/intellect-4:free" }
+positions:
+  agent: main
+  heartbeat: main
+
+heartbeat:
+  enabled: true
+  interval_seconds: 900
+  prompt: |
+    Check with http_check that these addresses answer with status 200:
+    - https://www.example.com
+    - https://example.org
+    Check every address every time, also one that is already down. If one fails, check it a second time before you believe it.
+    Compare with your notes from the last check. If an address went down, alert me with notify_user, level critical: which one, what it answered, since when.
+    If one is back, alert with level info and say how long it was away. If nothing changed, do not alert.
+    Then update your notes with the state of each address and the time.
+  quiet_hours: []             # for example ["23:00-07:00"]: no checks at night
+
+# It may contact these without asking. For any other address a check waits for your yes, up to 10 minutes.
+egress:
+  auto_approve: ["www.example.com", "example.org"]   # CHANGE
+
+notify_router:
+  enabled: true
+  sinks:
+    - { name: phone, type: webhook, url: "https://ntfy.sh/CHANGE-to-a-long-secret-name", format: text }
+  routes: { info: [phone], warning: [phone], critical: [phone] }
+
+agents:
+  catalog:
+    - id: assistant
+      description: Watches websites and reports what changed
+      instruction: |
+        You watch over websites for their operator.
+        - Be brief: what you saw, whether it matters, what to look at first.
+        - Alert only when a person should know. Never change anything yourself.
+      tools:
+        groups: [utility, notify, heartbeat, scheduler]   # no files, no shell
+
+identity:
+  timezone: Europe/London     # CHANGE to yours. Servers often run on UTC
+schedules:
+  - id: weekly-report
+    description: Check the addresses you watch once and write a report of at most five lines.
+    rule: "weekly:0:09:00"

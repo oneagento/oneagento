@@ -1,0 +1,52 @@
+# WEBSITE HELPDESK - answers visitors of your website from your documents, day and night. It can do nothing else.
+# Secrets: OPENROUTER_API_KEY, with a little credit at OpenRouter for the embedding model ($0.004 per million tokens), which
+#          finds answers by meaning, in other languages too. No credit? Delete the two lines marked MEANING.
+# Change:  the business name and contact address in the instruction, and the two website addresses under server
+#          Put opening hours, prices, delivery and returns as .md files into the folder knowledge/website
+# Try:     agento run    then follow how-to/public-chatbot.md to connect your page
+# Note:    free models have daily limits. Use a paid model before real visitors come.
+apiVersion: agento/v1
+kind: Instance
+profile: public_chatbot   # visitors only chat: no files, no shell, limits per visitor, chats deleted after 30 days
+
+# Free models. If one fails or is overloaded, the next takes over.
+providers:
+  - { id: openrouter, type: openrouter, api_key: "${secret:OPENROUTER_API_KEY}" }
+models:
+  - { id: main, provider: openrouter, model: "nvidia/nemotron-3.5-lightning:free", fallback: [second, third] }
+  - { id: second, provider: openrouter, model: "particle-ai/particle-1:free" }
+  - { id: third, provider: openrouter, model: "prime-intellect/intellect-4:free" }
+  # While the embedding model does not answer, it searches by words, and catches up by itself later.
+  - { id: embed, provider: openrouter, model: "perplexity/pplx-embed-v1-0.6b", kind: embedding }   # MEANING
+positions:
+  agent: main
+  embedding: embed   # MEANING
+
+knowledge:
+  bases:
+    - id: website
+      description: What visitors may know - products, prices, opening hours, delivery, returns, contact
+      sources: [knowledge/website]
+      watch: true
+
+agents:
+  catalog:
+    # The profile sends visitors to kb_reader. This says how it should talk.
+    - id: kb_reader
+      instruction: |
+        You answer visitors on the website of Example Shop.
+        - Look it up with knowledge_search before you answer. Friendly, at most four sentences.
+        - Write in the language of the question, also when the documents are in another one.
+        - Only talk about Example Shop and what it offers. Politely decline anything else.
+        - If the documents do not say it, say so and offer hello@example.com. Never guess a price, a date or a promise.
+        - If someone is upset or wants to buy something large, give them hello@example.com so that a person can help.
+        - Do not ask for passwords, card numbers or health details.
+      budget: { max_steps: 6, max_tokens_per_turn: 60000, timeout_s: 90 }
+
+auth:
+  roles:
+    visitor: { rate_per_minute: 6, tokens_per_day: 80000 }
+
+server:
+  cors_allow_origins: ["https://www.example.com"]   # CHANGE to your website
+  allowed_hosts: ["chat.example.com"]               # CHANGE to the address of this agent

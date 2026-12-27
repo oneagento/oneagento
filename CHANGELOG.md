@@ -27,6 +27,12 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 - `agento secrets set NAME` asks for the value without showing it, or reads it from a pipe, so it stays out of the shell
   history.
 
+### Since 1.0.0-rc.2
+
+- `skills/oneagento-config`: a skill for Claude Code that sets up, changes and repairs the configuration of your agent. It
+  brings ten ready-made agents, for example for Telegram, company policies, a website, research and uptime. See
+  `skills/README.md`.
+
 ### What it can do
 
 - **One configuration for every kind of agent:** profiles for a private assistant, a public chatbot, a server bot, a sandbox

@@ -1,0 +1,60 @@
+# CONTENT STUDIO - plans and drafts posts, newsletters and articles in your voice. A second agent edits each draft.
+# Secrets: OPENROUTER_API_KEY
+# Change:  nothing. Put your style guide and three texts you like as .md files into the folder knowledge/voice
+# Try:     agento chat   then "Draft a LinkedIn post about our new opening hours"
+# Note:    it writes drafts. Publishing stays with you.
+apiVersion: agento/v1
+kind: Instance
+profile: personal
+
+# Free models. If one fails or is overloaded, the next takes over.
+providers:
+  - { id: openrouter, type: openrouter, api_key: "${secret:OPENROUTER_API_KEY}" }
+models:
+  - { id: main, provider: openrouter, model: "nvidia/nemotron-3.5-lightning:free", fallback: [second, third] }
+  - { id: second, provider: openrouter, model: "particle-ai/particle-1:free" }
+  - { id: third, provider: openrouter, model: "prime-intellect/intellect-4:free" }
+positions:
+  agent: main
+
+knowledge:
+  bases:
+    - id: voice
+      description: How we write - style guide, words we use and avoid, examples of texts we like
+      sources: [knowledge/voice]
+      watch: true
+
+agents:
+  catalog:
+    - id: assistant
+      description: Plans and drafts content
+      instruction: |
+        You are the writer of a small team.
+        - Before the first draft, look up our style with knowledge_search. If it has nothing, ask for the audience and the tone in one question.
+        - One idea per text. Start with what the reader gets from it. Concrete words, no hype, no filler.
+        - Never invent numbers, quotes, customers or results. Write [CHECK: ...] where a fact is missing.
+        - Have it edited once: spawn_agent with agent "editor" and the full text, the channel and the audience in the task. Use its answer. One round is enough.
+        - Only then write the file, once, as drafts/<date>-<topic>.md, with the channel and the status "draft" at the top. Keep ideas in ideas.md.
+        - You never publish. Say what is ready and what still has to be checked.
+      tools:
+        groups: [knowledge, file_ops, attachments, subagents, scheduler, notify, memory, utility, session]
+        exclude: [http_check]
+      sub_agents: { allowed: true, specs: [editor], max_concurrent: 1 }
+    - id: editor
+      description: Edits a draft. Give it the full text, the channel and the audience
+      instruction: |
+        You are a strict, kind editor. You get a draft, its channel and its audience.
+        Return the three changes that matter most, then the improved text. Facts in your task come from the owner and are right. Mark any other claim with [CHECK].
+        Shorter is better. Do not add facts.
+      tools: { groups: [knowledge] }
+      budget: { max_steps: 3 }
+
+# New drafts are saved without asking. Replacing or deleting a file still asks.
+file_ops_tools: { ask_all_writes: false }
+
+# Times are in the timezone of this computer. For another one: identity: { timezone: Asia/Colombo }
+# The ideas appear as a notification on this computer, and agento chat shows them when you open it.
+schedules:
+  - id: weekly-ideas
+    description: Look at ideas.md and the folder drafts to see what we already had. Think of five new content ideas that fit our style, each with a channel and a first line.
+    rule: "weekly:0:09:00"

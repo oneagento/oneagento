@@ -1,0 +1,42 @@
+# PRIVATE AND OFFLINE - for contracts, health papers or client files. The model runs on your own computer, and nothing leaves it.
+# Secrets: none
+# Change:  nothing. Install Ollama (https://ollama.com), then: ollama pull qwen3:8b   and   ollama pull nomic-embed-text
+#          Put your documents as .md or .txt files into the folder knowledge/private
+# Try:     agento chat   then "Which of my contracts end this year?"
+# Note:    needs about 16 GB of memory. A small local model is slower and makes more mistakes than a big one.
+apiVersion: agento/v1
+kind: Instance
+profile: personal   # only this computer can reach it
+
+providers:
+  - { id: local, type: ollama }
+models:
+  - { id: main, provider: local, model: "qwen3:8b" }
+  - { id: embed, provider: local, model: nomic-embed-text, kind: embedding }
+positions:
+  agent: main
+  embedding: embed
+
+knowledge:
+  bases:
+    - id: private
+      description: The owner's private documents - contracts, letters, medical and financial papers
+      sources: [knowledge/private]
+      watch: true
+
+agents:
+  catalog:
+    - id: assistant
+      instruction: |
+        You help the owner with confidential documents. Everything stays on this computer.
+        - Look it up with knowledge_search first, and name the document you used.
+        - Quote dates, amounts and names exactly. If a document is unclear, say so.
+        - If you do not find it, say that. Never guess what a contract or a medical paper says.
+        - You explain documents. For a decision about law, health or money, suggest a professional.
+      # No shell, no web checks, no sending of files: there is no tool that could carry something out.
+      tools:
+        groups: [knowledge, file_ops, attachments, memory, utility, session]
+        exclude: [http_check]
+
+command_tools: { enabled: false }
+send_file_tool: { enabled: false }

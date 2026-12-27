@@ -61,6 +61,7 @@ Complete setups for Docker Compose: a private agent [with Ollama](deploy/ollama/
 |---|---|
 | [site/](site/index.md) | The documentation: [your first agent in 10 minutes](site/tutorial/first-agent.md), [guides](site/how-to/index.md), [every setting](site/reference/settings.md), and how it works. `npm run docs:install && npm run docs:dev` shows it in a browser |
 | [examples/](examples/README.md) | Five complete agents to copy |
+| [skills/](skills/README.md) | A skill for Claude Code that sets up and changes your agent for you, with ten more ready-made agents |
 | [SECURITY.md](SECURITY.md) | How to report a vulnerability |
 | [docs/openapi.yaml](docs/openapi.yaml), [docs/asyncapi.yaml](docs/asyncapi.yaml) | The HTTP API and the live channel |
 | [docs/architecture/](docs/architecture/README.md) | The design, the decisions (ADRs) and the threat model |

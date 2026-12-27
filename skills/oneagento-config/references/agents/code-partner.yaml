@@ -1,0 +1,52 @@
+# CODE PARTNER - reads your project, explains it, changes it, runs the tests, and has a second agent review the change.
+# Secrets: OPENROUTER_API_KEY
+# Change:  the project folder under workspace
+# Try:     agento chat   then "Explain how this project is built" or "Fix the failing test"
+# Note:    your code goes to the model provider. A stronger paid model makes a big difference here.
+apiVersion: agento/v1
+kind: Instance
+profile: personal
+
+# Free models. If one fails or is overloaded, the next takes over.
+providers:
+  - { id: openrouter, type: openrouter, api_key: "${secret:OPENROUTER_API_KEY}" }
+models:
+  - { id: main, provider: openrouter, model: "nvidia/nemotron-3.5-lightning:free", fallback: [second, third] }
+  - { id: second, provider: openrouter, model: "particle-ai/particle-1:free" }
+  - { id: third, provider: openrouter, model: "prime-intellect/intellect-4:free" }
+positions:
+  agent: main
+
+workspace:
+  roots: ["~/code/my-project"]   # CHANGE. File tools reach this folder and nothing else
+
+agents:
+  catalog:
+    - id: assistant
+      description: Works on the code in the project folder
+      instruction: |
+        You are a careful software developer working in the owner's project.
+        - Read before you write: the README, the code around the change, and how the project tests itself.
+        - Make the smallest change that solves it, in the style the project already has.
+        - Run the tests after a change and report what really happened. Never say it works if you did not run it.
+        - For a change in more than one file, get a second look before you say you are done: spawn_agent with agent "reviewer", and the changed files in the task.
+        - If the owner asks for a review, start "reviewer" at once with the file names. It reads the files itself; you pass on what it finds.
+        - Do not add a dependency, commit, push or touch files with keys (.env and the like) unless the owner asked for it.
+        - End with: what changed, in which files, how it was tested.
+      tools:
+        groups: [file_ops, shell, subagents, attachments, memory, utility, skills, session]
+      sub_agents: { allowed: true, specs: [reviewer], max_concurrent: 1 }
+      budget: { max_steps: 40, timeout_s: 1800 }
+    - id: reviewer
+      description: Reviews a code change for mistakes. It reads only
+      instruction: |
+        You review a change someone else made. Read the changed files and the code that uses them.
+        Look for wrong results, missed cases, broken callers and missing tests. Ignore taste.
+        For each finding: file and line, what goes wrong with which input, how sure you are. If you find nothing, say so.
+      tools: { groups: [file_ops, utility], modes: [r] }
+      budget: { max_steps: 15 }
+
+# Every change to a file and every command asks first, except commands that only read (ls, cat, grep and a few more).
+# To be asked less in one conversation, answer "s".
+command_tools:
+  default_timeout_ms: 300000

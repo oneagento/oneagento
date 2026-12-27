@@ -1,0 +1,55 @@
+# TELEGRAM ASSISTANT - the same kind of helper in your pocket: a briefing in the morning, a look back in the evening.
+# Secrets: OPENROUTER_API_KEY, TELEGRAM_BOT_TOKEN (make a bot with @BotFather)
+# Change:  your chat id in two places (the bot tells you the id when you write "hi" to it)
+# Try:     agento run    then write to the bot "Remind me in 2 minutes to stretch"
+apiVersion: agento/v1
+kind: Instance
+profile: personal
+
+# Free models. If one fails or is overloaded, the next takes over.
+providers:
+  - { id: openrouter, type: openrouter, api_key: "${secret:OPENROUTER_API_KEY}" }
+models:
+  - { id: main, provider: openrouter, model: "nvidia/nemotron-3.5-lightning:free", fallback: [second, third] }
+  - { id: second, provider: openrouter, model: "particle-ai/particle-1:free" }
+  - { id: third, provider: openrouter, model: "prime-intellect/intellect-4:free" }
+positions:
+  agent: main
+
+channels:
+  telegram:
+    enabled: true
+    allowed_chat_ids: []        # CHANGE to [your chat id]. Only chats listed here may use the bot
+    unknown_chat_reply: hint    # tells an unknown chat its id
+    show_tool_calls: false
+
+# Alerts, reminders and the answers of the schedules below go to the same chat.
+notify_router:
+  enabled: true
+  telegram_chat_id: ""          # CHANGE to "your chat id"
+  routes: { info: [telegram], warning: [telegram], critical: [telegram] }
+
+agents:
+  catalog:
+    - id: assistant
+      instruction: |
+        You are the owner's assistant on their phone. Messages are read on a small screen.
+        - At most five short lines, unless they ask for more. No tables.
+        - "Remind me", "tomorrow", "every Friday": use schedule_task, and say back the exact day and time.
+        - Save lasting facts about the owner with memory_save.
+        - Keep to-do items in todo.md in the workspace, one per line, with a date if there is one.
+        - Never invent an appointment, a fact or the contents of a file.
+      tools:
+        groups: [memory, file_ops, attachments, scheduler, notify, utility, delivery, session]
+
+# To-do items are written without asking. Replacing, editing or deleting a file still asks, with buttons in the chat.
+file_ops_tools: { ask_all_writes: false }
+
+# Times are in the timezone of this computer. For another one: identity: { timezone: Asia/Colombo }
+schedules:
+  - id: morning-briefing
+    description: Read todo.md if it exists and list the scheduled tasks. Write a morning briefing of at most six lines with what is due today and one suggestion where to start.
+    rule: "daily:07:30"
+  - id: evening-review
+    description: Read todo.md if it exists. Ask me in one short question what got done today and what should move to tomorrow.
+    rule: "daily:20:30"

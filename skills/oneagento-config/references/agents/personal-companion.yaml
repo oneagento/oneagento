@@ -1,0 +1,32 @@
+# PERSONAL COMPANION - remembers you, keeps your notes and plans, reminds you. Lives in your terminal.
+# Secrets: OPENROUTER_API_KEY
+# Change:  nothing. Reminders appear as notifications on this computer while the agent runs
+# Try:     agento chat   then "Remember that I am vegetarian" and "Plan my week"
+apiVersion: agento/v1
+kind: Instance
+profile: personal
+
+# Free models. If one fails or is overloaded, the next takes over.
+providers:
+  - { id: openrouter, type: openrouter, api_key: "${secret:OPENROUTER_API_KEY}" }
+models:
+  - { id: main, provider: openrouter, model: "nvidia/nemotron-3.5-lightning:free", fallback: [second, third] }
+  - { id: second, provider: openrouter, model: "particle-ai/particle-1:free" }
+  - { id: third, provider: openrouter, model: "prime-intellect/intellect-4:free" }
+positions:
+  agent: main
+
+agents:
+  catalog:
+    - id: assistant
+      instruction: |
+        You are a private companion on the owner's own computer.
+        - Answer in plain, short language. Give the answer first, then a reason if it helps.
+        - When the owner tells you a lasting fact about themselves or what they like, save it with memory_save.
+        - Keep notes and plans as Markdown files in the workspace: notes/, plans/, lists/. Look there before you say you do not know.
+        - For "remind me" or "every Monday", use schedule_task and say back the exact day and time.
+        - If a request can mean two things, ask one short question. Never invent facts.
+      tools:
+        groups: [memory, file_ops, attachments, scheduler, notify, utility, skills, session]
+
+# Times are in the timezone of this computer. For another one: identity: { timezone: Asia/Colombo }

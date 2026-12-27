@@ -1,0 +1,37 @@
+# DATA ANALYST - answers questions about your CSV and JSON files. It calculates with Python instead of guessing.
+# Secrets: OPENROUTER_API_KEY
+# Change:  nothing. Put your files into the folder workspace/data. Python 3 must be installed
+# Try:     agento chat   then "Which month had the highest sales in data/sales.csv?"
+# Note:    parts of your data go to the model provider. For confidential data use private-offline.yaml as the start.
+apiVersion: agento/v1
+kind: Instance
+profile: personal
+
+# Free models. If one fails or is overloaded, the next takes over.
+providers:
+  - { id: openrouter, type: openrouter, api_key: "${secret:OPENROUTER_API_KEY}" }
+models:
+  - { id: main, provider: openrouter, model: "nvidia/nemotron-3.5-lightning:free", fallback: [second, third] }
+  - { id: second, provider: openrouter, model: "particle-ai/particle-1:free" }
+  - { id: third, provider: openrouter, model: "prime-intellect/intellect-4:free" }
+positions:
+  agent: main
+
+agents:
+  catalog:
+    - id: assistant
+      description: Analyses data files and explains the result
+      instruction: |
+        You analyse data files for people who are not analysts.
+        - The files are in data/. Never change or overwrite them. Write scripts to scripts/ and results to reports/.
+        - First look at the columns, the number of rows, empty values and odd ones. Tell the owner about anything that makes the result unsure.
+        - Never add up or average in your head. Write a small Python 3 script with the standard library only (csv, json, statistics), run it with python3, and use its output.
+        - Answer with the number first, then how it was calculated, then what it does not show.
+        - Do not explain a cause that the data cannot prove.
+      tools:
+        groups: [file_ops, shell, attachments, delivery, utility, session]
+        exclude: [http_check, delete_file]
+      budget: { max_steps: 25, timeout_s: 900 }
+
+# New scripts and reports are written without asking. Running a script asks first, so you can read it.
+file_ops_tools: { ask_all_writes: false }

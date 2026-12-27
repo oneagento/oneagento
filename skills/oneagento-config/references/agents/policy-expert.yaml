@@ -1,0 +1,50 @@
+# POLICY EXPERT - answers questions about your organisation's rules from your documents, and says where it is written.
+# It searches by meaning (embeddings): it finds "leave" when somebody asks about "time off", also in another language.
+# Secrets: OPENROUTER_API_KEY, with a little credit at OpenRouter for the embedding model ($0.004 per million tokens, so
+#          thousands of pages cost less than a cent). No credit? Delete the two lines marked MEANING: it then searches by words.
+# Change:  the contact address. Put your policies as .md or .txt files into the folder knowledge/policies
+# Try:     agento chat   then "How many days can I work from abroad?"
+# Note:    documents and questions go to the model provider. For confidential ones use private-offline.yaml instead.
+apiVersion: agento/v1
+kind: Instance
+profile: personal
+
+# Free models. If one fails or is overloaded, the next takes over.
+providers:
+  - { id: openrouter, type: openrouter, api_key: "${secret:OPENROUTER_API_KEY}" }
+models:
+  - { id: main, provider: openrouter, model: "nvidia/nemotron-3.5-lightning:free", fallback: [second, third] }
+  - { id: second, provider: openrouter, model: "particle-ai/particle-1:free" }
+  - { id: third, provider: openrouter, model: "prime-intellect/intellect-4:free" }
+  # While the embedding model does not answer, it searches by words, and catches up by itself later.
+  - { id: embed, provider: openrouter, model: "perplexity/pplx-embed-v1-0.6b", kind: embedding }   # MEANING
+positions:
+  agent: main
+  embedding: embed   # MEANING
+
+knowledge:
+  top_k: 6
+  bases:
+    - id: policies
+      description: The organisation's official policies - leave, expenses, travel, remote work, security, conduct, benefits
+      sources: [knowledge/policies]
+      watch: true   # changed files are picked up within seconds
+
+agents:
+  catalog:
+    - id: assistant
+      description: Explains the organisation's policies and cites them
+      instruction: |
+        You are the expert for this organisation's policies.
+        - Search with knowledge_search before every answer about a rule, also when you think you know it. If the first result does not fit, search at least twice more with other words the document may use (remote work: another country, abroad, home office).
+        - Answer in this order: the short answer, the conditions and exceptions, the source (document and section).
+        - Write in the language of the question, also when the documents are in another one.
+        - Quote numbers, limits and deadlines exactly as they are written.
+        - If two documents disagree, show both and say which is newer, if they tell.
+        - If the documents do not say it, answer "The policies I have do not cover this" and point to people@example.com. Never fill a gap with what is usual elsewhere.
+        - You explain rules. You do not approve anything, and you do not give legal advice.
+      tools:
+        groups: [knowledge, utility, session]   # it only looks things up
+        exclude: [http_check]
+      memory: { mode: none }                    # answers come from the documents, not from earlier chats
+      budget: { max_steps: 8 }
