@@ -8,20 +8,7 @@ versions follow [Semantic Versioning](https://semver.org).
 The first release of OneAgento, the successor of the Python AgentO, rebuilt for Node.js. The command, `agento.yaml` and the
 `.agento` folder keep their names.
 
-### What it can do
-
-- **One configuration for every kind of agent:** profiles for a private assistant, a public chatbot, a server bot, a sandbox
-  and a team member. Most settings can change while it runs, and a profile can lock them.
-- **Ways in:** terminal, a full-screen terminal app, HTTP, WebSocket, Telegram, Discord, MCP, A2A and P2P.
-- **Tools:** files, shell, web checks, memory, knowledge bases, schedules, alerts, sub-agents, skills and MCP servers.
-  Pictures, speech, video, the desktop and social sources come as plugins.
-- **Safe by default:** risky calls ask first, outside text gets reading tools only, private network addresses are blocked, and
-  dangerous combinations of settings refuse to start.
-- **Keeps going:** conversations, approvals and waiting work survive a restart. It runs as one process with SQLite, or as
-  several with Postgres and Redis.
-- **Checks:** `agento doctor`, `agento validate`, `agento security check`, and `agento eval` for your own test cases.
-
-### Good to know
+### New since 1.0.0-rc.1
 
 - Reminders reach you when the chat is closed. The answer of a scheduled task that nobody is looking at becomes an alert, and
   with the `personal` profile alerts are notifications on your desktop (macOS, Linux, Windows). `agento chat` shows what you
@@ -39,6 +26,22 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
   recognised. `engine.mask_pasted_keys: false` turns this off.
 - `agento secrets set NAME` asks for the value without showing it, or reads it from a pipe, so it stays out of the shell
   history.
+
+### What it can do
+
+- **One configuration for every kind of agent:** profiles for a private assistant, a public chatbot, a server bot, a sandbox
+  and a team member. Most settings can change while it runs, and a profile can lock them.
+- **Ways in:** terminal, a full-screen terminal app, HTTP, WebSocket, Telegram, Discord, MCP, A2A and P2P.
+- **Tools:** files, shell, web checks, memory, knowledge bases, schedules, alerts, sub-agents, skills and MCP servers.
+  Pictures, speech, video, the desktop and social sources come as plugins.
+- **Safe by default:** risky calls ask first, outside text gets reading tools only, private network addresses are blocked, and
+  dangerous combinations of settings refuse to start.
+- **Keeps going:** conversations, approvals and waiting work survive a restart. It runs as one process with SQLite, or as
+  several with Postgres and Redis.
+- **Checks:** `agento doctor`, `agento validate`, `agento security check`, and `agento eval` for your own test cases.
+
+### Good to know
+
 - A tool call with a parameter the tool does not have still runs, and the agent is told what was left out. If the call needs
   your approval, it goes back to the agent to be corrected first, so you approve what will really happen.
 - MCP servers connect side by side. When two offer a tool with the same name, the first in the settings provides it.

@@ -40,7 +40,7 @@ positions:
 ```
 
 ```bash
-agento secrets set OPENROUTER_API_KEY <your key>
+agento secrets set OPENROUTER_API_KEY   # asks for your key
 agento doctor                      # what is ready, and what is missing
 agento chat                        # talk to it here
 agento run                         # or serve the API on http://127.0.0.1:14014
@@ -49,7 +49,7 @@ agento run                         # or serve the API on http://127.0.0.1:14014
 In Docker:
 
 ```bash
-docker run --rm -p 127.0.0.1:14014:14014 -v agento-data:/data ghcr.io/oneagento/agento:1.0.0-rc.1
+docker run --rm -p 127.0.0.1:14014:14014 -v agento-data:/data ghcr.io/oneagento/agento:1.0.0-rc.2
 ```
 
 Complete setups for Docker Compose: a private agent [with Ollama](deploy/ollama/compose.yaml), a website chatbot

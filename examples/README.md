@@ -5,7 +5,7 @@ settings and text, no code. Copy one, add a key and start it:
 
 ```bash
 cp -r examples/website-chatbot ~/my-bot
-agento secrets set OPENROUTER_API_KEY <your key> --home ~/my-bot
+agento secrets set OPENROUTER_API_KEY --home ~/my-bot
 agento doctor --home ~/my-bot
 agento run --home ~/my-bot
 ```

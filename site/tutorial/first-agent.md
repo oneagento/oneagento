@@ -32,8 +32,6 @@ Store your key. The command asks for it and does not show it. It goes into a fil
 agento secrets set OPENROUTER_API_KEY
 ```
 
-(In 1.0.0-rc.1, write the key at the end of the command instead.)
-
 Add this to the end of `.agento/agento.yaml`:
 
 ```yaml [agento.yaml]
