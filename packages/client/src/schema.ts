@@ -4971,6 +4971,11 @@ export interface operations {
                             score: number;
                             text: string;
                         }[];
+                        notices: {
+                            base: string;
+                            /** @enum {string} */
+                            kind: "words_only" | "indexing" | "unread" | "failed";
+                        }[];
                     };
                 };
             };

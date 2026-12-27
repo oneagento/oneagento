@@ -107,7 +107,7 @@ describe('heartbeat loop', () => {
     });
   });
   afterEach(async () => {
-    hb.stop();
+    await hb.stop();
     await db.destroy();
   });
 
@@ -168,6 +168,22 @@ describe('heartbeat loop', () => {
     expect(r).toMatchObject({ status: 'timeout', error: expect.stringMatching(/did not finish/) });
     expect(cancelled).toEqual([sent[0]?.sessionId]);
     expect(await store.getSession(sent[0]?.sessionId ?? '')).toBeUndefined();
+  });
+
+  it('waits for an approval or a sub-agent, and says so when no answer came in time', async () => {
+    const ended = (sessionId: string, suspended: boolean) => store.appendEvent({ sessionId, type: 'turn.completed', payload: { messageId: 'm', text: '', usage: { inputTokens: 1, outputTokens: 1 }, steps: 1, suspended } } as never);
+    const real = hb['deps'].submit;
+    hb['deps'].submit = async (sessionId, command, key) => (command.t === 'trigger_fire' ? void (await ended(sessionId, true), sent.push({ sessionId, command })) : real(sessionId, command, key));
+    const check = hb.tick();
+    while (!sent.length) await new Promise((r) => setTimeout(r, 5));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(hb.busy).toBe(true);
+    await ended(sent[0]?.sessionId ?? '', false);
+    expect(await check).toMatchObject({ status: 'ok' });
+
+    settings.timeoutMs = 50;
+    await clock.advance(30 * MIN);
+    expect(await hb.tick()).toMatchObject({ status: 'timeout', error: expect.stringMatching(/waiting for an approval.*egress\.auto_approve/) });
   });
 
   it('skips quiet hours and stays on the grid; does nothing while off; one check at a time', async () => {
@@ -241,6 +257,27 @@ describe('heartbeat loop', () => {
     await clock.advance(30 * MIN);
     expect(await hb.tick()).toMatchObject({ status: 'ok', notes: 1 });
     expect(await hb.sweepInterrupted()).toBe(0);
+  });
+
+  it('a check-in still running at a stop is left for the next start, and nothing is written after the stop', async () => {
+    behaviour = 'hang';
+    hb.start();
+    const until = Date.now() + 2000;
+    while (!sent.length && Date.now() < until) await new Promise((r) => setTimeout(r, 5));
+    const id = sent[0]?.sessionId ?? '';
+    expect(hb.busy).toBe(true);
+    await hb.stop();
+    expect(hb.busy).toBe(false);
+    expect(cancelled).toEqual([]);
+    expect(await store.getSession(id)).toBeDefined();
+    expect(await repo.status()).toMatchObject({ cycles: 0 });
+    // The engine ends the cut-off turn; the next start archives and records it.
+    release?.();
+    await clock.advance(1000);
+    behaviour = 'answer';
+    hb.start();
+    while ((await store.getSession(id)) && Date.now() < until + 2000) await new Promise((r) => setTimeout(r, 5));
+    expect(await repo.status()).toMatchObject({ lastStatus: 'error', lastError: 'interrupted by a restart' });
   });
 
   it('the restart sweep leaves alone a heartbeat conversation made after the loop started', async () => {

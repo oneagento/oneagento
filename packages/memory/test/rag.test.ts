@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EmbedRequest, EmbeddingIdentity, LlmGateway } from '@agento/contracts';
 import { silentLogger } from '@agento/kernel';
 import { SqliteVectorStore, migrate, openDb } from '@agento/store';
@@ -22,6 +22,8 @@ let identity: EmbeddingIdentity | undefined;
 let settings: RagSettings;
 let reports: [string, string | undefined][];
 let embedCalls: EmbedRequest[];
+/** What the embedding model does instead of answering. */
+let trouble: ((r: EmbedRequest) => Promise<void> | void) | undefined;
 
 const llm: LlmGateway = {
   stream: () => { throw new Error('not used'); },
@@ -30,6 +32,7 @@ const llm: LlmGateway = {
   embed: async (r) => {
     embedCalls.push(r);
     if (!identity) throw new Error('no embedding model');
+    await trouble?.(r);
     return { vectors: r.texts.map(vectorOf), tokens: 1, identity: { ...identity, dims: 3 } };
   },
 };
@@ -43,6 +46,7 @@ beforeEach(async () => {
   identity = { modelId: 'emb', provider: 'fake', model: 'm1' };
   reports = [];
   embedCalls = [];
+  trouble = undefined;
   settings = {
     chunkSize: 500, chunkOverlap: 50,
     retrieval: { mode: 'hybrid', vectorWeight: 0.7, textWeight: 0.3, candidateMultiplier: 4, recency: { enabled: false, halfLifeDays: 30 }, mmr: { enabled: false, lambda: 0.7 } },
@@ -50,6 +54,8 @@ beforeEach(async () => {
   rag = new RagEngine({ store, llm, clock, logger: silentLogger, settings: () => settings, report: (c, p) => reports.push([c, p]) });
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
+  await rag.close();
   await db.destroy();
 });
 
@@ -140,7 +146,10 @@ describe('stamps, models and reindex (spec 13 MEM-075, 078, 087)', () => {
     expect(await store.readStamp('notes')).toEqual({ modelId: 'emb', provider: 'fake', model: 'm1', dims: 3 });
     identity = { modelId: 'emb2', provider: 'fake', model: 'm2' };
     await expect(rag.ingestText('notes', 'dog')).rejects.toBeInstanceOf(EmbeddingMismatchError);
-    expect(await rag.search('notes', 'cat', { topK: 3 })).toEqual([]);
+    // Never compared with vectors of another model: found by its words, and the caller is told.
+    const why: string[] = [];
+    expect(await rag.search('notes', 'cat', { topK: 3, onWordsOnly: (p) => why.push(p) })).toEqual([expect.objectContaining({ text: 'cat', vectorScore: null })]);
+    expect(why).toEqual([expect.stringContaining('written by fake/m1')]);
     expect(reports.find(([c, p]) => c === 'rag_index:notes' && p)?.[1]).toMatch(/written by fake\/m1 .* configured embedding model is fake\/m2; run `agento memory reindex --collection notes`/);
     expect((await rag.status('notes')).problem).toMatch(/fake\/m1/);
 
@@ -181,6 +190,107 @@ describe('stamps, models and reindex (spec 13 MEM-075, 078, 087)', () => {
     expect(edited.removed).toBe(2); // "dog two" is gone and "car three" moved to a new position
     expect((await store.get('kb')).map((r) => r.text).sort()).toEqual(['car three', 'cat one']);
     expect(await store.count('kb')).toBe(2);
+  });
+});
+
+describe('while the embedding model does not answer', () => {
+  const down = () => {
+    trouble = () => { throw new Error('DEGRADED function cannot be invoked'); };
+  };
+  const problem = () => reports.filter(([c]) => c === 'memory_rag').at(-1)?.[1];
+
+  it('stores texts anyway, finds them by words, and adds the vectors when it answers again', async () => {
+    down();
+    await rag.ingestText('notes', 'the cat sat');
+    await rag.ingestText('notes', 'my dog barked');
+    expect(await store.missingVectors('notes')).toHaveLength(2);
+    expect(await store.readStamp('notes')).toBeUndefined();
+    expect(problem()).toMatch(/DEGRADED.*searching by words until it answers/);
+    const why: string[] = [];
+    const hits = await rag.search('notes', 'cat', { topK: 3, onWordsOnly: (p) => why.push(p) });
+    expect(hits).toEqual([expect.objectContaining({ text: 'the cat sat', vectorScore: null })]);
+    expect(why).toEqual([expect.stringContaining('DEGRADED')]);
+    // One failed text and its probe; everything after that did not wait for the model.
+    expect(embedCalls).toHaveLength(2);
+
+    trouble = undefined;
+    expect(await rag.fill('notes')).toBe(0); // left alone for half a minute
+    clock.advance(31_000);
+    expect((await rag.status('notes')).problem).toMatch(/2 of 2 stored without vectors/);
+    expect(await rag.fill('notes')).toBe(2);
+    expect(problem()).toBeUndefined();
+    expect((await rag.status('notes')).problem).toBeUndefined();
+    expect(await store.readStamp('notes')).toMatchObject({ model: 'm1', dims: 3 });
+    // "kitten" shares no word with it: found by meaning.
+    expect((await rag.search('notes', 'kitten', { topK: 1 }))[0]).toMatchObject({ text: 'the cat sat', textScore: 0 });
+    expect(await rag.fill('notes')).toBe(0);
+  });
+
+  it('tries again by itself, less and less often, until it answers', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      down();
+      await rag.ingestText('notes', 'the cat sat');
+      const after = async (ms: number) => {
+        const calls = embedCalls.length;
+        clock.advance(ms);
+        vi.advanceTimersByTime(ms);
+        await rag.fill('notes'); // the one the timer started, when there is one
+        return embedCalls.length - calls;
+      };
+      expect(vi.getTimerCount()).toBe(1);
+      expect(await after(61_000)).toBeGreaterThan(0);
+      expect(vi.getTimerCount()).toBe(1);
+      trouble = undefined;
+      expect(await after(121_000)).toBe(1);
+      expect(await store.missingVectors('notes')).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the vector of a text that is stored already, and never brings a deleted one back', async () => {
+    const [id] = await rag.ingestText('notes', 'the cat sat');
+    down();
+    await rag.ingestText('notes', 'the cat sat');
+    expect((await store.vectors('notes', [id as string])).size).toBe(1);
+
+    await rag.ingestText('notes', 'forget my dog');
+    clock.advance(31_000);
+    trouble = async (r) => {
+      if (r.texts.includes('forget my dog')) await store.delete('notes', { where: { field: 'source', op: 'eq', value: '<inline>' } });
+    };
+    await rag.fill('notes');
+    expect(await store.count('notes')).toBe(0);
+  });
+
+  it('leaves out only the text the model refuses, and is not taken for down', async () => {
+    trouble = (r) => { if (r.texts.some((t) => t.includes('poison'))) throw new Error('input too long'); };
+    const chunk = (text: string, index: number) => ({ text, index, source: 'doc.md' });
+    await rag.upsertChunks('kb', ['cat', 'dog', 'poison', 'car', 'kitten'].map(chunk) as never);
+    expect((await store.get('kb', { ids: await store.missingVectors('kb') })).map((r) => r.text)).toEqual(['poison']);
+    expect(problem()).toBeUndefined();
+    expect((await rag.search('kb', 'cat', { topK: 1 }))[0]).toMatchObject({ text: 'cat', vectorScore: 1 });
+  });
+
+  it('does not wait for a model that hangs, but a cancelled search is cancelled', async () => {
+    await rag.ingestText('notes', 'the cat sat');
+    trouble = (r) => new Promise((_resolve, reject) => r.signal?.addEventListener('abort', () => reject(r.signal?.reason as Error), { once: true }));
+    const limit = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+    const why: string[] = [];
+    const search = rag.search('notes', 'cat', { topK: 1, onWordsOnly: (p) => why.push(p) });
+    setTimeout(() => limit.abort(), 20);
+    expect((await search).map((h) => h.text)).toEqual(['the cat sat']);
+    expect(why).toEqual(['the embedding model failed: no answer within 20 s']);
+
+    clock.advance(31_000);
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(new AbortController().signal);
+    const mine = new AbortController();
+    const cancelled = rag.search('notes', 'cat', { topK: 1, signal: mine.signal });
+    setTimeout(() => mine.abort(new Error('stopped by the user')), 20);
+    await expect(cancelled).rejects.toThrow('stopped by the user');
   });
 });
 

@@ -40,10 +40,10 @@ export const knowledgeRoutes: RouteModule = (router, services) => {
   router.add({
     method: 'GET', path: '/api/v2/knowledge/search', scope: 'config:read', errors: [503], summary: 'Search the knowledge bases as the agent would (to check what it finds)',
     query: z.object({ q: z.string().min(1), base: z.string().optional(), top_k: z.coerce.number().int().min(1).max(20).optional() }),
-    response: z.object({ hits: z.array(z.object({ base: z.string(), source: z.string(), section: z.string().optional(), score: z.number(), text: z.string() })) }),
+    response: z.object({ hits: z.array(z.object({ base: z.string(), source: z.string(), section: z.string().optional(), score: z.number(), text: z.string() })), notices: z.array(z.object({ base: z.string(), kind: z.enum(['words_only', 'indexing', 'unread', 'failed']) })) }),
     handler: async ({ query }) => {
-      const hits = await kb().search(query.q, { ...(query.base ? { bases: [query.base] } : {}), ...(query.top_k ? { topK: query.top_k } : {}) });
-      return { hits: hits.map((h) => ({ base: h.base, source: h.source, ...(h.section ? { section: h.section } : {}), score: h.score, text: h.text })) };
+      const { hits, notices } = await kb().find(query.q, { ...(query.base ? { bases: [query.base] } : {}), ...(query.top_k ? { topK: query.top_k } : {}) });
+      return { hits: hits.map((h) => ({ base: h.base, source: h.source, ...(h.section ? { section: h.section } : {}), score: h.score, text: h.text })), notices };
     },
   });
 };

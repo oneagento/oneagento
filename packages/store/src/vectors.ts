@@ -92,6 +92,10 @@ export interface VectorStore {
   writeStamp(collection: string, stamp: CollectionStamp): Promise<void>;
   /** Length of the vectors already stored, if any. */
   storedDims(collection: string): Promise<number | undefined>;
+  /** Ids of records stored without a vector, oldest first. A store without these two never fills vectors in later. */
+  missingVectors?(collection: string): Promise<string[]>;
+  /** Gives existing records their vector. One that is gone, or has a vector by now, is left alone: nothing comes back from the dead. */
+  addVectors?(collection: string, vectors: ReadonlyMap<string, readonly number[]>): Promise<void>;
 }
 
 const FIELD = /^[A-Za-z0-9_.-]{1,64}$/;
@@ -452,5 +456,22 @@ export class SqliteVectorStore implements VectorStore {
   async storedDims(collection: string): Promise<number | undefined> {
     const r = await sql<{ dims: number }>`SELECT dims FROM vec_items WHERE collection = ${collection} AND dims IS NOT NULL LIMIT 1`.execute(this.db);
     return r.rows[0]?.dims ?? undefined;
+  }
+
+  async missingVectors(collection: string): Promise<string[]> {
+    const r = await sql<{ id: string }>`SELECT id FROM vec_items WHERE collection = ${collection} AND vector IS NULL ORDER BY created_at, id`.execute(this.db);
+    return r.rows.map((x) => x.id);
+  }
+
+  async addVectors(collection: string, vectors: ReadonlyMap<string, readonly number[]>): Promise<void> {
+    if (!vectors.size) return;
+    const pv = await this.pgvector();
+    await this.db.transaction().execute(async (tx) => {
+      for (const [id, v] of vectors) {
+        const emb = pv ? sql`, embedding = ${vectorLiteral(v) ?? null}::${sql.raw(`${pv.ns}.vector`)}` : sql``;
+        await sql`UPDATE vec_items SET vector = ${toBlob(v)}, dims = ${v.length}${emb} WHERE collection = ${collection} AND id = ${id} AND vector IS NULL`.execute(tx);
+      }
+    });
+    if (pv) await this.indexDims(pv, [...vectors.values()].map((vector) => ({ vector })));
   }
 }

@@ -57,3 +57,14 @@ Date: 2026-12-02 · Status: **Accepted** (within the freedom granted in ADR 0001
     so the next check-in sees them. This matches scheduled runs: work cut off by a crash is
     reported, never silently repeated. Before, the conversation was left behind and the slot ran
     a second time.
+
+## Addendum — website checks and waiting (2026-12-27)
+
+11. **`restricted` includes `http_check`.** It needs the network mode, so the rule "tools that only read" left it out, and the
+    documented example could not work. It changes nothing, returns no page content, and asks first unless the site is in
+    `egress.auto_approve`. The default agent's `tools.exclude` applies to restricted check-ins too.
+12. **A check-in waits for what it asked for.** A turn that asks for approval or starts a sub-agent ends as suspended. The
+    check-in took that for finished, recorded `ok` and removed the conversation, and with it the question. Now it waits, up to
+    `timeout_seconds`, and a timeout says what it was waiting for.
+13. **A stop does not wait for a check-in.** The check-in is left as it is, without writing to a database that is about to
+    close; the next start archives and records it (10).

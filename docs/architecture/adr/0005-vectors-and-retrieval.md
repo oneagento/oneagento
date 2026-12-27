@@ -67,3 +67,17 @@ repository. Where no Ollama runs, OpenRouter's free NVIDIA models work: checked 
 waived on this decision. `packages/cli/scripts/embed-check.ts` checks any provider's
 embedding models.
 
+## Addendum 2026-12-27 — when the embedding model does not answer
+
+Before, a failing embedding model kept documents out of the index altogether and made searches come back empty, so the agent
+told people that their documents did not cover a question.
+
+1. **Text is always stored.** Without vectors for now; `RagEngine.fill` adds them at the next sync or start, and by itself
+   after 1, 2, 4 … 15 minutes. It only updates records that still exist, so nothing deleted comes back. This also gives vectors
+   to what was stored before an embedding model was configured.
+2. **Search falls back to words**, also for a collection written by another model (this changes decision 6 for reading;
+   writing to it is still refused until a reindex).
+3. **A model that failed is left alone for 30 seconds**, and a query waits 20 seconds at most for its vector. When a batch
+   fails, a short test text tells a model that is down from a text it refuses; only that text then stays without a vector.
+4. **The agent is told.** `KnowledgeService.find` returns notices next to the hits: `words_only`, `indexing`, `unread`,
+   `failed`. `knowledge_search` and `memory_search` put them in words, without the error text, which may reach a visitor.

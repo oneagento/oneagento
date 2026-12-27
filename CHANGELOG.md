@@ -26,6 +26,12 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 - Reminders reach you when the chat is closed. The answer of a scheduled task that nobody is looking at becomes an alert, and
   with the `personal` profile alerts are notifications on your desktop (macOS, Linux, Windows). `agento chat` shows what you
   missed. Web pages and other apps get alerts live, and a plugin of one file can add a channel. See "Get notified".
+- When the embedding model does not answer, documents and memories are still saved and found, by words. The agent is told that
+  the search may have missed something, so it no longer says that your documents do not cover a question. The part for
+  searching by meaning is added when the model is back, also for what was saved before you had one.
+- Regular check-ins can check websites with the default settings. For a site that is not in `egress.auto_approve`, a check-in
+  waits for your yes, up to `heartbeat.timeout_seconds`; before, it ended as done without checking. Tools you exclude for the
+  default agent are excluded for check-ins too.
 - The agent tells and reads times in your timezone, and schedules and quiet hours use it unless they name another. It is the
   computer's timezone, or `identity.timezone`. Before, it was UTC: set `identity.timezone: UTC` to keep that.
 - A key or token pasted into a message (Telegram, Discord, GitHub, npm, model providers and others with a known format) is

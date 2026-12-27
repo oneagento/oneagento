@@ -2640,7 +2640,7 @@ describe('heartbeat (P5-02)', () => {
   };
 
   it('checks in with restricted tools, acts on notes, keeps its state, and archives each check-in', async () => {
-    await boot('heartbeat:\n  prompt: "Look at the backups."\nagents:\n  catalog: [{id: assistant, tools: {modes: [r, w], always: [deploy]}}]\n', [
+    await boot('heartbeat:\n  prompt: "Look at the backups."\nagents:\n  catalog: [{id: assistant, tools: {modes: [r, w], always: [deploy], exclude: [glob_files]}}]\n', [
       { toolCalls: [{ name: 'update_heartbeat_state', args: { new_state_md: '- backups: last seen 02:00' } }] },
       { text: 'Backups checked; nothing to do.' },
       { text: 'nothing to do' },
@@ -2659,11 +2659,11 @@ describe('heartbeat (P5-02)', () => {
     const after = (await call('GET', '/api/v2/heartbeat')).json;
     expect(after).toMatchObject({ lastStatus: 'ok', checks: 1, state: '- backups: last seen 02:00', unreadNotes: 0 });
 
-    // Restricted: read-only tools up to mid impact, plus its own; nothing that writes.
+    // Restricted: read-only tools up to mid impact, the web check and its own; nothing that writes, nothing the owner took away.
     const tools = toolNames(0);
     // TST-0533
-    expect(tools).toEqual(expect.arrayContaining(['update_heartbeat_state', 'notify_user', 'read_file', 'get_current_time']));
-    for (const name of ['delete_file', 'edit_file', 'move_file', 'send_file', 'schedule_task', 'toggle_tool', 'add_mcp_client_live', 'deploy']) expect(tools).not.toContain(name);
+    expect(tools).toEqual(expect.arrayContaining(['update_heartbeat_state', 'notify_user', 'read_file', 'get_current_time', 'http_check']));
+    for (const name of ['glob_files', 'delete_file', 'edit_file', 'move_file', 'send_file', 'schedule_task', 'toggle_tool', 'add_mcp_client_live', 'deploy']) expect(tools).not.toContain(name);
     expect(tools).toContain('memory_search');
     expect(tools).not.toContain('memory_save');
     expect(tools).not.toContain('write_file');

@@ -504,7 +504,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `heartbeat.prompt` | `Routine check-in. Review pending tasks, scheduled jobs due soon, and any state needing attention. Only act or notify if something actually needs it — otherwise respond with "nothing to do".` | at once | What each check-in looks at. |
 | `heartbeat.quiet_hours` | `[]` | at once | Ranges with no check-ins, "HH:MM-HH:MM" in `timezone` (overnight allowed, e.g. 22:00-07:00). |
 | `heartbeat.timezone` | *empty* | at once | Timezone of quiet_hours (IANA). Empty = identity.timezone. |
-| `heartbeat.tool_scope` | `restricted` | at once | `restricted`: tools that only read, up to mid impact, plus its own; `full`: the default agent's tools. |
+| `heartbeat.tool_scope` | `restricted` | at once | `restricted`: tools that only read, up to mid impact, plus http_check and its own; `full`: the default agent's tools. |
 | `heartbeat.model_id` | *empty* | at once | Model for check-ins; empty = positions.heartbeat, else the agent's model. |
 | `heartbeat.timeout_seconds` | `600` | at once | A check-in still running after this is stopped. |
 | `heartbeat.max_steps` | `20` | at once | Model calls a check-in may make. |

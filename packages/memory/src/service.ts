@@ -115,15 +115,15 @@ export class MemoryService {
   }
 
   /** Search (spec 13 MEM-044..049). Throws MemoryDenied when the caller may not read. */
-  async search(caller: MemoryCaller, query: string, opts: { category?: MemoryCategory; topK?: number; scope?: MemoryScope } = {}): Promise<MemoryHit[]> {
+  async search(caller: MemoryCaller, query: string, opts: { category?: MemoryCategory; topK?: number; scope?: MemoryScope; onWordsOnly?: () => void } = {}): Promise<MemoryHit[]> {
     const denied = this.readProblem(caller);
     if (denied) throw new MemoryDenied(denied);
     const topK = opts.topK ?? 5;
     if (!query.trim() || topK <= 0) return [];
     const category = opts.category ?? 'all';
     const kinds: MemoryKind[] = category === 'facts' ? ['fact'] : category === 'history' ? ['history'] : ['fact', 'history'];
-    const hits = await this.deps.rag.search(MEMORY_COLLECTION, query, { topK, where: this.visible(caller, kinds, opts.scope ?? 'user'), recency: category === 'history' });
-    // Found by words alone (no embedding model): BM25 is tiny in a small personal memory, so the
+    const hits = await this.deps.rag.search(MEMORY_COLLECTION, query, { topK, where: this.visible(caller, kinds, opts.scope ?? 'user'), recency: category === 'history', ...(opts.onWordsOnly ? { onWordsOnly: opts.onWordsOnly } : {}) });
+    // Found by words alone (no embedding model, or it does not answer): BM25 is tiny in a small personal memory, so the
     // score is the share of the query's words the record contains, as the Python lexical memory
     // did (whole words here, not substrings: spec 13 D8). That keeps auto_feed.min_score meaningful.
     return hits.map((h) => ({ ...this.toHit(h), ...(h.vectorScore === null ? { score: wordShare(query, h.text) } : {}) })).sort((a, b) => b.score - a.score);

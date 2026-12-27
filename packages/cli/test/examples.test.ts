@@ -71,14 +71,14 @@ const copyOf = (name: string) => {
 const KEYS = { OPENROUTER_API_KEY: 'example-key', MONITORING_HOOK: 'example-hook-key' };
 
 /** Starts a copy of the example. The environment only says where the pretend model is and which ports are free. */
-async function start(name: string, play: Play): Promise<App> {
+async function start(name: string, play: Play, env: Record<string, string> = {}): Promise<App> {
   const real = globalThis.fetch;
   sent.length = 0;
   vi.stubGlobal('fetch', (async (input: string | URL | Request, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
     if (new URL(url).hostname === '127.0.0.1') return real(input, init);
     sent.push({ url, body: typeof init?.body === 'string' ? init.body : '' });
-    return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+    return new Response('{}', { status: new URL(url).hostname === 'www.example.com' ? 503 : 200, headers: { 'content-type': 'application/json' } });
   }) as typeof fetch);
   model = new FaultModelServer(play);
   clock = new MovedClock();
@@ -88,7 +88,7 @@ async function start(name: string, play: Play): Promise<App> {
     root: home, mode: 'server', clock, logSink: () => undefined,
     env: {
       ...KEYS, AGENTO__PROVIDERS__openrouter__BASE_URL: await model.listen(), AGENTO__SCHEDULER__POLL_INTERVAL_SECONDS: '1',
-      AGENTO__SERVER__HOST: '127.0.0.1', AGENTO__SERVER__PORT: String(port), AGENTO__SERVER__PUBLIC__PORT: String(publicPort), AGENTO__SERVER__VALIDATE_RESPONSES: 'true',
+      AGENTO__SERVER__HOST: '127.0.0.1', AGENTO__SERVER__PORT: String(port), AGENTO__SERVER__PUBLIC__PORT: String(publicPort), AGENTO__SERVER__VALIDATE_RESPONSES: 'true', ...env,
     },
   });
   app = started;
@@ -185,14 +185,18 @@ describe('what each example promises', () => {
     expect(await from('https://other.example.net')).toBeNull();
   });
 
-  it('server-bot: checks in by itself, alerts the phone, and takes signed events as outside text', async () => {
+  it('server-bot: checks a site by itself without asking, alerts the phone, and takes signed events as outside text', async () => {
     await start('server-bot', (r) => {
-      if (answered(r)) return text('Reported.');
+      if (last(r).includes('Alert sent')) return text('Reported.');
       if (all(r).includes('disk 97% full')) return text('The disk is almost full; urgent.');
+      if (!answered(r)) return use('http_check', { url: 'https://www.example.com' });
       return use('notify_user', { user_notify_text: 'www.example.com answers 503.', level: 'warning', agent_handover_prompt: 'It answered 503 twice.' });
-    });
+      // Allowed hosts are not looked up in DNS, so the request goes to the pretend network.
+    }, { AGENTO__EGRESS__ALLOW_HOSTS: '["www.example.com"]' });
     const checkIn = await seen('Check that https://www.example.com answers');
+    expect(toolNames(checkIn)).toContain('http_check');
     for (const name of ['run_command', 'write_file']) expect(toolNames(checkIn)).not.toContain(name);
+    await seen('GET https://www.example.com returned 503, expected 200');
     await vi.waitFor(() => expect(sent.filter((s) => s.url.startsWith('https://ntfy.sh/'))).toHaveLength(1), { timeout: 15_000 });
     expect(sent.find((s) => s.url.startsWith('https://ntfy.sh/'))?.body).toContain('www.example.com answers 503.');
     expect((await call('GET', '/api/v2/schedules')).json.schedules).toEqual([expect.objectContaining({ createdBy: 'config' })]);
@@ -204,6 +208,20 @@ describe('what each example promises', () => {
     const event = await seen('disk 97% full');
     expect(all(event)).toContain('how urgent it is');
     for (const name of ['run_command', 'write_file', 'notify_user', 'memory_save']) expect(toolNames(event)).not.toContain(name);
+  });
+
+  it('server-bot: a check-in on a site that is not on the list waits for a yes', async () => {
+    await start('server-bot', (r) => (answered(r) ? text('It answers 503.') : use('http_check', { url: 'https://www.example.com' })), { AGENTO__EGRESS__ALLOW_HOSTS: '["www.example.com"]', AGENTO__EGRESS__AUTO_APPROVE: '[]' });
+    const request = await vi.waitFor(async () => {
+      const [first] = (await call('GET', '/api/v2/approvals')).json.approvals as Json[];
+      expect(first).toMatchObject({ tool: 'http_check' });
+      return first;
+    }, { timeout: 15_000 });
+    expect(sent.some((s) => s.url.includes('www.example.com'))).toBe(false);
+    expect((await call('GET', '/api/v2/heartbeat')).json).toMatchObject({ running: true, checks: 0 });
+    expect((await call('POST', `/api/v2/approvals/${request?.approvalId}`, { body: { decision: 'approve_once' } })).status).toBe(200);
+    await seen('GET https://www.example.com returned 503, expected 200');
+    await vi.waitFor(async () => expect((await call('GET', '/api/v2/heartbeat')).json).toMatchObject({ running: false, checks: 1, lastStatus: 'ok' }), { timeout: 15_000 });
   });
 
   it('sandbox: a paired device works in a folder of its own, approves for itself, and cannot leave it', async () => {

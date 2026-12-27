@@ -262,9 +262,13 @@ export function memoryFeature(options: { baseDir?: string } = {}): Feature {
           const run = () => void kb.configure().catch((err: unknown) => ctx.logger.warn('knowledge sync failed', { error: String(err) }));
           run();
           s.get(CONFIG).subscribe('knowledge', run);
+          // What was remembered while the embedding model did not answer, or before there was one.
+          void s.get(RAG).fill(MEMORY_COLLECTION);
         });
-        ctx.onStop(() => {
-          if (s.has(DB)) s.get(KNOWLEDGE).stopWatching();
+        ctx.onStop(async () => {
+          if (!s.has(DB)) return;
+          s.get(KNOWLEDGE).stopWatching();
+          await s.get(RAG).close();
         });
         ctx.onCheck(() => {
           if (!s.has(DB)) {

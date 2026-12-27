@@ -1,4 +1,4 @@
-import type { Clock, EmbeddingIdentity, LlmGateway, ModelRef } from '@agento/contracts';
+import type { Clock, EmbedResult, EmbeddingIdentity, LlmGateway, ModelRef } from '@agento/contracts';
 import { describeError } from '@agento/kernel';
 import type { Logger } from '@agento/kernel';
 import type { CollectionStamp, Meta, StoredRecord, VectorStore, Where } from '@agento/store';
@@ -67,6 +67,18 @@ export class EmbeddingMismatchError extends Error {
 }
 
 const DAY_MS = 86_400_000;
+/** After a failure the embedding model is left alone this long, so that searches and imports do not each wait for it. */
+const PAUSE_MS = 30_000;
+/** How long a query may wait for its vector; after that it is searched by words. */
+const QUERY_TIMEOUT_MS = 20_000;
+/** For stored texts, per 64 of them. */
+const DOCUMENTS_TIMEOUT_MS = 120_000;
+const FILL_BATCH = 64;
+/** First and longest wait before missing vectors are tried again. */
+const RETRY_MS = 60_000;
+const MAX_RETRY_MS = 15 * 60_000;
+/** Failed calls after which the rest of a batch is left for later. */
+const MAX_SPLIT_FAILURES = 20;
 const round4 = (n: number) => Math.round(n * 10_000) / 10_000;
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
@@ -86,12 +98,27 @@ function cosine(a: readonly number[], b: readonly number[]): number {
  * Collections of searchable text with vectors (spec 13 §4.7): ingest, hybrid search, stamps
  * and reindex. Each collection is stamped with the embedding model that wrote it; a different
  * model never mixes in. Without an embedding model the engine still works, by keyword only.
+ * While the embedding model does not answer it works the same way: texts are stored without
+ * vectors, which are added later, and searches go by words.
  */
 export class RagEngine {
   private readonly deps: RagDeps;
+  /** Embedding models that failed, by provider and model: left alone until then. */
+  private readonly paused = new Map<string, { until: number; problem: string }>();
+  private readonly retries = new Map<string, { timer: NodeJS.Timeout; waitMs: number }>();
+  private readonly filling = new Map<string, Promise<number>>();
+  private readonly closing = new AbortController();
 
   constructor(deps: RagDeps) {
     this.deps = deps;
+  }
+
+  /** Stops adding missing vectors; what is left is added at the next start. */
+  async close(): Promise<void> {
+    this.closing.abort();
+    for (const r of this.retries.values()) clearTimeout(r.timer);
+    this.retries.clear();
+    await Promise.all(this.filling.values());
   }
 
   get store(): VectorStore {
@@ -119,6 +146,146 @@ export class RagEngine {
     return `collection '${collection}' holds ${stored}-dimension vectors from an older model, but ${identity.provider}/${identity.model} makes ${dims}; ${fix}`;
   }
 
+  /** One embedding call with a time limit. A failure pauses the model, unless `pause` is false. */
+  private async embed(identity: EmbeddingIdentity, texts: string[], purpose: 'query' | 'document', opts: { model?: ModelRef; signal?: AbortSignal; pause?: boolean }): Promise<EmbedResult> {
+    const key = `${identity.provider}/${identity.model}`;
+    const paused = this.paused.get(key);
+    if (paused && this.deps.clock.now() < paused.until) throw new Error(paused.problem);
+    if (!this.deps.llm.embed) throw new Error('no embedding model');
+    const ms = purpose === 'query' ? QUERY_TIMEOUT_MS : DOCUMENTS_TIMEOUT_MS * Math.ceil(texts.length / 64);
+    const limit = AbortSignal.timeout(ms);
+    try {
+      const r = await this.deps.llm.embed({ ...(opts.model ? { model: opts.model } : {}), texts, purpose, signal: opts.signal ? AbortSignal.any([opts.signal, limit]) : limit });
+      this.paused.delete(key);
+      this.deps.report?.('memory_rag', undefined);
+      return r;
+    } catch (err) {
+      if (opts.signal?.aborted || opts.pause === false) throw err;
+      throw this.pause(key, limit.aborted ? `no answer within ${ms / 1000} s` : describeError(err));
+    }
+  }
+
+  private pause(key: string, reason: string): Error {
+    const problem = `the embedding model failed: ${reason}`;
+    this.paused.set(key, { until: this.deps.clock.now() + PAUSE_MS, problem });
+    this.deps.report?.('memory_rag', `${problem}; searching by words until it answers`);
+    this.deps.logger.warn('embedding failed; working by words', { model: key, error: reason });
+    return new Error(problem);
+  }
+
+  /**
+   * Vectors for texts to store; a text without one is `undefined`. When a batch fails, a short
+   * test text tells whether the model is down (`down`) or one of the texts is the trouble; then
+   * the batch is split to find it, and only that text goes without.
+   */
+  private async embedDocuments(identity: EmbeddingIdentity, texts: string[], opts: { model?: ModelRef; signal?: AbortSignal }): Promise<{ vectors: (number[] | undefined)[]; identity?: EmbeddingIdentity; down: boolean }> {
+    const none = () => texts.map(() => undefined);
+    let failures = 0;
+    let used: EmbeddingIdentity | undefined;
+    const split = async (part: string[]): Promise<(number[] | undefined)[]> => {
+      if (failures >= MAX_SPLIT_FAILURES) return part.map(() => undefined);
+      try {
+        const r = await this.embed(identity, part, 'document', { ...opts, pause: false });
+        used = r.identity;
+        return r.vectors;
+      } catch (err) {
+        if (opts.signal?.aborted) throw err;
+        failures++;
+        if (part.length === 1) return [undefined];
+        const half = Math.ceil(part.length / 2);
+        return [...(await split(part.slice(0, half))), ...(await split(part.slice(half)))];
+      }
+    };
+    try {
+      const r = await this.embed(identity, texts, 'document', { ...opts, pause: false });
+      return { vectors: r.vectors, identity: r.identity, down: false };
+    } catch (err) {
+      if (opts.signal?.aborted) throw err;
+      try {
+        await this.embed(identity, ['dimension probe'], 'document', opts);
+      } catch (probe) {
+        if (opts.signal?.aborted) throw probe;
+        return { vectors: none(), down: true };
+      }
+    }
+    const half = Math.ceil(texts.length / 2);
+    const vectors = texts.length === 1 ? none() : [...(await split(texts.slice(0, half))), ...(await split(texts.slice(half)))];
+    this.deps.logger.warn('some texts could not be embedded; they are found by words only', { texts: vectors.filter((v) => !v).length });
+    return { vectors, ...(used ? { identity: used } : {}), down: false };
+  }
+
+  private async stampIfNew(collection: string, identity: EmbeddingIdentity): Promise<void> {
+    if (await this.deps.store.readStamp(collection)) return;
+    await this.deps.store.writeStamp(collection, { modelId: identity.modelId, provider: identity.provider, model: identity.model, ...(identity.dims ? { dims: identity.dims } : {}) });
+  }
+
+  /**
+   * Gives records stored without vectors (the embedding model was down, or there was none) their
+   * vectors. While the model does not answer it tries again by itself, less and less often.
+   * Never throws. Returns how many records got one.
+   */
+  fill(collection: string, model?: ModelRef): Promise<number> {
+    const running = this.filling.get(collection);
+    if (running) return running;
+    const run = this.fillNow(collection, model)
+      .catch((err: unknown) => {
+        if (this.closing.signal.aborted) return 0;
+        this.deps.logger.warn('could not add missing vectors', { collection, error: describeError(err) });
+        this.retryLater(collection, model);
+        return 0;
+      })
+      .finally(() => this.filling.delete(collection));
+    this.filling.set(collection, run);
+    return run;
+  }
+
+  private async fillNow(collection: string, model?: ModelRef): Promise<number> {
+    const { store } = this.deps;
+    const { signal } = this.closing;
+    const identity = this.identity(model);
+    if (signal.aborted || !identity || !this.deps.llm.embed || !store.missingVectors || !store.addVectors) return 0;
+    const ids = await store.missingVectors(collection);
+    if (!ids.length || (await this.mismatch(collection, identity))) {
+      this.forgetRetry(collection);
+      return 0;
+    }
+    let done = 0;
+    for (let i = 0; i < ids.length && !signal.aborted; i += FILL_BATCH) {
+      const rows = await store.get(collection, { ids: ids.slice(i, i + FILL_BATCH) });
+      if (!rows.length) continue;
+      const r = await this.embedDocuments(identity, rows.map((x) => x.text), { ...(model ? { model } : {}), signal });
+      if (r.down) {
+        this.retryLater(collection, model);
+        return done;
+      }
+      if (!r.identity || (await this.mismatch(collection, r.identity))) continue;
+      const vectors = new Map(rows.flatMap((x, n) => (r.vectors[n] ? [[x.id, r.vectors[n]] as const] : [])));
+      await store.addVectors(collection, vectors);
+      await this.stampIfNew(collection, r.identity);
+      done += vectors.size;
+    }
+    this.forgetRetry(collection);
+    if (done) this.deps.logger.info('missing vectors added', { collection, records: done });
+    return done;
+  }
+
+  private forgetRetry(collection: string): void {
+    clearTimeout(this.retries.get(collection)?.timer);
+    this.retries.delete(collection);
+  }
+
+  private retryLater(collection: string, model?: ModelRef): void {
+    if (this.closing.signal.aborted) return;
+    const before = this.retries.get(collection);
+    // One is waiting already; only a try that failed again waits longer.
+    if (before && !this.filling.has(collection)) return;
+    clearTimeout(before?.timer);
+    const waitMs = Math.min(MAX_RETRY_MS, before ? before.waitMs * 2 : RETRY_MS);
+    const timer = setTimeout(() => void this.fill(collection, model), waitMs);
+    timer.unref();
+    this.retries.set(collection, { timer, waitMs });
+  }
+
   private report(collection: string, problem: string | undefined): void {
     this.deps.report?.(`rag_index:${collection}`, problem);
   }
@@ -138,29 +305,37 @@ export class RagEngine {
   /**
    * Stores chunks (spec 13 MEM-075): ids are content-addressed, so storing the same thing again
    * is an update. With an embedding model the chunks get vectors and the collection its stamp;
-   * without one they are stored for keyword search. Returns the ids.
+   * without one, or while it does not answer, they are stored for keyword search (and get their
+   * vectors later, see `fill`). Returns the ids.
    */
   async upsertChunks(collection: string, chunks: readonly Chunk[], meta: Meta = {}, opts: { model?: ModelRef; signal?: AbortSignal; createdAt?: number } = {}): Promise<string[]> {
     if (!chunks.length) return [];
     const identity = this.identity(opts.model);
-    let vectors: number[][] | undefined;
+    const ids = chunks.map((c) => chunkId(collection, c, meta));
+    let vectors: (readonly number[] | undefined)[] | undefined;
     if (identity && this.deps.llm.embed) {
       const before = await this.mismatch(collection, identity);
       if (before) {
         this.report(collection, before);
         throw new EmbeddingMismatchError(before);
       }
-      const r = await this.deps.llm.embed({ ...(opts.model ? { model: opts.model } : {}), texts: chunks.map((c) => c.text), purpose: 'document', ...(opts.signal ? { signal: opts.signal } : {}) });
-      const after = await this.mismatch(collection, r.identity);
+      const r = await this.embedDocuments(identity, chunks.map((c) => c.text), { ...(opts.model ? { model: opts.model } : {}), ...(opts.signal ? { signal: opts.signal } : {}) });
+      const after = r.identity && (await this.mismatch(collection, r.identity));
       if (after) {
         this.report(collection, after);
         throw new EmbeddingMismatchError(after);
       }
       vectors = r.vectors;
-      if (!(await this.deps.store.readStamp(collection))) await this.deps.store.writeStamp(collection, { modelId: r.identity.modelId, provider: r.identity.provider, model: r.identity.model, ...(r.identity.dims ? { dims: r.identity.dims } : {}) });
+      if (r.identity) await this.stampIfNew(collection, r.identity);
+      if (vectors.some((v) => !v)) {
+        // The id is made from the text, so a record that is stored already keeps the vector it has.
+        const known = await this.deps.store.vectors(collection, ids.filter((_id, i) => !vectors?.[i]));
+        vectors = vectors.map((v, i) => v ?? known.get(ids[i] as string));
+      }
+      if (r.down) this.retryLater(collection, opts.model);
     }
     const records = chunks.map((c, i) => {
-      const id = chunkId(collection, c, meta);
+      const id = ids[i] as string;
       return { id, text: c.text, meta: { ...meta, source: c.source, chunk_idx: c.index, ...(c.section ? { section: c.section } : {}) }, ...(vectors?.[i] ? { vector: vectors[i] } : {}), ...(opts.createdAt ? { createdAt: opts.createdAt } : {}) };
     });
     await this.deps.store.upsert(collection, records);
@@ -189,40 +364,31 @@ export class RagEngine {
    * Hybrid search (spec 13 MEM-079..086, kept exactly; a golden test pins the numbers):
    * candidates from the vector and keyword legs, `score = (vw·vector + tw·text) / (vw + tw)`
    * with `text = bm25 / (bm25 + 1)`, optional recency decay and MMR, then the top k.
+   * When the query cannot get a vector that fits the collection, it is searched by words, and
+   * `onWordsOnly` hears why.
    */
-  async search(collection: string, query: string, opts: { topK: number; where?: Where; recency?: boolean; model?: ModelRef; signal?: AbortSignal }): Promise<SearchHit[]> {
+  async search(collection: string, query: string, opts: { topK: number; where?: Where; recency?: boolean; model?: ModelRef; signal?: AbortSignal; onWordsOnly?: (problem: string) => void }): Promise<SearchHit[]> {
     if (!query.trim() || opts.topK <= 0) return [];
     const r = this.deps.settings().retrieval;
     const identity = this.identity(opts.model);
     // Without an embedding model, or with keyword mode, only the keyword leg runs.
-    const mode = !identity || !this.deps.llm.embed ? 'keyword' : r.mode;
+    let mode = !identity || !this.deps.llm.embed ? 'keyword' : r.mode;
+    let queryVector: number[] | undefined;
+    if (mode !== 'keyword' && identity) {
+      const q = await this.queryVector(collection, query, identity, opts);
+      if ('vector' in q) queryVector = q.vector;
+      else {
+        mode = 'keyword';
+        opts.onWordsOnly?.(q.problem);
+      }
+    }
     const recency = Boolean(opts.recency && r.recency.enabled);
     const n = mode === 'hybrid' || r.mmr.enabled || recency ? opts.topK * Math.max(1, r.candidateMultiplier) : opts.topK;
 
     const found = new Map<string, { rec: StoredRecord; vectorScore: number | null; textScore: number }>();
-    let queryVector: number[] | undefined;
-    if (mode !== 'keyword' && identity) {
-      const problem = await this.mismatch(collection, identity);
-      if (problem) {
-        this.report(collection, problem);
-        return [];
-      }
-      try {
-        const e = await this.deps.llm.embed?.({ ...(opts.model ? { model: opts.model } : {}), texts: [query], purpose: 'query', ...(opts.signal ? { signal: opts.signal } : {}) });
-        queryVector = e?.vectors[0];
-        const after = e && (await this.mismatch(collection, e.identity));
-        if (after) {
-          this.report(collection, after);
-          return [];
-        }
-      } catch (err) {
-        this.deps.report?.('memory_rag', `the embedding model failed: ${describeError(err)}`);
-        throw new Error(`could not embed the query: ${describeError(err)}`, { cause: err });
-      }
-      if (queryVector) {
-        for (const h of await this.deps.store.query(collection, queryVector, { topK: n, ...(opts.where ? { where: opts.where } : {}) })) {
-          found.set(h.id, { rec: h, vectorScore: clamp01(h.cosine), textScore: 0 });
-        }
+    if (queryVector) {
+      for (const h of await this.deps.store.query(collection, queryVector, { topK: n, ...(opts.where ? { where: opts.where } : {}) })) {
+        found.set(h.id, { rec: h, vectorScore: clamp01(h.cosine), textScore: 0 });
       }
     }
     if (mode === 'hybrid' || mode === 'keyword') {
@@ -272,11 +438,30 @@ export class RagEngine {
       ranked = [...chosen, ...ranked.filter((x) => !picked.has(x.rec.id))];
     } else ranked.sort((a, b) => b.score - a.score);
 
-    this.deps.report?.('memory_rag', undefined);
+    if (!identity) this.deps.report?.('memory_rag', undefined);
     return ranked.slice(0, opts.topK).map(({ rec, vectorScore, textScore, score }) => ({
       id: rec.id, text: rec.text, source: typeof rec.meta.source === 'string' ? rec.meta.source : '', chunkIndex: typeof rec.meta.chunk_idx === 'number' ? rec.meta.chunk_idx : 0,
       score: round4(score), vectorScore: vectorScore === null ? null : round4(vectorScore), textScore: round4(textScore), meta: rec.meta, createdAt: rec.createdAt,
     }));
+  }
+
+  /** The query's vector, or why this collection cannot be searched with one. Throws only when the caller cancelled. */
+  private async queryVector(collection: string, query: string, identity: EmbeddingIdentity, opts: { model?: ModelRef; signal?: AbortSignal }): Promise<{ vector: number[] } | { problem: string }> {
+    const refused = (problem: string) => {
+      this.report(collection, problem);
+      return { problem };
+    };
+    const before = await this.mismatch(collection, identity);
+    if (before) return refused(before);
+    try {
+      const e = await this.embed(identity, [query], 'query', opts);
+      const after = await this.mismatch(collection, e.identity);
+      if (after) return refused(after);
+      return e.vectors[0] ? { vector: e.vectors[0] } : { problem: 'the embedding model returned no vector' };
+    } catch (err) {
+      if (opts.signal?.aborted) throw err;
+      return { problem: describeError(err) };
+    }
   }
 
   /** Count, stamp and anything wrong with a collection (spec 13 MEM-088). */
@@ -296,7 +481,8 @@ export class RagEngine {
     }
     const problem = await this.mismatch(collection, identity, dims);
     if (problem) return { ...out, problem, problemKind: 'mismatch' };
-    if (count && !stamp && !(await this.deps.store.storedDims(collection))) return { ...out, problem: 'stored without vectors (no embedding model was configured then): reindex for meaning-based search', problemKind: 'no_vectors' };
+    const missing = count ? ((await this.deps.store.missingVectors?.(collection))?.length ?? 0) : 0;
+    if (missing) return { ...out, problem: `${missing} of ${count} stored without vectors, found by words only: a running agent adds them by itself, or reindex`, problemKind: 'no_vectors' };
     return out;
   }
 

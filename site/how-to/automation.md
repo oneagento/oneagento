@@ -47,9 +47,10 @@ egress:
   auto_approve: ["www.example.com"]   # sites it may contact without asking
 ```
 
-Without the last two lines, the agent waits for your yes before it contacts the site.
+Without the last two lines, the check-in waits for your yes before it contacts the site, for `timeout_seconds` at most (10
+minutes).
 
-It has reading tools only, unless you set `tool_scope: full`. Try it at once, then read what it did:
+It has reading tools and the website check, unless you set `tool_scope: full`. Try it at once, then read what it did:
 
 ```bash
 curl -s -X POST -H "Authorization: Bearer $TOKEN" $API/api/v2/heartbeat/run

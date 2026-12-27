@@ -10,7 +10,7 @@ import { HttpProblem } from '@agento/server';
 import type { RouteModule, Router } from '@agento/server';
 import { HTTP_ROUTES } from '@agento/server';
 import { CONVERSATIONS, DB, HOUSEKEEPERS, HeartbeatRepo } from '@agento/store';
-import { HEARTBEAT_AGENT, HEARTBEAT_HISTORY, HEARTBEAT_TOOLS, Heartbeat, heartbeatStateTool, quietRangeProblem } from './heartbeat.ts';
+import { HEARTBEAT_AGENT, HEARTBEAT_CHECKS, HEARTBEAT_HISTORY, HEARTBEAT_TOOLS, Heartbeat, heartbeatStateTool, quietRangeProblem } from './heartbeat.ts';
 import type { HeartbeatSettings } from './heartbeat.ts';
 
 export const HEARTBEAT = token<Heartbeat>('heartbeat');
@@ -37,7 +37,7 @@ export function registerHeartbeatSchema(registry: SchemaRegistry): void {
           .default([])
           .meta(meta({ description: 'Ranges with no check-ins, "HH:MM-HH:MM" in `timezone` (overnight allowed, e.g. 22:00-07:00).' })),
         timezone: z.string().default('').refine((tz) => tz === '' || isValidTimezone(tz), 'not an IANA timezone (e.g. Europe/London)').meta(meta({ description: 'Timezone of quiet_hours (IANA). Empty = identity.timezone.' })),
-        tool_scope: z.enum(['restricted', 'full']).default('restricted').meta(meta({ description: '`restricted`: tools that only read, up to mid impact, plus its own; `full`: the default agent\'s tools.' })),
+        tool_scope: z.enum(['restricted', 'full']).default('restricted').meta(meta({ description: '`restricted`: tools that only read, up to mid impact, plus http_check and its own; `full`: the default agent\'s tools.' })),
         model_id: z.string().default('').meta(meta({ description: 'Model for check-ins; empty = positions.heartbeat, else the agent\'s model.' })),
         timeout_seconds: z.number().int().min(10).max(3600).default(600).meta(meta({ description: 'A check-in still running after this is stopped.' })),
         max_steps: z.number().int().min(1).max(200).default(20).meta(meta({ description: 'Model calls a check-in may make.' })),
@@ -202,7 +202,7 @@ export function heartbeatFeature(): Feature {
             const model = h.model_id ? { id: h.model_id, fallback: [] } : positions.heartbeat ? { position: 'heartbeat', fallback: [] } : (base?.model ?? { position: 'agent', fallback: [] });
             return {
               id: HEARTBEAT_AGENT, description: 'Routine check-ins (heartbeat)', ...(base?.instruction ? { instruction: base.instruction } : {}), model,
-              tools: h.tool_scope === 'restricted' ? { modes: ['r'], maxCriticality: 'mid', always: HEARTBEAT_TOOLS } : { ...(base?.tools ?? {}), always: [...(base?.tools.always ?? []), ...HEARTBEAT_TOOLS] },
+              tools: h.tool_scope === 'restricted' ? { modes: ['r'], maxCriticality: 'mid', always: [...HEARTBEAT_TOOLS, ...HEARTBEAT_CHECKS], ...(base?.tools.exclude ? { exclude: base.tools.exclude } : {}) } : { ...(base?.tools ?? {}), always: [...(base?.tools.always ?? []), ...HEARTBEAT_TOOLS] },
               memory: base?.memory ?? { mode: 'read_only' },
               budget: { maxSteps: h.max_steps, timeoutS: h.timeout_seconds },
             };
@@ -232,7 +232,7 @@ export function heartbeatFeature(): Feature {
         });
         ctx.onStop(async () => {
           await singleton?.end();
-          s.tryGet(HEARTBEAT)?.stop();
+          await s.tryGet(HEARTBEAT)?.stop();
         });
         ctx.onCheck(() => {
           const h = s.get(CONFIG).get<HeartbeatConfig>('heartbeat');

@@ -5,25 +5,30 @@ import { renderTurnContext } from '@agento/engine';
 import type { ToolContext, ToolDefinition } from '@agento/engine';
 import { silentLogger } from '@agento/kernel';
 import { MemoryService, RagEngine } from '@agento/memory';
-import type { MemorySettings } from '@agento/memory';
+import type { KnowledgeHit, KnowledgeNotice, KnowledgeService, MemorySettings } from '@agento/memory';
 import { ConversationStore, SqliteVectorStore, migrate, openDb } from '@agento/store';
 import type { Db } from '@agento/store';
 import { FakeClock, operator, testDsn } from '@agento/testkit';
-import { memoryTools } from '../src/index.ts';
+import { knowledgeSearchTool, memoryTools } from '../src/index.ts';
 
 let db: Db;
 let memory: MemoryService;
 let conversations: ConversationStore;
 
+let embedDown = false;
 const identity: EmbeddingIdentity = { modelId: 'e', provider: 'fake', model: 'm' };
 const llm: LlmGateway = {
   stream: () => { throw new Error('not used'); },
   generate: () => { throw new Error('not used'); },
   embeddingIdentity: () => identity,
-  embed: async (r) => ({ vectors: r.texts.map((t) => [t.includes('cat') ? 1 : 0.01, t.includes('dog') ? 1 : 0.01, 0.01]), tokens: 1, identity: { ...identity, dims: 3 } }),
+  embed: async (r) => {
+    if (embedDown) throw new Error('secret-host.internal: HTTP 400');
+    return { vectors: r.texts.map((t) => [t.includes('cat') ? 1 : 0.01, t.includes('dog') ? 1 : 0.01, 0.01]), tokens: 1, identity: { ...identity, dims: 3 } };
+  },
 };
 
 beforeEach(async () => {
+  embedDown = false;
   db = openDb({ dsn: testDsn() });
   await migrate(db);
   const clock = new FakeClock(Date.UTC(2026, 10, 1));
@@ -52,6 +57,37 @@ async function run(tool: ToolDefinition | undefined, args: unknown, userId: stri
   const out = await tool.execute(tool.input.parse(args), ctx);
   return typeof out === 'string' ? out : JSON.stringify(out);
 }
+
+describe('when a search may have missed something, the agent is told', () => {
+  it('memory still saves and finds by words while the embedding model is down', async () => {
+    const t = tools();
+    embedDown = true;
+    expect(await run(t.get('memory_save'), { fact: 'my cat is called Miso' }, 'alice')).toMatch(/^Saved to memory/);
+    const found = await run(t.get('memory_search'), { query: 'cat' }, 'alice');
+    expect(found).toContain('Miso');
+    expect(found).toContain('matching words only');
+    const nothing = await run(t.get('memory_search'), { query: 'zebra' }, 'alice');
+    expect(nothing).toMatch(/^Nothing in memory matches 'zebra'.*search again with other words/);
+    expect(found + nothing).not.toContain('secret-host');
+  });
+
+  const ask = async (hits: string[], notices: KnowledgeNotice[]) => {
+    const kb = {
+      bases: () => [{ id: 'policies', description: 'Rules', sources: [] }],
+      find: async () => ({ hits: hits.map((text) => ({ text, base: 'policies', source: 'leave.md', score: 1 }) as KnowledgeHit), notices }),
+    } as unknown as KnowledgeService;
+    return run(knowledgeSearchTool(() => kb, () => undefined), { query: 'time off' }, 'alice');
+  };
+
+  it('knowledge_search tells "not found" from "not searched"', async () => {
+    expect(await ask([], [])).toBe('No matching passages in the knowledge base.');
+    expect(await ask([], [{ base: 'policies', kind: 'words_only' }])).toMatch(/^No matching passages.*matching words only.*other words/);
+    expect(await ask([], [{ base: 'policies', kind: 'indexing' }])).toMatch(/still being read in: 'policies'.*not that the documents do not cover it/);
+    expect(await ask([], [{ base: 'policies', kind: 'failed' }])).toMatch(/"status":"error".*Could not be searched/);
+    expect(await ask(['24 days of leave'], [])).not.toContain('could not');
+    expect(await ask(['24 days of leave'], [{ base: 'policies', kind: 'unread' }])).toMatch(/24 days of leave.*Some documents could not be read/);
+  });
+});
 
 describe('memory tools (spec 13 MEM-130..139)', () => {
   // TST-0884

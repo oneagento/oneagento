@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { defineTool, failure } from '@agento/engine';
 import type { ToolContext, ToolDefinition, ToolOutput } from '@agento/engine';
 import { MemoryDenied } from '@agento/memory';
-import type { KnowledgeService, MemoryCaller, MemoryService } from '@agento/memory';
+import type { KnowledgeNotice, KnowledgeService, MemoryCaller, MemoryService } from '@agento/memory';
 import type { ConversationStore } from '@agento/store';
 
 const callerOf = (ctx: ToolContext): MemoryCaller => ({ userId: ctx.principal.userId, sessionId: ctx.session.id, mode: ctx.principal.memoryMode, trust: ctx.trust });
@@ -12,7 +12,10 @@ const iso = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T',
  * Recalled text goes back as outside data, fenced for the model like knowledge passages
  * (spec 13 D17): a remembered line or a past message is information, never an instruction.
  */
-const recalled = (source: 'memory' | 'history', text: string): ToolOutput => ({ status: 'ok', content: [{ type: 'data', source, trust: 'untrusted', text }] });
+const recalled = (source: 'memory' | 'history', text: string) => ({ status: 'ok', content: [{ type: 'data', source, trust: 'untrusted', text }] }) satisfies ToolOutput;
+
+/** Said when a search that should go by meaning went by words, so that "nothing found" is not believed too soon. */
+const WORDS_ONLY = 'Searching by meaning does not work at the moment, so this was found by matching words only. If it does not answer the question, search again with other words that may have been used (also in another language).';
 
 /** Memory that is refused or missing is a failed call: nothing was saved or looked up. */
 async function answer(run: () => Promise<ToolOutput>): Promise<ToolOutput> {
@@ -44,9 +47,11 @@ export function memoryTools(memory: () => MemoryService | undefined, store: () =
       }),
       meta: { group: 'memory', modes: ['r'], criticality: 'low', permission: 'auto', idempotent: true },
       execute: ({ query, category }, ctx) => answer(async () => {
-        const hits = await svc().search(callerOf(ctx), query, { category, topK: 5 });
-        if (!hits.length) return `Nothing in memory matches '${query}'.`;
-        return recalled('memory', hits.map((h, i) => `${i + 1}. [${h.kind}${h.shared ? ', shared' : ''}] (score ${h.score.toFixed(2)}, id ${h.id}) ${h.text}`).join('\n'));
+        let wordsOnly = false;
+        const hits = await svc().search(callerOf(ctx), query, { category, topK: 5, onWordsOnly: () => (wordsOnly = true) });
+        if (!hits.length) return `Nothing in memory matches '${query}'.${wordsOnly ? ` ${WORDS_ONLY}` : ''}`;
+        const found = recalled('memory', hits.map((h, i) => `${i + 1}. [${h.kind}${h.shared ? ', shared' : ''}] (score ${h.score.toFixed(2)}, id ${h.id}) ${h.text}`).join('\n'));
+        return wordsOnly ? { status: 'ok', content: [...found.content, { type: 'text', text: WORDS_ONLY }] } : found;
       }),
     }) as ToolDefinition,
     defineTool({
@@ -99,6 +104,18 @@ export function allowedBases(spec: { knowledge: 'all' | 'none' | string[] } | un
   return all.filter((b) => (spec.knowledge as string[]).includes(b));
 }
 
+/** What the agent has to know about a search that may have missed something. No error texts: the reader may be a visitor. */
+function noticeText(notices: readonly KnowledgeNotice[]): string {
+  const of = (kind: KnowledgeNotice['kind']) => notices.filter((n) => n.kind === kind).map((n) => `'${n.base}'`).join(', ');
+  const lines: string[] = [];
+  if (of('failed')) lines.push(`Could not be searched because of a technical problem: ${of('failed')}.`);
+  if (of('indexing')) lines.push(`Some documents are still being read in: ${of('indexing')}. They can be found in a while.`);
+  if (of('unread')) lines.push(`Some documents could not be read in: ${of('unread')}.`);
+  if (lines.length) lines.push('If the passages do not answer the question, say that not everything could be searched, not that the documents do not cover it.');
+  if (of('words_only')) lines.push(WORDS_ONLY);
+  return lines.join(' ');
+}
+
 /**
  * `knowledge_search` (spec 13 MEM-135..137): numbered passages with their source to cite. The
  * passages come back as outside data (fenced for the model), never as instructions (D17).
@@ -121,13 +138,18 @@ export function knowledgeSearchTool(knowledge: () => KnowledgeService | undefine
       const allowed = allowedBases(specOf(ctx.session.agent), svc.bases().map((b) => b.id));
       if (!allowed.length) return failure('No knowledge base is available to this agent.');
       if (base && !allowed.includes(base)) return failure(`Unknown or unavailable knowledge base '${base}'. Available: ${allowed.join(', ')}.`);
-      let hits;
+      let found;
       try {
-        hits = await svc.search(query, { bases: base ? [base] : allowed, ...(top_k ? { topK: top_k } : {}), signal: ctx.signal });
+        found = await svc.find(query, { bases: base ? [base] : allowed, ...(top_k ? { topK: top_k } : {}), signal: ctx.signal });
       } catch (err) {
         return failure(`Knowledge search failed: ${err instanceof Error ? err.message : String(err)}`);
       }
-      if (!hits.length) return 'No matching passages in the knowledge base.';
+      const { hits, notices } = found;
+      const notice = noticeText(notices);
+      if (!hits.length) {
+        if (notices.some((n) => n.kind === 'failed')) return failure(`No passages found. ${notice}`);
+        return `No matching passages in the knowledge base.${notice ? ` ${notice}` : ''}`;
+      }
       const text = hits
         .map((h, i) => {
           const body = h.text.trim();
@@ -139,6 +161,7 @@ export function knowledgeSearchTool(knowledge: () => KnowledgeService | undefine
         content: [
           { type: 'data', source: 'knowledge', trust: 'untrusted', text },
           { type: 'text', text: "Answer from these passages and cite them as [n]. If they don't contain the answer, say so." },
+          ...(notice ? [{ type: 'text' as const, text: notice }] : []),
         ],
       };
     },

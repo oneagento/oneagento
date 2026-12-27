@@ -2831,8 +2831,26 @@ paths:
                         - source
                         - score
                         - text
+                  notices:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        base:
+                          type: string
+                        kind:
+                          type: string
+                          enum:
+                            - words_only
+                            - indexing
+                            - unread
+                            - failed
+                      required:
+                        - base
+                        - kind
                 required:
                   - hits
+                  - notices
         "400":
           $ref: "#/components/responses/Problem"
           description: The request body or query is not valid.

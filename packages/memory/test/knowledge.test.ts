@@ -25,15 +25,21 @@ const llm: LlmGateway = {
   stream: () => { throw new Error('not used'); },
   generate: () => { throw new Error('not used'); },
   embeddingIdentity: (m) => ({ modelId: m && 'id' in m ? m.id : 'small', provider: 'fake', model: m && 'id' in m ? m.id : 'small' }) as EmbeddingIdentity,
-  embed: async (r) => ({ vectors: r.texts.map((t) => vectorOf(t, dimsOf(r.model))), tokens: 1, identity: { modelId: 'x', provider: 'fake', model: r.model && 'id' in r.model ? r.model.id : 'small', dims: dimsOf(r.model) } }),
+  embed: async (r) => {
+    if (embedDown) throw new Error('DEGRADED function cannot be invoked');
+    return { vectors: r.texts.map((t) => vectorOf(t, dimsOf(r.model))), tokens: 1, identity: { modelId: 'x', provider: 'fake', model: r.model && 'id' in r.model ? r.model.id : 'small', dims: dimsOf(r.model) } };
+  },
 };
 
+let embedDown = false;
 let db: Db;
 let dir: string;
 let settings: KnowledgeSettings;
 let reports: Map<string, string | undefined>;
 let kb: KnowledgeService;
 let store: SqliteVectorStore;
+let rag: RagEngine;
+let clock: FakeClock;
 
 const base = (over: Partial<KnowledgeBase> & { id: string }): KnowledgeBase => ({
   description: '', sources: [], watch: false, chunkSize: 0, chunkOverlap: -1, extensions: [], chunker: 'auto', collection: `kb_${over.id}`, ...over,
@@ -43,9 +49,10 @@ beforeEach(async () => {
   db = openDb({ dsn: testDsn() });
   await migrate(db);
   dir = mkdtempSync(join(tmpdir(), 'agento-kb-'));
-  const clock = new FakeClock(Date.UTC(2026, 10, 1));
+  embedDown = false;
+  clock = new FakeClock(Date.UTC(2026, 10, 1));
   store = new SqliteVectorStore(db, () => clock.now());
-  const rag = new RagEngine({
+  rag = new RagEngine({
     store, llm, clock, logger: silentLogger,
     settings: () => ({ chunkSize: 200, chunkOverlap: 0, retrieval: { mode: 'hybrid', vectorWeight: 0.7, textWeight: 0.3, candidateMultiplier: 4, recency: { enabled: false, halfLifeDays: 30 }, mmr: { enabled: false, lambda: 0.7 } } }),
   });
@@ -60,6 +67,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   kb.stopWatching();
+  await rag.close();
   await db.destroy();
   rmSync(dir, { recursive: true, force: true });
 });
@@ -124,6 +132,32 @@ describe('knowledge bases (spec 13 §4.12)', () => {
     expect((await store.get('kb_adr')).map((r) => r.meta.source)).toEqual(['adr/sub/one.md']);
     expect((await kb.search('linux'))[0]?.source).toBe('adr/sub/one.md');
     rmSync(outside, { recursive: true, force: true });
+  });
+
+  it('indexes and answers by words while the embedding model is down, says so, and adds the vectors at the next sync', async () => {
+    writeFileSync(join(dir, 'billing.md'), '# Billing\n\nA refund takes five days.');
+    settings.bases = [base({ id: 'manual', sources: [join(dir, 'billing.md')] })];
+    embedDown = true;
+    expect(await kb.sync('manual')).toMatchObject({ added: 1, failed: 0 });
+    expect(await kb.find('refund')).toMatchObject({ hits: [{ base: 'manual', source: 'billing.md' }], notices: [{ base: 'manual', kind: 'words_only' }] });
+    embedDown = false;
+    clock.advance(31_000);
+    expect(await kb.sync('manual')).toMatchObject({ unchanged: 1 });
+    expect(await store.missingVectors('kb_manual')).toEqual([]);
+    expect(await kb.find('refund')).toMatchObject({ hits: [{ base: 'manual', vectorScore: expect.any(Number) }], notices: [] });
+  });
+
+  it('says when a base is not read yet, only partly read, or could not be searched', async () => {
+    writeFileSync(join(dir, 'a.md'), 'Install on linux.');
+    settings.bases = [base({ id: 'manual', sources: [join(dir, 'a.md'), join(dir, 'gone')] }), base({ id: 'broken', sources: [join(dir, 'a.md')] })];
+    expect((await kb.find('install', { bases: ['manual'] })).notices).toEqual([{ base: 'manual', kind: 'indexing' }]);
+    await kb.syncAll();
+    expect((await kb.find('install', { bases: ['manual'] })).notices).toEqual([{ base: 'manual', kind: 'unread' }]);
+    const keyword = store.keyword.bind(store);
+    store.keyword = (collection, ...rest) => (collection === 'kb_broken' ? Promise.reject(new Error('disk I/O error')) : keyword(collection, ...rest));
+    const r = await kb.find('install');
+    expect(r.notices).toEqual([{ base: 'manual', kind: 'unread' }, { base: 'broken', kind: 'failed' }]);
+    expect(r.hits.map((h) => h.base)).toEqual(['manual']);
   });
 
   // TST-0915

@@ -124,6 +124,16 @@ export interface KnowledgeHit extends SearchHit {
   section?: string;
 }
 
+/**
+ * Why a search may have missed something, so that "nothing found" is not taken for "not in the
+ * documents": `words_only` = the embedding model gave no vector; `indexing` = files are still
+ * being read; `unread` = some files or folders could not be read; `failed` = not searched at all.
+ */
+export interface KnowledgeNotice {
+  base: string;
+  kind: 'words_only' | 'indexing' | 'unread' | 'failed';
+}
+
 export interface KnowledgeDeps {
   rag: RagEngine;
   db: Db;
@@ -155,6 +165,8 @@ export class KnowledgeService {
   private readonly timers = new Map<string, NodeJS.Timeout>();
   private readonly problems = new Map<string, string>();
   private readonly syncing = new Set<string>();
+  /** Bases synced since this process started. */
+  private readonly synced = new Set<string>();
   private fingerprint = '';
 
   constructor(deps: KnowledgeDeps) {
@@ -274,7 +286,10 @@ export class KnowledgeService {
   sync(id: string): Promise<SyncCounts> {
     return this.locked(id, () => {
       this.syncing.add(id);
-      return this.syncNow(id).finally(() => this.syncing.delete(id));
+      return this.syncNow(id).finally(() => {
+        this.syncing.delete(id);
+        this.synced.add(id);
+      });
     });
   }
 
@@ -305,6 +320,8 @@ export class KnowledgeService {
     else this.problems.delete(base.id);
     this.deps.report?.(`knowledge:${base.id}`, problem);
     this.deps.logger.info('knowledge base synced', { base: base.id, ...counts });
+    // Files indexed while the embedding model did not answer, or before there was one.
+    await this.deps.rag.fill(base.collection, this.model(base));
     return counts;
   }
 
@@ -410,23 +427,40 @@ export class KnowledgeService {
     return out;
   }
 
-  /** Spec 13 MEM-128: each base with its own model; a failing base is skipped and reported. */
+  /** The passages `find` finds, without its notices. */
   async search(query: string, opts: { bases?: string[]; topK?: number; signal?: AbortSignal } = {}): Promise<KnowledgeHit[]> {
+    return (await this.find(query, opts)).hits;
+  }
+
+  /** Spec 13 MEM-128: each base with its own model; a failing base is skipped, reported and named in the notices. */
+  async find(query: string, opts: { bases?: string[]; topK?: number; signal?: AbortSignal } = {}): Promise<{ hits: KnowledgeHit[]; notices: KnowledgeNotice[] }> {
     const topK = opts.topK ?? this.deps.settings().topK;
     const chosen = this.bases().filter((b) => !opts.bases || opts.bases.includes(b.id));
     const hits: KnowledgeHit[] = [];
+    const notices: KnowledgeNotice[] = [];
     for (const b of chosen) {
       try {
         const model = this.model(b);
-        for (const h of await this.deps.rag.search(b.collection, query, { topK, ...(model ? { model } : {}), ...(opts.signal ? { signal: opts.signal } : {}) })) {
+        for (const h of await this.deps.rag.search(b.collection, query, { topK, ...(model ? { model } : {}), ...(opts.signal ? { signal: opts.signal } : {}), onWordsOnly: () => notices.push({ base: b.id, kind: 'words_only' }) })) {
           hits.push({ ...h, base: b.id, ...(typeof h.meta.section === 'string' ? { section: h.meta.section } : {}) });
         }
+        if (await this.indexing(b)) notices.push({ base: b.id, kind: 'indexing' });
+        else if (this.problems.has(b.id)) notices.push({ base: b.id, kind: 'unread' });
       } catch (err) {
+        if (opts.signal?.aborted) throw err;
+        notices.push({ base: b.id, kind: 'failed' });
         this.deps.logger.warn('knowledge base search failed; skipped', { base: b.id, error: describeError(err) });
         this.deps.report?.(`knowledge:${b.id}`, `search failed: ${describeError(err)}`);
       }
     }
-    return hits.sort((a, b) => b.score - a.score).slice(0, topK);
+    return { hits: hits.sort((a, b) => b.score - a.score).slice(0, topK), notices };
+  }
+
+  /** Are there files this base has not read yet? Only looked up until its first sync is done and while one runs. */
+  private async indexing(base: KnowledgeBase): Promise<boolean> {
+    if (this.synced.has(base.id) && !this.syncing.has(base.id)) return false;
+    const known = await this.manifest(base.id);
+    return this.files(base).files.some((f) => !known.has(f));
   }
 
   /** Removes a base's indexed content (its collection and manifest). */

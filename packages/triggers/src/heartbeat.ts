@@ -11,6 +11,11 @@ export const HEARTBEAT_HISTORY = 'heartbeat-history';
 export const HEARTBEAT_AGENT = 'heartbeat';
 /** The heartbeat's own tools: allowed even when its tools are restricted. */
 export const HEARTBEAT_TOOLS = ['update_heartbeat_state', 'notify_user'];
+/**
+ * Tools that reach the network and still fit restricted check-ins: `http_check` changes nothing,
+ * returns no page content, and asks first unless the site is in `egress.auto_approve`.
+ */
+export const HEARTBEAT_CHECKS = ['http_check'];
 
 export interface HeartbeatSettings {
   enabled: boolean;
@@ -111,6 +116,17 @@ export function checkContent(stateMd: string, notes: readonly HeartbeatNote[], p
   return { content, trust: outside.length ? 'untrusted' : 'trusted' };
 }
 
+function halting(): { promise: Promise<'stopped'>; stop: () => void } {
+  let stop = () => {};
+  const promise = new Promise<'stopped'>((resolve) => (stop = () => resolve('stopped')));
+  return { promise, stop };
+}
+
+/** How long a stop waits for the bookkeeping of a check-in. */
+const STOP_BUDGET_MS = 5000;
+/** How often a check-in that waits for an answer looks whether it came. */
+const WAIT_POLL_MS = 500;
+
 const sleep = (ms: number) => new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), ms).unref());
 
 /**
@@ -125,6 +141,9 @@ export class Heartbeat {
   private running?: Promise<CycleResult>;
   private stopped = true;
   private swept = false;
+  /** Resolves when the loop stops, so that nothing here waits on a check-in any longer. */
+  private halt = halting();
+  private passing?: Promise<void>;
   /** When this process (or this replica's takeover) started the loop: only check-ins older than this can have been cut off. */
   private startedAt = Number.POSITIVE_INFINITY;
 
@@ -148,8 +167,10 @@ export class Heartbeat {
     const s = this.deps.settings();
     if (!s.enabled || this.running) return undefined;
     const now = this.deps.clock.now();
+    const { halt } = this;
     const slot = nextCheck((await this.deps.repo.status()).lastFiredAt, s.intervalMs, now);
-    if (slot > now) return undefined;
+    // Not due, or the loop was stopped meanwhile.
+    if (slot > now || this.halt !== halt) return undefined;
     if (inQuietHours(now, s.quietHours, s.timezone)) {
       // Skipped, and the grid moves on (NTF-075).
       await this.deps.repo.recordCycle(slot, 'quiet');
@@ -172,6 +193,7 @@ export class Heartbeat {
     const { repo, store, logger } = this.deps;
     const s = this.deps.settings();
     const startedAt = this.deps.clock.now();
+    const halted = this.halt.promise;
     // Named after its slot, so a check-in a restart cut off can be recognised (see `sweepInterrupted`).
     const cycleId = `hb_${slot.toString(36)}`;
     const sessionId = `ses_${cycleId}`;
@@ -185,12 +207,25 @@ export class Heartbeat {
       const principal: Principal = { ...base, id: 'heartbeat', kind: 'system', trust: base.trust === 'untrusted' || trust === 'untrusted' ? 'untrusted' : 'trusted' };
       await store.createSession({ id: sessionId, ownerUserId: s.runAs.userId, agent: HEARTBEAT_AGENT, kind: 'heartbeat', visibility: 'system', title: `Heartbeat ${isoSeconds(startedAt)}` });
       await this.deps.submit(sessionId, { t: 'trigger_fire', jobId: cycleId, source: 'heartbeat', content, trust: principal.trust, principal }, cycleId);
-      const finished = await Promise.race([this.deps.idle(sessionId).then(() => 'done' as const), sleep(s.timeoutMs)]);
+      const deadline = sleep(s.timeoutMs);
+      const next = () => Promise.race([this.deps.idle(sessionId).then(() => 'done' as const), deadline, halted]);
+      let finished = await next();
+      // A turn that asked for approval or started a sub-agent ends for now and goes on with the answer.
+      let waiting = false;
+      while (finished === 'done' && (waiting = await this.suspended(sessionId))) {
+        const woke = await Promise.race([sleep(WAIT_POLL_MS).then(() => 'look' as const), deadline, halted]);
+        finished = woke === 'look' ? await next() : woke;
+      }
+      if (finished === 'stopped') {
+        // Shutting down: the next start archives and records it (see `sweepInterrupted`).
+        logger.info('heartbeat check interrupted: stopping', { cycle: cycleId });
+        return { status: 'cancelled', cycleId, notes: notes.length, error: 'interrupted: stopping' };
+      }
       if (finished === 'timeout') {
         this.deps.cancel(sessionId);
         await Promise.race([this.deps.idle(sessionId), sleep(10_000)]);
         status = 'timeout';
-        error = `the check did not finish within ${Math.round(s.timeoutMs / 1000)} s and was stopped`;
+        error = `the check did not finish within ${Math.round(s.timeoutMs / 1000)} s and was stopped${waiting ? ': it was waiting for an approval or a sub-agent (sites it may contact without asking: egress.auto_approve)' : ''}`;
       } else {
         ({ status, error } = await this.outcome(sessionId));
       }
@@ -209,6 +244,13 @@ export class Heartbeat {
       logger.warn('heartbeat check did not complete', { cycle: cycleId, status, error });
     }
     return { status, cycleId, notes: notes.length, ...(error ? { error } : {}) };
+  }
+
+  /** Whether the check waits for something: a person's yes, a sub-agent. */
+  private async suspended(sessionId: string): Promise<boolean> {
+    const { events } = await this.deps.store.eventsSince(sessionId, 0);
+    const last = events.findLast((e) => e.type === 'turn.completed' || e.type === 'turn.failed' || e.type === 'turn.cancelled');
+    return last?.type === 'turn.completed' && last.payload.suspended === true;
   }
 
   private async outcome(sessionId: string): Promise<{ status: CycleStatus; error?: string }> {
@@ -276,7 +318,9 @@ export class Heartbeat {
   }
 
   private schedule(delayMs: number): void {
-    this.timer = setTimeout(() => void this.pass(), delayMs);
+    this.timer = setTimeout(() => {
+      this.passing = this.pass();
+    }, delayMs);
     this.timer.unref();
   }
 
@@ -287,6 +331,7 @@ export class Heartbeat {
    */
   async sweepInterrupted(): Promise<number> {
     const { store, repo } = this.deps;
+    const halted = this.halt.promise;
     let swept = 0;
     for (const session of await store.listSessions({ kind: 'heartbeat', limit: 50 })) {
       // The archive, and Python's archive imported beside it (`heartbeat-history-python`), are no check-ins.
@@ -296,7 +341,7 @@ export class Heartbeat {
       const cycleId = session.id.replace(/^ses_/, '');
       const slot = /^hb_([0-9a-z]+)$/.exec(cycleId)?.[1];
       // A command the engine resumed after the restart is allowed to finish first.
-      await Promise.race([this.deps.idle(session.id), sleep(this.deps.settings().timeoutMs)]);
+      if ((await Promise.race([this.deps.idle(session.id), sleep(this.deps.settings().timeoutMs), halted])) === 'stopped') break;
       await this.archive(session.id, cycleId);
       if (slot !== undefined) await repo.recordCycle(parseInt(slot, 36), 'error', 'interrupted by a restart');
       this.deps.logger.warn('heartbeat check cut off by a restart; archived', { cycle: cycleId });
@@ -312,6 +357,7 @@ export class Heartbeat {
       if (!this.swept && !this.running) {
         this.swept = true;
         await this.sweepInterrupted();
+        if (this.stopped) return;
       }
       await this.tick();
       const next = await this.nextCheckAt();
@@ -323,9 +369,15 @@ export class Heartbeat {
     if (!this.stopped) this.schedule(wait);
   }
 
-  stop(): void {
+  /** Stops the loop. A check-in still running is left as it is, for the next start to record; its bookkeeping here ends first. */
+  async stop(): Promise<void> {
     this.stopped = true;
     clearTimeout(this.timer);
+    const { stop } = this.halt;
+    // A new one at once: "check now" also works while the loop is stopped.
+    this.halt = halting();
+    stop();
+    await Promise.race([Promise.allSettled([this.running, this.passing]), sleep(STOP_BUDGET_MS)]);
   }
 
   // ── notes and state ─────────────────────────────────────────────────────────
