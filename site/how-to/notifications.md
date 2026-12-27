@@ -32,7 +32,9 @@ notify_router:
 |---|---|
 | `desktop` | On the agent's own computer. Linux needs `notify-send` (package `libnotify-bin` or `libnotify`) |
 | `telegram`, `discord` | In a chat with [your bot](chat-channels.md). Reply `/continue <id>` to go on from the alert |
+| `web_push` | In browsers, also when the page is closed. See [Closed pages](#closed-pages) |
 | type `webhook` | Any web address. `format: text` suits push services such as ntfy; `json` suits programs |
+| type `redis` | Programs that read a Redis stream or channel. See [Other programs](#other-programs) |
 | your own | See [below](#add-a-channel-of-your-own) |
 
 A failed delivery is tried again later. `agento doctor` says which channels can work here. macOS shows them only
@@ -64,9 +66,92 @@ Programs can read the same as a stream:
 curl -N -H "Authorization: Bearer $TOKEN" $API/api/v2/notifications/stream
 ```
 
+### Closed pages
+
+Browsers can show alerts when your page is not open (Web Push). They reach the browser through its maker's push service, which
+sees that something arrives but cannot read it. The computer or phone does not need to reach the agent for this; the agent
+needs the internet. Send a level there:
+
+```yaml [agento.yaml]
+notify_router:
+  enabled: true
+  routes:
+    info: [web_push]
+    warning: [web_push]
+    critical: [web_push]
+  web_push:
+    contact: "mailto:you@example.com" # for the push services, should something go wrong
+```
+
+Your page needs a service worker, `sw.js`, which shows what arrives:
+
+```js [sw.js]
+self.addEventListener('push', (event) => {
+  const alert = event.data.json(); // id, level, text, source, createdAt, originSessionId
+  event.waitUntil(self.registration.showNotification('OneAgento', { body: alert.text, tag: alert.id }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(clients.openWindow('/'));
+});
+```
+
+The page subscribes after a click. Browsers allow this only on `https` pages and on `localhost`; on an iPhone, the page must be
+added to the home screen first.
+
+```js
+async function pushAlertsHere() {
+  if ((await Notification.requestPermission()) !== 'granted') return;
+  const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+  const { publicKey } = await (await fetch(`${api}/api/v2/notifications/push`, { headers })).json();
+  await navigator.serviceWorker.register('/sw.js');
+  const worker = await navigator.serviceWorker.ready;
+  const subscription = await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
+  await fetch(`${api}/api/v2/notifications/push`, { method: 'POST', headers, body: JSON.stringify(subscription) });
+}
+```
+
+`GET /api/v2/notifications/push` lists your browsers, and `DELETE /api/v2/notifications/push/<id>` stops one. Browsers that
+unsubscribed are forgotten by themselves. Long alerts are cut to fit.
+
+### What was missed
+
 Get what was missed with `GET /api/v2/notifications?status=unread`, and mark it with `POST /api/v2/notifications/<id>/read`.
 An app that shows a conversation counts as someone looking at it. When its window is hidden, unsubscribe from the
 conversation, so that answers there become alerts again.
+
+## Other programs
+
+A `webhook` with a `secret` is signed, so the receiver can tell that it came from you:
+
+```yaml [agento.yaml]
+notify_router:
+  enabled: true
+  sinks:
+    - { name: hub, type: webhook, url: "https://example.com/api/v2/hooks/alerts", secret: "${secret:HUB_SECRET}" }
+  routes:
+    critical: [hub]
+```
+
+The header `X-Agento-Signature` holds `sha256=` and the HMAC-SHA256 of the body, and `X-Agento-Delivery` the alert's id, which
+stays the same when a delivery is tried again. A [webhook source](automation.md) of another OneAgento accepts exactly this.
+
+With the plugin `@oneagento/bus-redis`, alerts can go to Redis, where any number of programs pick them up:
+
+```yaml [agento.yaml]
+plugins: ["@oneagento/bus-redis"]
+redis: { url: "redis://127.0.0.1:6379" }
+notify_router:
+  enabled: true
+  sinks:
+    - { name: queue, type: redis, stream: alerts } # kept until read, the newest 10000 (max_length)
+    - { name: live, type: redis, channel: alerts-now } # only for who listens now
+  routes:
+    info: [queue]
+    critical: [queue, live]
+```
+
+Each entry of the stream has the fields `id` and `alert` (JSON).
 
 ## Add a channel of your own
 
@@ -111,7 +196,7 @@ notify_router:
     info: [diary]
 ```
 
-The same few lines can publish to MQTT, a message queue, SMS or a push service. A plugin runs with the agent's rights, so
+The same few lines can publish to MQTT, another message queue, SMS or a push service. A plugin runs with the agent's rights, so
 use only code you trust.
 
 ## Keep the agent running

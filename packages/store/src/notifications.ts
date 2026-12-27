@@ -2,7 +2,7 @@ import { newId } from '@oneagento/contracts';
 import type { Db } from './driver.ts';
 import { JobQueue } from './jobs.ts';
 import type { EnqueueOptions } from './jobs.ts';
-import type { NotificationsTable } from './schema.ts';
+import type { NotificationsTable, PushSubscriptionsTable } from './schema.ts';
 
 export type AlertLevel = 'info' | 'warning' | 'critical';
 /** `unread` until someone reads or continues it; `actioned` once continued (an incident conversation exists). */
@@ -150,6 +150,60 @@ export class NotificationsRepo {
 
   async deleteForUser(userId: string): Promise<number> {
     const r = await this.db.deleteFrom('notifications').where('user_id', '=', userId).executeTakeFirst();
+    return Number(r.numDeletedRows);
+  }
+}
+
+/** A browser that gets a person's alerts while the page is closed. */
+export interface StoredPushSubscription {
+  id: string;
+  userId: string;
+  /** The address at the push service of the browser's maker. Whoever knows it and the key below can push. */
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  /** The public key of this instance it was made for. */
+  vapidKey: string;
+  createdAt: number;
+}
+
+const toSubscription = (r: PushSubscriptionsTable): StoredPushSubscription => ({ id: r.id, userId: r.user_id, endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth, vapidKey: r.vapid_key, createdAt: Number(r.created_at) });
+
+/** More than this many browsers of one person: the oldest is dropped. */
+export const MAX_PUSH_SUBSCRIPTIONS = 20;
+
+export class PushSubscriptionsRepo {
+  private readonly db: Db;
+  private readonly now: () => number;
+
+  constructor(db: Db, now: () => number = Date.now) {
+    this.db = db;
+    this.now = now;
+  }
+
+  /** A browser that subscribes again, or for another person, replaces what was known of it. */
+  async save(input: Omit<StoredPushSubscription, 'id' | 'createdAt'>): Promise<StoredPushSubscription> {
+    const at = this.now();
+    const fields = { user_id: input.userId, p256dh: input.p256dh, auth: input.auth, vapid_key: input.vapidKey, created_at: at };
+    await this.db.insertInto('push_subscriptions').values({ id: newId('psh', at), endpoint: input.endpoint, ...fields })
+      .onConflict((oc) => oc.column('endpoint').doUpdateSet(fields)).execute();
+    const all = await this.list(input.userId);
+    for (const old of all.slice(MAX_PUSH_SUBSCRIPTIONS)) await this.delete(old.id, old.userId);
+    return all.find((s) => s.endpoint === input.endpoint) as StoredPushSubscription;
+  }
+
+  /** Newest first. */
+  async list(userId: string): Promise<StoredPushSubscription[]> {
+    return (await this.db.selectFrom('push_subscriptions').selectAll().where('user_id', '=', userId).orderBy('created_at', 'desc').orderBy('id', 'desc').execute()).map(toSubscription);
+  }
+
+  async delete(id: string, userId: string): Promise<boolean> {
+    const r = await this.db.deleteFrom('push_subscriptions').where('id', '=', id).where('user_id', '=', userId).executeTakeFirst();
+    return Number(r.numDeletedRows) > 0;
+  }
+
+  async deleteForUser(userId: string): Promise<number> {
+    const r = await this.db.deleteFrom('push_subscriptions').where('user_id', '=', userId).executeTakeFirst();
     return Number(r.numDeletedRows);
   }
 }

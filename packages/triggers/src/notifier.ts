@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { z } from 'zod';
 import { defineTool, failure } from '@oneagento/engine';
 import type { ToolDefinition } from '@oneagento/engine';
@@ -262,7 +263,8 @@ export class Notifier {
 /**
  * A webhook sink: POSTs the alert to a URL the operator configured (not one the model chose,
  * so it may be on the local network). `format: text` sends the alert text alone (ntfy and
- * similar); `json` sends the fields.
+ * similar); `json` sends the fields. With a `secret` the body is signed the way inbound webhooks
+ * expect it, so the receiver can be another OneAgento.
  */
 export function webhookSink(interpolate: (value: string) => { value: string; missing: string[] }, fetchImpl: typeof fetch = fetch): SinkFactory {
   return (settings) => {
@@ -270,13 +272,15 @@ export function webhookSink(interpolate: (value: string) => { value: string; mis
       url: z.string().min(1),
       format: z.enum(['json', 'text']).default('json'),
       headers: z.record(z.string(), z.string()).default({}),
+      secret: z.string().min(1).optional(),
       timeout_seconds: z.number().positive().max(60).default(10),
     }).parse(settings);
     return {
       async deliver(alert, text) {
         const url = interpolate(cfg.url);
         const headers: Record<string, string> = {};
-        const missing = [...url.missing];
+        const secret = cfg.secret === undefined ? undefined : interpolate(cfg.secret);
+        const missing = [...url.missing, ...(secret?.missing ?? [])];
         for (const [k, v] of Object.entries(cfg.headers)) {
           const r = interpolate(v);
           missing.push(...r.missing);
@@ -289,7 +293,10 @@ export function webhookSink(interpolate: (value: string) => { value: string; mis
         try {
           const res = await fetchImpl(url.value, {
             method: 'POST', body, signal: AbortSignal.timeout(cfg.timeout_seconds * 1000),
-            headers: { 'content-type': cfg.format === 'text' ? 'text/plain; charset=utf-8' : 'application/json', ...headers },
+            headers: { 'content-type': cfg.format === 'text' ? 'text/plain; charset=utf-8' : 'application/json', ...headers,
+              // The same id on every try, so that a repeat can be dropped.
+              ...(secret ? { 'x-agento-signature': `sha256=${createHmac('sha256', secret.value).update(body).digest('hex')}`, 'x-agento-delivery': alert.id } : {}),
+            },
           });
           return res.ok ? { ok: true } : { ok: false, error: `HTTP ${res.status}` };
         } catch (err) {

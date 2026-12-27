@@ -36,6 +36,9 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
   memory works: it answers from its own setup (the new tool `about_myself`), says what is on, off or broken, and gives you the
   steps to turn something on. Before, it guessed. Visitors of a public chatbot are not told what is set up. Plugins can
   describe their own abilities.
+- More ways to get notified. Browsers can show alerts when your page is closed (`web_push`, for Chrome, Edge, Firefox and
+  Safari); webhooks can be signed with a `secret`; and with `@oneagento/bus-redis`, alerts can go to a Redis stream or channel.
+  See "Get notified".
 - `agento eval` ends after a case runs out of time while a helper agent works; before, it stayed open. The
   report says which tools were called until then.
 - All packages have one name everywhere: `@oneagento/…`, in the documentation, on npm and in the container images. `plugins:`

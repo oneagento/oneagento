@@ -247,6 +247,16 @@ export interface NotificationsTable {
   actioned_at: number | null;
 }
 
+export interface PushSubscriptionsTable {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  vapid_key: string;
+  created_at: number;
+}
+
 export interface NotificationDeliveriesTable {
   notification_id: string;
   sink: string;
@@ -446,6 +456,7 @@ export interface Database {
   heartbeat_state: HeartbeatStateTable;
   notifications: NotificationsTable;
   notification_deliveries: NotificationDeliveriesTable;
+  push_subscriptions: PushSubscriptionsTable;
   kb_files: KbFilesTable;
   context_state: ContextStateTable;
   model_limits: ModelLimitsTable;

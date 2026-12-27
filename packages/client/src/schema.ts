@@ -1660,6 +1660,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/notifications/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a web page needs to subscribe to your alerts, and the browsers that did
+         * @description `publicKey` is the `applicationServerKey` for `pushManager.subscribe`; subscribe again when it differs from the one a browser has. `levels` says which alerts are pushed to browsers (`notify_router.routes`): none means a subscription gets nothing.
+         *
+         *     Requires `notifications:read`.
+         */
+        get: operations["getNotificationsPush"];
+        put?: never;
+        /**
+         * Push your alerts to this browser, also while the page is closed
+         * @description The body is the JSON of the browser's `PushSubscription`. The same browser again replaces its entry; it belongs to whoever subscribed last. At most 20 browsers per person.
+         *
+         *     Requires `notifications:read`.
+         */
+        post: operations["postNotificationsPush"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notifications/push/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop pushing your alerts to a browser
+         * @description Requires `notifications:read`.
+         */
+        delete: operations["deleteNotificationsPushById"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/notifications/stream": {
         parameters: {
             query?: never;
@@ -6231,6 +6279,114 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Mark an alert read */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: components["responses"]["Problem"];
+            /** @description Signed in, but without the scope this needs. */
+            403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running. */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getNotificationsPush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What a web page needs to subscribe to your alerts, and the browsers that did */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        publicKey: string;
+                        levels: ("info" | "warning" | "critical")[];
+                        subscriptions: {
+                            id: string;
+                            service: string;
+                            createdAt: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not signed in. */
+            401: components["responses"]["Problem"];
+            /** @description Signed in, but without the scope this needs. */
+            403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running. */
+            503: components["responses"]["Problem"];
+        };
+    };
+    postNotificationsPush: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key (and body) within 24 hours returns the first answer instead of doing it again. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    endpoint: string;
+                    keys: {
+                        p256dh: string;
+                        auth: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Push your alerts to this browser, also while the page is closed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        service: string;
+                        createdAt: number;
+                        levels: ("info" | "warning" | "critical")[];
+                    };
+                };
+            };
+            /** @description The request body or query is not valid. */
+            400: components["responses"]["Problem"];
+            /** @description Not signed in. */
+            401: components["responses"]["Problem"];
+            /** @description Signed in, but without the scope this needs. */
+            403: components["responses"]["Problem"];
+            /** @description Understood, but cannot be done. */
+            422: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running. */
+            503: components["responses"]["Problem"];
+        };
+    };
+    deleteNotificationsPushById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stop pushing your alerts to a browser */
             204: {
                 headers: {
                     [name: string]: unknown;

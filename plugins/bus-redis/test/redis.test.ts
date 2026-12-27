@@ -3,7 +3,7 @@ import { EVENT_VERSION } from '@oneagento/contracts';
 import type { EngineEvent } from '@oneagento/contracts';
 import { EventBus } from '@oneagento/engine';
 import { locksConformance, rateLimiterConformance } from '@oneagento/testkit';
-import { RedisBusTransport, RedisLocks, RedisRateLimiter, redisClient } from '../src/index.ts';
+import { RedisBusTransport, RedisLocks, RedisRateLimiter, redisAlertSink, redisClient } from '../src/index.ts';
 import type { RedisClient } from '../src/index.ts';
 
 const URL_ = process.env.AGENTO_TEST_REDIS;
@@ -103,6 +103,25 @@ describe.skipIf(!URL_)('Redis (AGENTO_TEST_REDIS)', () => {
     await new Promise((r) => setTimeout(r, 150));
     expect(session).toHaveLength(1);
     expect(b.transportKind()).toBeUndefined();
+  });
+
+  it('an alert goes into a stream, or to a channel somebody listens on', async () => {
+    const c = await connected();
+    const alert = { id: 'ntf_1', userId: 'owner', source: 'schedule', level: 'info' as const, text: 'Call Sam', handover: 'private note', status: 'unread' as const, createdAt: 5 };
+    const sink = redisAlertSink(() => c, prefix);
+    expect(await sink({}).deliver(alert, '')).toEqual({ ok: true });
+    const entry = (await c.xRange(`${prefix}:alerts`, '-', '+'))?.[0];
+    expect(entry?.message.id).toBe('ntf_1');
+    // What the agent noted for itself stays out.
+    expect(JSON.parse(entry?.message.alert ?? '')).toEqual({ id: 'ntf_1', userId: 'owner', level: 'info', text: 'Call Sam', source: 'schedule', createdAt: 5 });
+
+    const live = sink({ channel: `${prefix}:live` });
+    expect(await live.deliver(alert, '')).toEqual({ ok: false, error: `nobody listens on the Redis channel '${prefix}:live'` });
+    const got: string[] = [];
+    await (await connected()).subscribe(`${prefix}:live`, (m) => void got.push(m));
+    expect(await live.deliver(alert, '')).toEqual({ ok: true });
+    await until(() => got.length === 1);
+    expect(() => sink({ channel: 'a', stream: 'b' })).toThrow('not both');
   });
 
   it('without Redis: limits count in this process, events are dropped and counted, locks fail loudly', async () => {

@@ -3,6 +3,8 @@ import { CONFIG, REDACTOR, SECRETS, meta } from '@oneagento/config';
 import type { Feature } from '@oneagento/config';
 import { BUS_TRANSPORT, EVENT_BUS } from '@oneagento/engine';
 import { LOCKS, RATE_LIMITER, describeError } from '@oneagento/kernel';
+import { NOTIFY_SINK_TYPES } from '@oneagento/triggers';
+import { redisAlertSink } from './alert-sink.ts';
 import { RedisBusTransport, RedisLocks, RedisRateLimiter, redisClient, withTimeout } from './redis.ts';
 import type { RedisClient } from './redis.ts';
 
@@ -58,7 +60,9 @@ export function busRedisFeature(): Feature {
       setup(ctx) {
         const s = ctx.services;
         const c = s.get(CONFIG).get<RedisSection>(REDIS_SECTION);
+        const noAlerts = (why: string) => ctx.register(NOTIFY_SINK_TYPES, 'redis', () => ({ unavailable: () => why, deliver: async () => ({ ok: false, permanent: true, error: why }) }));
         if (!c.url) {
+          noAlerts('redis.url is not set');
           const off = () => ctx.diagnostics.disabled('redis.url is not set; events, rate limits and locks stay in this process');
           ctx.onCheck(off);
           ctx.onStart(off);
@@ -75,6 +79,7 @@ export function busRedisFeature(): Feature {
         if (password) s.tryGet(REDACTOR)?.add(password);
         const where = hostOf(url);
         if (missing.length) {
+          noAlerts(`redis.url refers to ${missing.join(', ')}, which is not set`);
           const unset = () => ctx.diagnostics.degraded(`redis.url refers to ${missing.join(', ')}, which is not set; events, rate limits and locks stay in this process`, { fix: { kind: 'config', path: `${REDIS_SECTION}.url`, hint: `agento secrets set ${missing[0] ?? 'NAME'} <value>` } });
           ctx.onCheck(unset);
           ctx.onStart(unset);
@@ -97,6 +102,7 @@ export function busRedisFeature(): Feature {
         let subscriber: RedisClient | undefined;
         const main = (): RedisClient => (client ??= redisClient(url, failed));
         const sub = (): RedisClient => (subscriber ??= redisClient(url, failed));
+        ctx.register(NOTIFY_SINK_TYPES, 'redis', redisAlertSink(main, c.prefix));
         const shared = [c.events && 'events', c.rate_limits && 'rate limits', c.locks && 'locks'].filter((x): x is string => typeof x === 'string');
         const list = shared.length > 1 ? `${shared.slice(0, -1).join(', ')} and ${shared.at(-1) ?? ''}` : shared[0] ?? 'nothing';
 

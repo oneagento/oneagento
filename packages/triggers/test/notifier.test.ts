@@ -6,6 +6,7 @@ import type { SessionCommand } from '@oneagento/contracts';
 import { ConversationStore, JobQueue, NotificationsRepo, migrate, openDb } from '@oneagento/store';
 import type { Db } from '@oneagento/store';
 import { DELIVER_JOB, Notifier, alertText, webhookSink } from '../src/notifier.ts';
+import { signatureValid } from '../src/inbound.ts';
 import { notifierSettings, v1Notification } from '../src/notifier-feature.ts';
 import type { NotifierSettings, NotifySink, SinkFactory } from '../src/notifier.ts';
 
@@ -250,6 +251,16 @@ describe('webhook sink', () => {
     expect(await missing.deliver(alert, '')).toEqual({ ok: false, error: 'missing secret(s): NOPE' });
     expect(calls).toHaveLength(2);
     expect(() => webhookSink(secrets, fake)({ format: 'xml' })).toThrow();
+    // Signed the way our own inbound webhooks check it.
+    status = 200;
+    const signed = webhookSink(secrets, fake)({ url: 'https://other.example.com/api/v2/hooks/alerts', secret: '${secret:HOOK_TOKEN}' });
+    expect(await signed.deliver(alert, '')).toEqual({ ok: true });
+    const sent = calls[2]?.init;
+    const headers = sent?.headers as Record<string, string>;
+    expect(signatureValid('s3cret', Buffer.from(String(sent?.body)), headers['x-agento-signature'])).toBe(true);
+    expect(signatureValid('other', Buffer.from(String(sent?.body)), headers['x-agento-signature'])).toBe(false);
+    expect(headers['x-agento-delivery']).toBe('ntf_1');
+    expect(await webhookSink(secrets, fake)({ url: 'https://x', secret: '${secret:NOPE}' }).deliver(alert, '')).toEqual({ ok: false, error: 'missing secret(s): NOPE' });
   });
 });
 

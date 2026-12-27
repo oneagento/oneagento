@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createECDH, createHmac } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -2733,6 +2733,28 @@ describe('alerts (P5-03)', () => {
     abort.abort();
     c.ws.close();
   }, 20_000);
+
+  it('a browser subscribes, gets alerts while its page is closed, and can stop that', async () => {
+    hooks.length = 0;
+    await boot('notify_router:\n  enabled: true\n  routes: {critical: [web_push]}\n', [{ toolCalls: [{ name: 'notify_user', args: { user_notify_text: 'The disk is full.', level: 'critical' } }] }, { text: 'Told you.' }], withAlerts);
+    const push = '/api/v2/notifications/push';
+    const before = (await call('GET', push)).json;
+    expect(before).toEqual({ publicKey: expect.stringMatching(/^B[\w-]{86}$/), levels: ['critical'], subscriptions: [] });
+    expect((await call('GET', push)).json.publicKey).toBe(before.publicKey);
+    const own = createECDH('prime256v1');
+    const keys = { p256dh: own.generateKeys('base64url'), auth: 'AAAAAAAAAAAAAAAAAAAAAA' };
+    // An address in the agent's own network is refused: the agent would call it.
+    expect((await call('POST', push, { body: { endpoint: 'https://169.254.169.254/x', keys } })).status).toBe(422);
+    const made = await call('POST', push, { body: { endpoint: 'https://updates.push.services.mozilla.com/wpush/v2/abc', expirationTime: null, keys } });
+    expect(made.status).toBe(201);
+    expect(made.json).toMatchObject({ service: 'updates.push.services.mozilla.com', levels: ['critical'] });
+    expect(JSON.stringify((await call('GET', push)).json)).not.toContain('wpush');
+    await call('POST', '/api/v2/messages', { body: { text: 'watch the disk', wait: true } });
+    await until(() => hooks.length > 0);
+    expect(hooks[0]?.url).toBe('https://updates.push.services.mozilla.com/wpush/v2/abc');
+    expect((await call('DELETE', `${push}/${made.json.id}`)).status).toBe(204);
+    expect((await call('DELETE', `${push}/${made.json.id}`)).status).toBe(404);
+  });
 
   it('raises an alert from a check-in, pushes it, lists it, and continues it in an incident conversation', async () => {
     hooks.length = 0;

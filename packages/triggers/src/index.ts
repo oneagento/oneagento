@@ -10,3 +10,4 @@ export * from './notifier.ts';
 export * from './notifier-feature.ts';
 export * from './inbound.ts';
 export * from './inbound-feature.ts';
+export * from './web-push.ts';

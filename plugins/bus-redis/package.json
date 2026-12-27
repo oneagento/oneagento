@@ -18,6 +18,7 @@
     "@oneagento/contracts": "*",
     "@oneagento/engine": "*",
     "@oneagento/kernel": "*",
+    "@oneagento/triggers": "*",
     "@redis/client": "^6.4.0",
     "zod": "^4.6.7"
   },

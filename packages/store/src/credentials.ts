@@ -44,12 +44,26 @@ export class CredentialStore {
     }
   }
 
-  async put(kind: string, name: string, value: unknown): Promise<void> {
+  private encrypt(kind: string, name: string, value: unknown): string {
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', this.cipherKey(), iv);
     cipher.setAAD(Buffer.from(`${kind}/${name}`));
     const body = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
-    const data = [VERSION, iv.toString('base64url'), cipher.getAuthTag().toString('base64url'), body.toString('base64url')].join('.');
+    return [VERSION, iv.toString('base64url'), cipher.getAuthTag().toString('base64url'), body.toString('base64url')].join('.');
+  }
+
+  /** Stores the value if there is none yet. False when another process was first. */
+  async create(kind: string, name: string, value: unknown): Promise<boolean> {
+    const r = await this.db
+      .insertInto('credentials')
+      .values({ kind, name, data: this.encrypt(kind, name, value), updated_at: this.now() })
+      .onConflict((oc) => oc.columns(['kind', 'name']).doNothing())
+      .executeTakeFirst();
+    return Number(r.numInsertedOrUpdatedRows ?? 0) > 0;
+  }
+
+  async put(kind: string, name: string, value: unknown): Promise<void> {
+    const data = this.encrypt(kind, name, value);
     await this.db
       .insertInto('credentials')
       .values({ kind, name, data, updated_at: this.now() })

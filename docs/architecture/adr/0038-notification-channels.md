@@ -30,7 +30,24 @@ agent's `notify_user` used them, and nothing worked without setting up a service
 6. **Continuing** the answer of a scheduled task opens the conversation it was given in, not an
    incident conversation.
 
+## Addendum (2026-12-28): closed pages, signatures, Redis
+
+1. **`web_push`** sends to every browser the alert's user subscribed. The messages are encrypted
+   (RFC 8291) and signed (VAPID, RFC 8292) with Node's own crypto; no dependency. Checked against the
+   example of the RFC, and once through a real push service.
+2. **One signing key per instance**, made at first use and kept encrypted with the other
+   credentials, so that replicas share it. A subscription remembers the key it was made for: with
+   another key it is dropped, not tried for ever.
+3. **The address comes from the user, so it is not trusted.** Only the push services of the known
+   browsers are called, over https, without following redirects. `notify_router.web_push.services`
+   adds more. The API never gives an address back.
+4. **One browser that got the alert is enough.** Failures are tried again only when none did.
+   404 and 410 remove the browser.
+5. **What leaves:** the text and ids, never the note the agent wrote for itself.
+6. **Webhooks can be signed** the way inbound webhooks check it, so two instances can be connected.
+7. **`redis`**, in the plugin `bus-redis`: a stream (kept) or a channel (nobody listening counts as
+   not delivered).
+
 ## Not built
 
-Web Push for closed pages (needs keys, stored subscriptions and a service worker in the web app),
-push to the phone app, and a sink for message queues. Each is a sink type for later.
+Push to the phone app through the platform's service, and MQTT.

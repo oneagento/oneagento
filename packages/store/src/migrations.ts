@@ -705,6 +705,22 @@ const core: Record<string, Migration> = {
       await db.schema.alterTable('pending_tool_calls').addColumn('source', 'text').execute();
     },
   },
+  // Browsers that get a person's alerts while the page is closed (Web Push).
+  '0031_push_subscriptions': {
+    async up(db) {
+      await db.schema
+        .createTable('push_subscriptions')
+        .addColumn('id', 'text', (c) => c.primaryKey())
+        .addColumn('user_id', 'text', (c) => c.notNull())
+        .addColumn('endpoint', 'text', (c) => c.notNull().unique())
+        .addColumn('p256dh', 'text', (c) => c.notNull())
+        .addColumn('auth', 'text', (c) => c.notNull())
+        .addColumn('vapid_key', 'text', (c) => c.notNull())
+        .addColumn('created_at', 'integer', (c) => c.notNull())
+        .execute();
+      await db.schema.createIndex('push_subscriptions_user').on('push_subscriptions').columns(['user_id', 'created_at']).execute();
+    },
+  },
 };
 
 export interface MigrationReport {

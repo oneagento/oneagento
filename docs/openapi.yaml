@@ -4895,6 +4895,178 @@ paths:
         "503":
           $ref: "#/components/responses/Problem"
           description: A part of the system this needs is not running.
+  /api/v2/notifications/push:
+    get:
+      operationId: getNotificationsPush
+      summary: What a web page needs to subscribe to your alerts, and the browsers that did
+      description: |-
+        `publicKey` is the `applicationServerKey` for `pushManager.subscribe`; subscribe again when it differs from the one a browser has. `levels` says which alerts are pushed to browsers (`notify_router.routes`): none means a subscription gets nothing.
+
+        Requires `notifications:read`.
+      tags:
+        - Notifications
+      x-required-scope: notifications:read
+      responses:
+        "200":
+          description: What a web page needs to subscribe to your alerts, and the browsers that did
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  publicKey:
+                    type: string
+                  levels:
+                    type: array
+                    items:
+                      type: string
+                      enum:
+                        - info
+                        - warning
+                        - critical
+                  subscriptions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        service:
+                          type: string
+                        createdAt:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - id
+                        - service
+                        - createdAt
+                required:
+                  - publicKey
+                  - levels
+                  - subscriptions
+        "401":
+          $ref: "#/components/responses/Problem"
+          description: Not signed in.
+        "403":
+          $ref: "#/components/responses/Problem"
+          description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running.
+    post:
+      operationId: postNotificationsPush
+      summary: Push your alerts to this browser, also while the page is closed
+      description: |-
+        The body is the JSON of the browser's `PushSubscription`. The same browser again replaces its entry; it belongs to whoever subscribed last. At most 20 browsers per person.
+
+        Requires `notifications:read`.
+      tags:
+        - Notifications
+      x-required-scope: notifications:read
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+          description: Retrying with the same key (and body) within 24 hours returns the first answer instead of doing it again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                endpoint:
+                  type: string
+                  maxLength: 1000
+                keys:
+                  type: object
+                  properties:
+                    p256dh:
+                      type: string
+                      maxLength: 200
+                    auth:
+                      type: string
+                      maxLength: 100
+                  required:
+                    - p256dh
+                    - auth
+              required:
+                - endpoint
+                - keys
+      responses:
+        "201":
+          description: Push your alerts to this browser, also while the page is closed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  service:
+                    type: string
+                  createdAt:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  levels:
+                    type: array
+                    items:
+                      type: string
+                      enum:
+                        - info
+                        - warning
+                        - critical
+                required:
+                  - id
+                  - service
+                  - createdAt
+                  - levels
+        "400":
+          $ref: "#/components/responses/Problem"
+          description: The request body or query is not valid.
+        "401":
+          $ref: "#/components/responses/Problem"
+          description: Not signed in.
+        "403":
+          $ref: "#/components/responses/Problem"
+          description: Signed in, but without the scope this needs.
+        "422":
+          $ref: "#/components/responses/Problem"
+          description: Understood, but cannot be done.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running.
+  /api/v2/notifications/push/{id}:
+    delete:
+      operationId: deleteNotificationsPushById
+      summary: Stop pushing your alerts to a browser
+      description: Requires `notifications:read`.
+      tags:
+        - Notifications
+      x-required-scope: notifications:read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Stop pushing your alerts to a browser
+        "401":
+          $ref: "#/components/responses/Problem"
+          description: Not signed in.
+        "403":
+          $ref: "#/components/responses/Problem"
+          description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running.
   /api/v2/notifications/stream:
     get:
       operationId: getNotificationsStream

@@ -542,9 +542,11 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `notify_router.routes.info` | `[]` | at once | Sinks for info alerts, tried in order. |
 | `notify_router.routes.warning` | `[]` | at once | Sinks for warning alerts, tried in order. |
 | `notify_router.routes.critical` | `[]` | at once | Sinks for critical alerts, tried in order. |
-| `notify_router.sinks` | `[]` | at once | More places alerts can go: {name, type, …settings}. `desktop` (a notification on this computer) needs no entry. Type webhook: url, format (json\|text), headers (may use ${secret:NAME}). |
+| `notify_router.sinks` | `[]` | at once | More places alerts can go: {name, type, …settings}. `desktop` (a notification on this computer) needs no entry. Type webhook: url, format (json\|text), headers and secret (may use ${secret:NAME}); a secret signs the body (HMAC-SHA256). Type redis comes with the plugin @oneagento/bus-redis. |
 | `notify_router.sinks[].name` | *string* | at once | Name the routes use. |
 | `notify_router.sinks[].type` | *string* | at once | `desktop`, `webhook`, `telegram`, `discord`, or a type a plugin adds. |
+| `notify_router.web_push.contact` | `https://github.com/oneagento/oneagento` | at once | Where the makers of browsers can reach you when your pushes cause trouble: mailto:… or https://… |
+| `notify_router.web_push.services` | `[]` | at once | More push services (host names) browsers may use, besides those of Chrome, Edge, Firefox and Safari. |
 | `notify_router.telegram_chat_id` | *empty* | at once | Python setting: the sink named `telegram` sends to this chat. |
 | `notify_router.discord_channel_id` | *empty* | at once | Python setting: the sink named `discord` sends to this channel. |
 | `notify_router.max_attempts` | `5` | at once | Tries per sink before a delivery is given up. |
