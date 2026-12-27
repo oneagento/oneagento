@@ -3,8 +3,8 @@ import { accessSync, chmodSync, constants, existsSync, mkdirSync, readFileSync, 
 import { homedir, platform } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { tokenKeyPath } from '@agento/a2a';
-import { agentKeyPath } from '@agento/network';
+import { tokenKeyPath } from '@oneagento/a2a';
+import { agentKeyPath } from '@oneagento/network';
 
 export type RunMode = 'desktop' | 'server';
 

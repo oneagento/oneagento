@@ -18,7 +18,7 @@ waits. P8-04 had added a `Tracer` seam with spans for turns, model calls and too
   under `other`.
 - **`/metrics` needs `diagnostics:read`**, always. Prometheus can send a bearer token, and on the personal
   profile a request from the same machine already is the operator. There is no switch to open it.
-- **Trace export is a plugin**, `@agento/otel`: OTLP over HTTP in its JSON form, written by hand (about 150
+- **Trace export is a plugin**, `@oneagento/otel`: OTLP over HTTP in its JSON form, written by hand (about 150
   lines) instead of the OpenTelemetry SDK with its dozens of packages. It sends in the background, keeps at
   most 4,096 spans while the collector is down, and never holds up a turn. Names, times, token counts
   and ids go out. Prompts, answers and tool arguments do not.

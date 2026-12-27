@@ -1,8 +1,8 @@
-import type { PostureFinding, PostureRule } from '@agento/auth';
-import { openRoles, rolesOf } from '@agento/auth';
-import type { ConfigService } from '@agento/config';
-import { ToolRegistry, computeToolView } from '@agento/engine';
-import type { AgentCatalog, ToolDefinition } from '@agento/engine';
+import type { PostureFinding, PostureRule } from '@oneagento/auth';
+import { openRoles, rolesOf } from '@oneagento/auth';
+import type { ConfigService } from '@oneagento/config';
+import { ToolRegistry, computeToolView } from '@oneagento/engine';
+import type { AgentCatalog, ToolDefinition } from '@oneagento/engine';
 import { fileTools } from './files.ts';
 import { Jail } from './jail.ts';
 import { sendFileTool } from './send-file.ts';

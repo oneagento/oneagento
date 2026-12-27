@@ -1,6 +1,6 @@
-import { hasScope } from '@agento/contracts';
-import type { Principal } from '@agento/contracts';
-import { describeError } from '@agento/kernel';
+import { hasScope } from '@oneagento/contracts';
+import type { Principal } from '@oneagento/contracts';
+import { describeError } from '@oneagento/kernel';
 import type { ApprovalChoice, DeliveryTarget } from './types.ts';
 
 /** What a command may do to the chat it was typed in. */

@@ -1,7 +1,7 @@
 import { createPublicKey, randomBytes, sign, verify } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 import { join } from 'node:path';
-import { agentIdOf, b64url, fromB64url, loadOrCreateKey, pubkeyOf } from '@agento/network';
+import { agentIdOf, b64url, fromB64url, loadOrCreateKey, pubkeyOf } from '@oneagento/network';
 
 /** Access tokens from `/oauth/token` live one hour (NET-212). */
 export const TOKEN_TTL_SECONDS = 3600;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FakeClock } from '@agento/testkit';
+import { FakeClock } from '@oneagento/testkit';
 import { ToolRegistry } from '../src/index.ts';
 
 const pending = () => {

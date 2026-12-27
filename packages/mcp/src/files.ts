@@ -1,9 +1,9 @@
-import type { ContentPart } from '@agento/contracts';
-import type { ToolContext } from '@agento/engine';
-import { describeError } from '@agento/kernel';
-import { sniffImageType } from '@agento/llm';
-import { MediaStore } from '@agento/store';
-import type { MediaItem } from '@agento/store';
+import type { ContentPart } from '@oneagento/contracts';
+import type { ToolContext } from '@oneagento/engine';
+import { describeError } from '@oneagento/kernel';
+import { sniffImageType } from '@oneagento/llm';
+import { MediaStore } from '@oneagento/store';
+import type { MediaItem } from '@oneagento/store';
 import type { McpContent } from './classify.ts';
 
 /** Most files kept from one tool result, and the largest one: a server cannot fill the disk or the model's context. */

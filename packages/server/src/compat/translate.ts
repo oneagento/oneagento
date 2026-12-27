@@ -1,4 +1,4 @@
-import type { ContentPart, EngineEvent, Message } from '@agento/contracts';
+import type { ContentPart, EngineEvent, Message } from '@oneagento/contracts';
 
 /**
  * The event and history shapes the existing web and mobile apps (built against the Python

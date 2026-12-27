@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { z } from 'zod';
-import { meta } from '@agento/config';
-import type { SchemaRegistry } from '@agento/config';
-import { AgentSpec, TOOL_ALIASES, camelizeKeys, resolveCatalog } from '@agento/contracts';
-import type { AgentSpecInput, CatalogIssue } from '@agento/contracts';
+import { meta } from '@oneagento/config';
+import type { SchemaRegistry } from '@oneagento/config';
+import { AgentSpec, TOOL_ALIASES, camelizeKeys, resolveCatalog } from '@oneagento/contracts';
+import type { AgentSpecInput, CatalogIssue } from '@oneagento/contracts';
 
 type AnyDef = { type: string; innerType?: z.ZodType; shape?: Record<string, z.ZodType> };
 const defOf = (s: z.ZodType): AnyDef => (s as unknown as { def: AnyDef }).def;

@@ -2,10 +2,10 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FakeClock, testDsn } from '@agento/testkit';
-import { silentLogger } from '@agento/kernel';
-import { ConversationStore, JobQueue, migrate, openDb } from '@agento/store';
-import type { Db, Housekeeper, MediaStore, RetentionSettings } from '@agento/store';
+import { FakeClock, testDsn } from '@oneagento/testkit';
+import { silentLogger } from '@oneagento/kernel';
+import { ConversationStore, JobQueue, migrate, openDb } from '@oneagento/store';
+import type { Db, Housekeeper, MediaStore, RetentionSettings } from '@oneagento/store';
 import { Housekeeping } from '../src/housekeeping.ts';
 
 const DAY = 86_400_000;

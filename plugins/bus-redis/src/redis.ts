@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { createClient } from '@redis/client';
-import type { EngineEvent } from '@agento/contracts';
-import type { BusTransport } from '@agento/engine';
-import { DEFAULT_RATE_WINDOW_MS, MemoryRateLimiter } from '@agento/kernel';
-import type { HeldLock, Locks, RateLimiter } from '@agento/kernel';
+import type { EngineEvent } from '@oneagento/contracts';
+import type { BusTransport } from '@oneagento/engine';
+import { DEFAULT_RATE_WINDOW_MS, MemoryRateLimiter } from '@oneagento/kernel';
+import type { HeldLock, Locks, RateLimiter } from '@oneagento/kernel';
 
 
 /** Commands that take longer than this fail, so a stalled Redis never stalls a request. */

@@ -3,9 +3,9 @@ import { mkdtempSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { A2A_CLIENTS, A2A_OAUTH, TokenSigner, acceptBoundMessage, acceptMessage, baseOf, registerBoundMessage, tokenKeyPath } from '@agento/a2a';
-import { IDENTITY, agentIdOf } from '@agento/network';
-import { CONVERSATIONS } from '@agento/store';
+import { A2A_CLIENTS, A2A_OAUTH, TokenSigner, acceptBoundMessage, acceptMessage, baseOf, registerBoundMessage, tokenKeyPath } from '@oneagento/a2a';
+import { IDENTITY, agentIdOf } from '@oneagento/network';
+import { CONVERSATIONS } from '@oneagento/store';
 import { EXIT, main } from '../src/index.ts';
 import type { Io } from '../src/index.ts';
 import { approvedClient, basic, boot, call, form, newIdentity, running, send, signedRegistration, tokenFor } from './a2a-harness.ts';
@@ -213,7 +213,7 @@ describe('A2A authorization server (P6-05 step 2, ADR 0018 §7)', () => {
 describe('A2A auto_approve is a posture error (SEC-V03, ISS-010)', () => {
   it('SEC-V03: auto_approve is not honoured until a2a_auto_approve is accepted; registrations wait for the operator', async () => {
     const x = await boot('    auto_approve: true\n');
-    const { POSTURE } = await import('@agento/auth');
+    const { POSTURE } = await import('@oneagento/auth');
     expect(x.app.kernel.services.get(POSTURE).check().find((f) => f.code === 'a2a_auto_approve')).toMatchObject({ level: 'error', surface: 'a2a' });
     const reg = await call(x, 'POST', '/oauth/register', { token: null, body: { client_name: 'agent-z' } });
     expect(reg.status).toBe(202);

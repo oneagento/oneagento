@@ -16,7 +16,7 @@ keyword search, not an error.
    JavaScript.** Measured: ~40 ms to scan 50,000 vectors of 768 dimensions on a laptop.
    `sqlite-vec`'s default `vec0` table is also an exact scan, so it would buy little while
    adding a native binary per platform (Docker image, macOS signing). The `VectorStore`
-   interface (`@agento/store`) and the `VECTOR_STORES` registry kind (`@agento/memory`) keep
+   interface (`@oneagento/store`) and the `VECTOR_STORES` registry kind (`@oneagento/memory`) keep
    `sqlite-vec`, pgvector or LanceDB one plugin away for large knowledge bases.
    `memory.vector_store` picks the kind.
 2. **Vectors and keyword index in one place and one transaction.** Items, their FTS5 entry
@@ -56,7 +56,7 @@ keyword search, not an error.
 
 ## Addendum 2026-11-27 — no in-process embedder (P4-05 dropped, owner decision)
 
-The planned `@agento/memory-local-embeddings` package (transformers.js on onnxruntime-node,
+The planned `@oneagento/memory-local-embeddings` package (transformers.js on onnxruntime-node,
 ~300 MB of native binaries plus a model download) is not built. Local, offline embeddings come
 from a local **Ollama** embedding model (for example `nomic-embed-text`: a `models[]` entry with
 `provider: <an ollama provider>` and `kind: embedding`), which needs nothing new in this

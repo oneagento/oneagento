@@ -1,4 +1,4 @@
-import type { ConfigService } from '@agento/config';
+import type { ConfigService } from '@oneagento/config';
 
 /** `network.p2p` (ADR 0019); the schema lives with the network section. */
 export interface P2pSettings {

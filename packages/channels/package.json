@@ -1,5 +1,5 @@
 {
-  "name": "@agento/channels",
+  "name": "@oneagento/channels",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,17 +10,17 @@
     "dist"
   ],
   "dependencies": {
-    "@agento/auth": "*",
-    "@agento/config": "*",
-    "@agento/contracts": "*",
-    "@agento/engine": "*",
-    "@agento/kernel": "*",
-    "@agento/server": "*",
-    "@agento/store": "*",
-    "@agento/triggers": "*",
+    "@oneagento/auth": "*",
+    "@oneagento/config": "*",
+    "@oneagento/contracts": "*",
+    "@oneagento/engine": "*",
+    "@oneagento/kernel": "*",
+    "@oneagento/server": "*",
+    "@oneagento/store": "*",
+    "@oneagento/triggers": "*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@agento/testkit": "*"
+    "@oneagento/testkit": "*"
   }
 }

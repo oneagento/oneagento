@@ -86,7 +86,7 @@ const DEAD = `const fs = require('fs'); console.log(fs.readdirSync('/proc').filt
 
 const everyPlugin = readdirSync(join(root, 'plugins')).map((d) => JSON.parse(readFileSync(join(root, 'plugins', d, 'package.json'), 'utf8')).name);
 // The desktop tools are for the computer somebody sits at, never for a server (ADR 0020).
-const plugins = opts.full ? everyPlugin.filter((n) => n !== '@agento/tools-desktop') : [];
+const plugins = opts.full ? everyPlugin.filter((n) => n !== '@oneagento/tools-desktop') : [];
 
 await check('the image is set up as it should be', async () => {
   const r = await docker(['image', 'inspect', '-f', '{{json .}}', opts.image]);
@@ -95,7 +95,7 @@ await check('the image is set up as it should be', async () => {
   expect(c.User === 'node', `it runs as '${c.User}'`);
   expect(c.Healthcheck && c.StopSignal === 'SIGTERM' && c.Volumes?.['/data'] && c.ExposedPorts?.['14014/tcp'], `health check, stop signal, volume or port is missing: ${JSON.stringify(c)}`);
   const files = (await docker(['run', '--rm', '--entrypoint', 'sh', opts.image, '-c', 'ls -A /app; ls -d /app/plugins/* 2>/dev/null; find /app -not -path "*/node_modules/*" \\( -name ".env*" -o -name "secrets.env" -o -name test -o -name .git -o -name .npm-cache \\)'])).stdout.trim().split('\n');
-  const extra = files.filter((f) => !['LICENSE', 'node_modules', 'package.json', 'packages', ...(opts.full ? ['plugins'] : [])].includes(f) && !(opts.full && plugins.some((p) => f === `/app/plugins/${p.slice('@agento/'.length)}`)));
+  const extra = files.filter((f) => !['LICENSE', 'node_modules', 'package.json', 'packages', ...(opts.full ? ['plugins'] : [])].includes(f) && !(opts.full && plugins.some((p) => f === `/app/plugins/${p.slice('@oneagento/'.length)}`)));
   expect(!extra.length, `it has files it should not have: ${extra.join(', ')}`);
   expect(files.includes('LICENSE'), 'the licence is missing');
   return `${Math.round(Size / 1e6)} MB`;

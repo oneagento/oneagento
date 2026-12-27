@@ -1,10 +1,10 @@
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Session, systemClock } from '@agento/contracts';
-import type { ToolContext } from '@agento/engine';
-import { silentLogger } from '@agento/kernel';
-import { operator } from '@agento/testkit';
+import { Session, systemClock } from '@oneagento/contracts';
+import type { ToolContext } from '@oneagento/engine';
+import { silentLogger } from '@oneagento/kernel';
+import { operator } from '@oneagento/testkit';
 import { describe, expect, it } from 'vitest';
 import { Jail, PatternMatcher, ShellSessions, fileTools } from '../src/index.ts';
 

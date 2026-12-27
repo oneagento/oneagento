@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Session, systemClock } from '@agento/contracts';
-import type { EmbeddingIdentity, LlmGateway } from '@agento/contracts';
-import { renderTurnContext } from '@agento/engine';
-import type { ToolContext, ToolDefinition } from '@agento/engine';
-import { silentLogger } from '@agento/kernel';
-import { MemoryService, RagEngine } from '@agento/memory';
-import type { KnowledgeHit, KnowledgeNotice, KnowledgeService, MemorySettings } from '@agento/memory';
-import { ConversationStore, SqliteVectorStore, migrate, openDb } from '@agento/store';
-import type { Db } from '@agento/store';
-import { FakeClock, operator, testDsn } from '@agento/testkit';
+import { Session, systemClock } from '@oneagento/contracts';
+import type { EmbeddingIdentity, LlmGateway } from '@oneagento/contracts';
+import { renderTurnContext } from '@oneagento/engine';
+import type { ToolContext, ToolDefinition } from '@oneagento/engine';
+import { silentLogger } from '@oneagento/kernel';
+import { MemoryService, RagEngine } from '@oneagento/memory';
+import type { KnowledgeHit, KnowledgeNotice, KnowledgeService, MemorySettings } from '@oneagento/memory';
+import { ConversationStore, SqliteVectorStore, migrate, openDb } from '@oneagento/store';
+import type { Db } from '@oneagento/store';
+import { FakeClock, operator, testDsn } from '@oneagento/testkit';
 import { knowledgeSearchTool, memoryTools } from '../src/index.ts';
 
 let db: Db;

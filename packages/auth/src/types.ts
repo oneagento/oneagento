@@ -1,5 +1,5 @@
-import type { Clock, PrincipalKind, TrustLevel } from '@agento/contracts';
-import { registryKind } from '@agento/kernel';
+import type { Clock, PrincipalKind, TrustLevel } from '@oneagento/contracts';
+import { registryKind } from '@oneagento/kernel';
 import type { ApiKeyStore } from './api-keys.ts';
 import type { PairingService } from './pairing.ts';
 

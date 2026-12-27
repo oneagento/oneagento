@@ -1,7 +1,7 @@
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { DatabaseSync, backup } from 'node:sqlite';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { isPostgresDsn } from '@agento/store';
+import { isPostgresDsn } from '@oneagento/store';
 import type { InstancePaths } from './instance.ts';
 
 export interface BackupResult {

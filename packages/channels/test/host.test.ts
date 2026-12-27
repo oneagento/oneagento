@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EVENT_VERSION } from '@agento/contracts';
-import type { EngineEvent, EventPayload, EventType, InboundEnvelope, MediaKind, Principal } from '@agento/contracts';
-import { EventBus } from '@agento/engine';
-import { silentLogger } from '@agento/kernel';
-import { ConversationStore, migrate, openDb } from '@agento/store';
-import type { Db, MediaItem } from '@agento/store';
-import { operator, visitor, testDsn } from '@agento/testkit';
+import { EVENT_VERSION } from '@oneagento/contracts';
+import type { EngineEvent, EventPayload, EventType, InboundEnvelope, MediaKind, Principal } from '@oneagento/contracts';
+import { EventBus } from '@oneagento/engine';
+import { silentLogger } from '@oneagento/kernel';
+import { ConversationStore, migrate, openDb } from '@oneagento/store';
+import type { Db, MediaItem } from '@oneagento/store';
+import { operator, visitor, testDsn } from '@oneagento/testkit';
 import { ChannelHost } from '../src/host.ts';
 import type { ChannelHostDeps, ChannelSettings, Identification } from '../src/host.ts';
 import type { CommandServices } from '../src/commands.ts';

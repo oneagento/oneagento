@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { ChannelAction, ChannelInbound } from '@agento/channels';
-import { memoryLogger, silentLogger } from '@agento/kernel';
+import type { ChannelAction, ChannelInbound } from '@oneagento/channels';
+import { memoryLogger, silentLogger } from '@oneagento/kernel';
 import { TelegramAdapter } from '../src/adapter.ts';
 import { TelegramApi, TelegramError } from '../src/api.ts';
 import { FakeTelegram, until } from './fake-telegram.ts';

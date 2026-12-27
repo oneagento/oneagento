@@ -26,7 +26,7 @@ const { values: opts } = parseArgs({
     out: { type: 'string', default: join(root, 'dist') },
     version: { type: 'string', default: readJson(join(root, 'packages/cli/package.json')).version },
     name: { type: 'string', default: 'agento' },
-    scope: { type: 'string', default: '@agento' },
+    scope: { type: 'string', default: '@oneagento' },
     repository: { type: 'string' },
     publishable: { type: 'boolean', default: false },
   },
@@ -51,11 +51,11 @@ if (existsSync(out)) {
 mkdirSync(out, { recursive: true });
 writeFileSync(marker, '');
 
-const COMMAND = '@agento/cli';
-const NOT_PUBLISHED = new Set(['@agento/testkit']);
-const nameOf = (n) => (n === COMMAND ? opts.name : n.replace(/^@agento\//, `${opts.scope}/`));
+const COMMAND = '@oneagento/cli';
+const NOT_PUBLISHED = new Set(['@oneagento/testkit']);
+const nameOf = (n) => (n === COMMAND ? opts.name : n.replace(/^@oneagento\//, `${opts.scope}/`));
 /** The names of our packages in code, texts and declarations, when they are published under another scope. */
-const rename = (text) => (opts.scope === '@agento' ? text : text.replaceAll('@agento/', `${opts.scope}/`));
+const rename = (text) => (opts.scope === '@oneagento' ? text : text.replaceAll('@oneagento/', `${opts.scope}/`));
 
 const { sbom, problems } = releaseSbom(workspaceSbom(root), { version: opts.version, command: opts.name, rename: (n) => (NOT_PUBLISHED.has(n) ? undefined : nameOf(n)) });
 if (problems.length) fail(`look at these licences, then add them to tools/release/sbom.mjs or drop the package:\n${problems.join('\n')}`);
@@ -81,12 +81,12 @@ for (const dir of sources) {
     const after = rename(file.endsWith('.mjs') ? before.replace(/'\.\.\/src\/([\w/-]+)\.ts'/g, "'../dist/$1.js'") : before);
     if (after !== before) writeFileSync(file, after);
   }
-  const pinned = (deps) => Object.fromEntries(Object.entries(deps ?? {}).map(([n, v]) => (n.startsWith('@agento/') ? [nameOf(n), opts.version] : [n, v])));
+  const pinned = (deps) => Object.fromEntries(Object.entries(deps ?? {}).map(([n, v]) => (n.startsWith('@oneagento/') ? [nameOf(n), opts.version] : [n, v])));
   const manifest = {
     name: nameOf(pkg.name),
     version: opts.version,
     ...(opts.publishable ? {} : { private: true }),
-    description: pkg.description ?? (pkg.name === COMMAND ? 'Run your own AI agents: chat, tools, memory, channels and schedules, on a laptop or a server.' : `Part of OneAgento (${pkg.name.slice('@agento/'.length)}).`),
+    description: pkg.description ?? (pkg.name === COMMAND ? 'Run your own AI agents: chat, tools, memory, channels and schedules, on a laptop or a server.' : `Part of OneAgento (${pkg.name.slice('@oneagento/'.length)}).`),
     ...(existsSync(licence) ? { license: pkg.license ?? readJson(join(root, 'package.json')).license ?? 'SEE LICENSE IN LICENSE' } : {}),
     ...(opts.repository ? {
       homepage: `https://github.com/${opts.repository}#readme`,

@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { ToolResult } from '@agento/contracts';
-import type { Clock, ContentPart, Principal, ToolCallPart, TrustLevel } from '@agento/contracts';
-import { NOOP_TRACER, describeError } from '@agento/kernel';
-import type { Tracer } from '@agento/kernel';
+import { ToolResult } from '@oneagento/contracts';
+import type { Clock, ContentPart, Principal, ToolCallPart, TrustLevel } from '@oneagento/contracts';
+import { NOOP_TRACER, describeError } from '@oneagento/kernel';
+import type { Tracer } from '@oneagento/kernel';
 import type { RegisteredTool, ToolContext, ToolOutput, ToolRegistry, ToolView } from './tools.ts';
 
 export interface ApprovalRequest {

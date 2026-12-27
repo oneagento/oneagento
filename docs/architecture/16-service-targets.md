@@ -86,6 +86,6 @@ groups:
 
 ## 5. Traces
 
-`agento plugin add @agento/otel`, then `otel: {endpoint: "http://localhost:4318"}` for any collector that takes
+`agento plugin add @oneagento/otel`, then `otel: {endpoint: "http://localhost:4318"}` for any collector that takes
 OTLP over HTTP (Jaeger, Tempo, Grafana Alloy, the OpenTelemetry Collector). Each turn is one trace:
 `invoke_agent`, with `chat` and `execute_tool` under it. No texts are sent.

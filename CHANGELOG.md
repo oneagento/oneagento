@@ -34,6 +34,10 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
   `skills/README.md`.
 - `agento eval` ends after a case runs out of time while a helper agent works; before, it stayed open. The
   report says which tools were called until then.
+- All packages have one name everywhere: `@oneagento/…`, in the documentation, on npm and in the container images. `plugins:`
+  and `agento plugin add` still understand `@agento/…`, the name in the first documentation.
+- `agento doctor` says so when `agento.yaml` changed after the running agent started. `agento validate` says what it does not
+  check: keys, plugins and prompt files.
 
 ### What it can do
 

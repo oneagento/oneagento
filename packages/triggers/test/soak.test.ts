@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { Principal } from '@agento/contracts';
-import type { SessionCommand } from '@agento/contracts';
-import { silentLogger } from '@agento/kernel';
-import { ConversationStore, HeartbeatRepo, JobQueue, SchedulesRepo, migrate, openDb } from '@agento/store';
-import type { RunAs } from '@agento/store';
-import { FakeClock, testDsn } from '@agento/testkit';
+import { Principal } from '@oneagento/contracts';
+import type { SessionCommand } from '@oneagento/contracts';
+import { silentLogger } from '@oneagento/kernel';
+import { ConversationStore, HeartbeatRepo, JobQueue, SchedulesRepo, migrate, openDb } from '@oneagento/store';
+import type { RunAs } from '@oneagento/store';
+import { FakeClock, testDsn } from '@oneagento/testkit';
 import { HEARTBEAT_HISTORY, Heartbeat } from '../src/heartbeat.ts';
 import type { HeartbeatSettings } from '../src/heartbeat.ts';
 import { Scheduler } from '../src/scheduler.ts';

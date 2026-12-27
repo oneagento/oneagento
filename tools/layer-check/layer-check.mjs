@@ -41,9 +41,9 @@ const errors = [];
  */
 const undeclared = (text, pkg) => {
   // The testkit is never published, so what it needs may be a development dependency.
-  const declared = new Set(Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies, ...(pkg.name === '@agento/testkit' ? pkg.devDependencies : {}) }));
+  const declared = new Set(Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies, ...(pkg.name === '@oneagento/testkit' ? pkg.devDependencies : {}) }));
   const names = [/^(?:import|export|\})(?: [^'\n;=(]*)? from '([^'\n]+)'/gm, /^import '([^'\n]+)'/gm, /\bimport\('([^'\n]+)'\)/g].flatMap((re) => [...text.matchAll(re)].map((m) => m[1]));
-  return [...new Set(names.filter((n) => !/^(?:\.|node:|@agento\/)/.test(n)).map((n) => n.split('/').slice(0, n.startsWith('@') ? 2 : 1).join('/')))].filter((n) => !declared.has(n));
+  return [...new Set(names.filter((n) => !/^(?:\.|node:|@oneagento\/)/.test(n)).map((n) => n.split('/').slice(0, n.startsWith('@') ? 2 : 1).join('/')))].filter((n) => !declared.has(n));
 };
 // The image installs each workspace's dependencies from its package.json, copied one by one (#54).
 const dockerfile = existsSync(join(root, 'Dockerfile')) ? readFileSync(join(root, 'Dockerfile'), 'utf8') : '';
@@ -73,7 +73,7 @@ for (const dir of readdirSync(join(root, 'packages'))) {
   const pkg = JSON.parse(readFileSync(file, 'utf8'));
   if (!(dir in LAYERS)) { errors.push(`${dir}: not assigned to a layer in tools/layer-check`); continue; }
   if (dockerfile && !dockerfile.includes(`COPY packages/${dir}/package.json packages/${dir}/`)) errors.push(`${dir}: no 'COPY packages/${dir}/package.json packages/${dir}/' line in the Dockerfile`);
-  // Every @agento import in the sources must be a declared dependency, so the layer rule sees it.
+  // Every @oneagento import in the sources must be a declared dependency, so the layer rule sees it.
   const declared = new Set(Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies, ...pkg.devDependencies }));
   const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith('.ts') ? [join(d, e.name)] : []));
   const src = join(root, 'packages', dir, 'src');
@@ -82,15 +82,15 @@ for (const dir of readdirSync(join(root, 'packages'))) {
       // Plan and issue ids belong in commits; a comment names the ADR or spec section instead.
       const planId = /\b(?:P\d-\d{2}|ISS-(?:AC-)?\d+|WP-[A-Z]+-\d+)\b/.exec(readFileSync(f, 'utf8'));
       if (planId) errors.push(`${f.slice(root.length + 1)} mentions ${planId[0]}: say what it means instead`);
-      for (const m of readFileSync(f, 'utf8').matchAll(/from '(@agento\/[a-z-]+)'/g)) {
+      for (const m of readFileSync(f, 'utf8').matchAll(/from '(@oneagento\/[a-z-]+)'/g)) {
         if (m[1] !== pkg.name && !declared.has(m[1])) errors.push(`${dir}: ${f.slice(root.length + 1)} imports ${m[1]}, which package.json does not declare`);
       }
       for (const n of undeclared(readFileSync(f, 'utf8'), pkg)) errors.push(`${dir}: ${f.slice(root.length + 1)} imports ${n}, which package.json does not declare`);
     }
   }
   for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies })) {
-    if (!dep.startsWith('@agento/')) continue;
-    const name = dep.slice('@agento/'.length);
+    if (!dep.startsWith('@oneagento/')) continue;
+    const name = dep.slice('@oneagento/'.length);
     if (!(name in LAYERS)) { errors.push(`${dir} → ${name}: unknown package`); continue; }
     const ok = LAYERS[name] < LAYERS[dir] || SAME_LAYER_OK.has(`${dir}>${name}`);
     if (!ok) errors.push(`${dir} (layer ${LAYERS[dir]}) must not depend on ${name} (layer ${LAYERS[name]})`);
@@ -108,7 +108,7 @@ for (const dir of readdirSync(join(root, 'packages'))) {
 }
 for (const dir of PLUGINS) {
   const pkg = JSON.parse(readFileSync(join(root, 'plugins', dir, 'package.json'), 'utf8'));
-  if (!pkg.name?.startsWith('@agento/')) errors.push(`plugins/${dir}: its name must start with @agento/`);
+  if (!pkg.name?.startsWith('@oneagento/')) errors.push(`plugins/${dir}: its name must start with @oneagento/`);
   if (slimStages.includes(`plugins/${dir}`)) errors.push(`plugins/${dir}: the slim image must not include an optional plugin`);
   // The desktop tools are for the computer somebody sits at (ADR 0020).
   if (dockerfile && (dir === 'tools-desktop') === dockerfile.includes(`COPY plugins/${dir} plugins/${dir}`)) errors.push(`plugins/${dir}: the full image must include every optional plugin except tools-desktop`);
@@ -120,15 +120,15 @@ for (const dir of PLUGINS) {
       // Plan and issue ids belong in commits; a comment names the ADR or spec section instead.
       const planId = /\b(?:P\d-\d{2}|ISS-(?:AC-)?\d+|WP-[A-Z]+-\d+)\b/.exec(readFileSync(f, 'utf8'));
       if (planId) errors.push(`${f.slice(root.length + 1)} mentions ${planId[0]}: say what it means instead`);
-      for (const m of readFileSync(f, 'utf8').matchAll(/from '(@agento\/[a-z-]+)'/g)) {
+      for (const m of readFileSync(f, 'utf8').matchAll(/from '(@oneagento\/[a-z-]+)'/g)) {
         if (m[1] !== pkg.name && !declared.has(m[1])) errors.push(`plugins/${dir}: ${f.slice(root.length + 1)} imports ${m[1]}, which package.json does not declare`);
       }
       for (const n of undeclared(readFileSync(f, 'utf8'), pkg)) errors.push(`plugins/${dir}: ${f.slice(root.length + 1)} imports ${n}, which package.json does not declare`);
     }
   }
   for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies })) {
-    if (!dep.startsWith('@agento/')) continue;
-    const name = dep.slice('@agento/'.length);
+    if (!dep.startsWith('@oneagento/')) continue;
+    const name = dep.slice('@oneagento/'.length);
     if (pluginNames.has(dep)) continue; // a plugin may build on another plugin
     if (!(name in LAYERS) || name === 'cli' || name === 'testkit') errors.push(`plugins/${dir} → ${name}: plugins may depend on core packages (not the CLI or testkit) and other plugins`);
   }

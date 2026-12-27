@@ -26,7 +26,7 @@ Other problems found while porting:
 
 ## Decisions
 
-1. **New optional plugin `@agento/triggers-social`.** It registers these source types with
+1. **New optional plugin `@oneagento/triggers-social`.** It registers these source types with
    `INBOUND_SOURCE_TYPES`:
    - `reddit`;
    - `youtube`;
@@ -53,7 +53,7 @@ Other problems found while porting:
      (fixes D-4). An item repeated within one fetch is reported once.
 3. **Poll snapshots are saved (#28).**
    - Migration `0026_inbound_state` adds the table `inbound_state` (source, fingerprint, state).
-     `InboundStateStore` is a store class in `@agento/store`.
+     `InboundStateStore` is a store class in `@oneagento/store`.
    - `SourceContext.state` gives each source `load()` and `save()`.
    - The fingerprint is the source's type and settings. If they change, the snapshot is dropped
      and the source starts fresh. Snapshots of sources that are no longer configured are
@@ -63,7 +63,7 @@ Other problems found while porting:
    - Effect: after a restart, the first poll reports what changed while the agent was stopped.
      This replaces the last sentence of ADR 0011 §3.
 4. **Telegram and Discord read chats through the agent's own bot** (fixes D-24).
-   - `@agento/channels` gains a `CHANNEL_WATCHERS` registry. If a watcher for the bot's platform
+   - `@oneagento/channels` gains a `CHANNEL_WATCHERS` registry. If a watcher for the bot's platform
      watches a chat, the `ChannelHost` gives that chat's messages to the watcher, from any
      sender, and does not answer them. A watched chat is a feed, not a conversation.
    - The plugin registers one watcher per platform. The watcher passes messages to the running

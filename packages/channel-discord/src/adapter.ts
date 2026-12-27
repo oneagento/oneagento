@@ -1,8 +1,8 @@
-import { answerWithin, chunkText } from '@agento/channels';
-import type { ChannelAction, ChannelAdapter, ChannelHandlers, ChannelInbound, ChannelManifest, DeliveryTarget, InboundFile, RenderIntent } from '@agento/channels';
-import { describeError } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
-import { kindOf } from '@agento/store';
+import { answerWithin, chunkText } from '@oneagento/channels';
+import type { ChannelAction, ChannelAdapter, ChannelHandlers, ChannelInbound, ChannelManifest, DeliveryTarget, InboundFile, RenderIntent } from '@oneagento/channels';
+import { describeError } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
+import { kindOf } from '@oneagento/store';
 import type { DcInteraction, DcMessage, DcUser, DiscordApi } from './api.ts';
 import { DiscordGateway } from './gateway.ts';
 import type { ReadyInfo } from './gateway.ts';

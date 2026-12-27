@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { CONFIG, REDACTOR, SECRETS, meta } from '@agento/config';
-import type { Feature } from '@agento/config';
-import { TRACER } from '@agento/kernel';
+import { CONFIG, REDACTOR, SECRETS, meta } from '@oneagento/config';
+import type { Feature } from '@oneagento/config';
+import { TRACER } from '@oneagento/kernel';
 import { OtlpExporter } from './exporter.ts';
 
 export const OTEL_SECTION = 'otel';

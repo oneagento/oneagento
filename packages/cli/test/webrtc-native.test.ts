@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { IDENTITY } from '@agento/network';
-import type { AgentIdentity } from '@agento/network';
-import { P2P_NETWORK } from '@agento/p2p';
-import type { PeerFrame } from '@agento/p2p';
-import type { ScriptStep } from '@agento/testkit';
+import { IDENTITY } from '@oneagento/network';
+import type { AgentIdentity } from '@oneagento/network';
+import { P2P_NETWORK } from '@oneagento/p2p';
+import type { PeerFrame } from '@oneagento/p2p';
+import type { ScriptStep } from '@oneagento/testkit';
 import { webrtcFeature } from '../../../plugins/network-webrtc/src/index.ts';
 import { boot, call } from './a2a-harness.ts';
 import type { Instance, Json } from './a2a-harness.ts';
@@ -27,7 +27,7 @@ const messages = (at: Instance) => {
 // Local addresses only: no STUN server is asked (and nothing leaves this computer).
 const node = (script: ScriptStep[] = []) => boot('', script, { a2a: false, p2p: '', yaml: 'webrtc:\n  ice_servers: []\n', features: [webrtcFeature()] });
 
-describe('@agento/network-webrtc over real node-datachannel (P7-08, ADR 0027)', () => {
+describe('@oneagento/network-webrtc over real node-datachannel (P7-08, ADR 0027)', () => {
   it('pasted codes open a real data channel; the pending invite is listed; a message is answered by the other agent over it (TST-1088)', { timeout: 60_000 }, async () => {
     const a = await node();
     const b = await node([{ text: 'pong from B' }]);

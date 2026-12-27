@@ -1,10 +1,10 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Clock, ContentPart, Principal, SessionCommand } from '@agento/contracts';
-import { describeError, registryKind } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
-import type { ConversationStore, InboundStateStore } from '@agento/store';
+import type { Clock, ContentPart, Principal, SessionCommand } from '@oneagento/contracts';
+import { describeError, registryKind } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
+import type { ConversationStore, InboundStateStore } from '@oneagento/store';
 
 /** What changed at a source (spec 15 §3.2). */
 export interface Change {
@@ -66,7 +66,7 @@ export interface SourceState {
   save(value: unknown): Promise<void>;
 }
 
-/** Polled source types; `@agento/triggers-social` adds reddit, youtube, … the same way. */
+/** Polled source types; `@oneagento/triggers-social` adds reddit, youtube, … the same way. */
 export type SourceFactory = (def: SourceDef, ctx: SourceContext) => PolledSource;
 export const INBOUND_SOURCE_TYPES = registryKind<SourceFactory>('inbound-source');
 
@@ -334,7 +334,7 @@ export class SourceRunner {
       if (!def.enabled || def.type === 'webhook') continue;
       const factory = this.deps.types.get(def.type);
       if (!factory) {
-        problems.push(`source '${def.name}': type '${def.type}' is not available${['twitter', 'reddit', 'discord', 'telegram', 'youtube', 'instagram'].includes(def.type) ? ' (social sources come with @agento/triggers-social)' : ''}`);
+        problems.push(`source '${def.name}': type '${def.type}' is not available${['twitter', 'reddit', 'discord', 'telegram', 'youtube', 'instagram'].includes(def.type) ? ' (social sources come with @oneagento/triggers-social)' : ''}`);
         continue;
       }
       let source: PolledSource;

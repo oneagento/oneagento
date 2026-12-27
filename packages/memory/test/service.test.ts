@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EmbeddingIdentity, LlmGateway } from '@agento/contracts';
-import { silentLogger } from '@agento/kernel';
-import { SqliteVectorStore, migrate, openDb } from '@agento/store';
-import type { Db } from '@agento/store';
-import { FakeClock, testDsn } from '@agento/testkit';
+import type { EmbeddingIdentity, LlmGateway } from '@oneagento/contracts';
+import { silentLogger } from '@oneagento/kernel';
+import { SqliteVectorStore, migrate, openDb } from '@oneagento/store';
+import type { Db } from '@oneagento/store';
+import { FakeClock, testDsn } from '@oneagento/testkit';
 import { MEMORY_COLLECTION, MemoryDenied, MemoryService, RagEngine, knowledgeBases, parseDecision, parseFacts, wordShare } from '../src/index.ts';
 import type { MemoryCaller, MemorySettings } from '../src/index.ts';
 
@@ -306,7 +306,7 @@ describe('fact lines, history across sessions and search hits', () => {
 
 describe('memory and knowledge config (spec 13 §5)', () => {
   async function build(text: string) {
-    const { SchemaRegistry, buildConfig, registerCoreSchema } = await import('@agento/config');
+    const { SchemaRegistry, buildConfig, registerCoreSchema } = await import('@oneagento/config');
     const { registerMemorySchema } = await import('../src/index.ts');
     const registry = new SchemaRegistry();
     registerCoreSchema(registry);

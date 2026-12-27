@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it } from 'vitest';
-import { dtlsSafetyNumber } from '@agento/p2p';
-import type { RtcChannel } from '@agento/p2p';
+import { dtlsSafetyNumber } from '@oneagento/p2p';
+import type { RtcChannel } from '@oneagento/p2p';
 import { NdcConnection, iceServers } from '../src/datachannel.ts';
 import type { NdcLibrary } from '../src/datachannel.ts';
 

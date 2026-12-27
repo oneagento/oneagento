@@ -1,5 +1,5 @@
-import { LlmError } from '@agento/contracts';
-import type { ChatChunk, ChatRequest, ChatResult, ChatStream, LlmErrorKind, LlmGateway, ToolCallPart } from '@agento/contracts';
+import { LlmError } from '@oneagento/contracts';
+import type { ChatChunk, ChatRequest, ChatResult, ChatStream, LlmErrorKind, LlmGateway, ToolCallPart } from '@oneagento/contracts';
 
 /** One scripted model response. Steps are consumed in order, one per model call. */
 export type ScriptStep =

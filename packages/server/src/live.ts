@@ -1,7 +1,7 @@
-import type { AuthContext, AuthService } from '@agento/auth';
-import { hasScope } from '@agento/contracts';
-import { describeError, token } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
+import type { AuthContext, AuthService } from '@oneagento/auth';
+import { hasScope } from '@oneagento/contracts';
+import { describeError, token } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
 
 export interface LiveCredential {
   /** How the connection signed in; repeated to see whether that still works. */

@@ -5,11 +5,11 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { ConfigService, MemoryOverlayStore, MemorySecretStore, SchemaRegistry, SecretResolver, registerCoreSchema } from '@agento/config';
-import { systemClock } from '@agento/contracts';
-import { ToolRegistry, defineTool } from '@agento/engine';
-import type { ToolContext } from '@agento/engine';
-import { Diagnostics, silentLogger } from '@agento/kernel';
+import { ConfigService, MemoryOverlayStore, MemorySecretStore, SchemaRegistry, SecretResolver, registerCoreSchema } from '@oneagento/config';
+import { systemClock } from '@oneagento/contracts';
+import { ToolRegistry, defineTool } from '@oneagento/engine';
+import type { ToolContext } from '@oneagento/engine';
+import { Diagnostics, silentLogger } from '@oneagento/kernel';
 import { BUILTIN_POLICY_PACKS, McpClientManager, McpConnection, applyPack, childEnv, classify, flattenError, registerMcpSchema, toOutcome } from '../src/index.ts';
 
 const FIXTURE = fileURLToPath(new URL('./fixtures/server.ts', import.meta.url));

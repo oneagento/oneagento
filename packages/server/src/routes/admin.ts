@@ -1,10 +1,10 @@
 import { LIVE_CONNECTIONS } from '../live.ts';
 import { z } from 'zod';
-import { API_KEYS, AUTH, AUTH_SERVICES, chainOf, mintVisitorToken, normaliseScopes, rolesOf } from '@agento/auth';
-import { CONFIG, REDACTOR, SECRETS, secretName } from '@agento/config';
-import { hasScope } from '@agento/contracts';
-import type { ServiceContainer } from '@agento/kernel';
-import { SECURITY_EVENTS } from '@agento/store';
+import { API_KEYS, AUTH, AUTH_SERVICES, chainOf, mintVisitorToken, normaliseScopes, rolesOf } from '@oneagento/auth';
+import { CONFIG, REDACTOR, SECRETS, secretName } from '@oneagento/config';
+import { hasScope } from '@oneagento/contracts';
+import type { ServiceContainer } from '@oneagento/kernel';
+import { SECURITY_EVENTS } from '@oneagento/store';
 import { decodeCursor, page } from '../cursor.ts';
 import { RESTART } from '../restart.ts';
 import { HttpProblem, notFound } from '../http.ts';

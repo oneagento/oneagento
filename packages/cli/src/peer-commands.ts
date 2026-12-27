@@ -121,7 +121,7 @@ export async function a2aCommand(root: string, mode: RunMode, io: Io, sub: strin
   const help = 'a2a token issue <name> | a2a token list | a2a token revoke <key_id> | a2a connections … | a2a peers …';
   if (sub !== 'token' || !['issue', 'list', 'revoke'].includes(action ?? '')) return usage(io, help);
   if (action !== 'list' && !arg) return usage(io, help);
-  const { issueToken, listTokens, revokeToken, A2aTokenError, serverSettings } = await import('@agento/a2a');
+  const { issueToken, listTokens, revokeToken, A2aTokenError, serverSettings } = await import('@oneagento/a2a');
   return withApp(root, mode, io, async (app) => {
     const services = app.kernel.services;
     const off = !serverSettings(app.config).enabled;
@@ -167,7 +167,7 @@ async function a2aConnections(root: string, mode: RunMode, io: Io, action: strin
   const help = 'a2a connections list [--status pending|approved|rejected|revoked] | a2a connections approve|reject|revoke <client_id>';
   if (!['list', 'approve', 'reject', 'revoke'].includes(action ?? '') || (action !== 'list' && !arg)) return usage(io, help);
   if (status && !['pending', 'approved', 'rejected', 'revoked'].includes(status)) return usage(io, help);
-  const { A2A_CLIENTS, A2A_OAUTH, serverSettings } = await import('@agento/a2a');
+  const { A2A_CLIENTS, A2A_OAUTH, serverSettings } = await import('@oneagento/a2a');
   return withApp(root, mode, io, async (app) => {
     const services = app.kernel.services;
     const store = services.get(A2A_CLIENTS);
@@ -212,7 +212,7 @@ async function a2aConnections(root: string, mode: RunMode, io: Io, action: strin
 async function a2aPeers(root: string, mode: RunMode, io: Io, action: string | undefined, arg: string | undefined, json: boolean, clientId?: string): Promise<number> {
   const help = 'a2a peers list | a2a peers connect <url> | a2a peers add <url> <client_id> | a2a peers forget <url>';
   if (!['list', 'connect', 'add', 'forget'].includes(action ?? '') || (action !== 'list' && !arg) || (action === 'add' && !clientId)) return usage(io, help);
-  const { A2A_CLIENTS, A2A_OAUTH, A2aConnectError, baseOf } = await import('@agento/a2a');
+  const { A2A_CLIENTS, A2A_OAUTH, A2aConnectError, baseOf } = await import('@oneagento/a2a');
   return withApp(root, mode, io, async (app) => {
     const services = app.kernel.services;
     const store = services.get(A2A_CLIENTS);

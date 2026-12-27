@@ -34,8 +34,8 @@ const names = ['packages', 'plugins']
   .flatMap((g) => readdirSync(join(root, g)).map((d) => join(root, g, d, 'package.json')))
   .filter((f) => existsSync(f))
   .map((f) => JSON.parse(readFileSync(f, 'utf8')).name)
-  .filter((n) => n !== '@agento/testkit')
-  .map((n) => (n === '@agento/cli' ? opts.name : n.replace('@agento/', `${opts.scope}/`)))
+  .filter((n) => n !== '@oneagento/testkit')
+  .map((n) => (n === '@oneagento/cli' ? opts.name : n.replace('@oneagento/', `${opts.scope}/`)))
   .sort();
 
 const failed = [];

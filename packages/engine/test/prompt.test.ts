@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { AgentSpec } from '@agento/contracts';
-import type { AgentSpecInput, ToolSelector } from '@agento/contracts';
+import { AgentSpec } from '@oneagento/contracts';
+import type { AgentSpecInput, ToolSelector } from '@oneagento/contracts';
 import { AgentCatalog, ToolRegistry, capabilitiesBlock, computeToolView, defineTool, instructionProblem, mentionedTools, renderTurnContext } from '../src/index.ts';
 
 const NOW = Date.UTC(2026, 8, 26, 14, 5, 59);

@@ -15,7 +15,7 @@ Python one byte for byte.
 
 ## Decisions
 
-1. **Package.** `@agento/network` (layer 2, the slot reserved for it) holds `AgentIdentity`,
+1. **Package.** `@oneagento/network` (layer 2, the slot reserved for it) holds `AgentIdentity`,
    the signed-message builders, `checkSigned`, safety numbers, the JWK form, rosters and the
    team directory. It uses `node:crypto` only (Ed25519 is built in), and imports nothing
    above config/kernel, so the later A2A and P2P plugins sit on top of it.

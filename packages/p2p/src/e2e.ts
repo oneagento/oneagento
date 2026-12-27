@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
-import { fromB64url, sha256hex, verifySignature } from '@agento/network';
-import type { AgentIdentity } from '@agento/network';
+import { fromB64url, sha256hex, verifySignature } from '@oneagento/network';
+import type { AgentIdentity } from '@oneagento/network';
 
 /**
  * End-to-end encryption between Node peers (ADR 0019 §3, wire v2). The handshake carries a

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { EngineEvent } from '@agento/contracts';
-import { FakeClock } from '@agento/testkit';
+import type { EngineEvent } from '@oneagento/contracts';
+import { FakeClock } from '@oneagento/testkit';
 import { Presence } from '../src/presence.ts';
 
 function setup() {

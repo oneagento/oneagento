@@ -1,5 +1,5 @@
 {
-  "name": "@agento/migrate",
+  "name": "@oneagento/migrate",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,11 +10,11 @@
     "dist"
   ],
   "dependencies": {
-    "@agento/contracts": "*",
-    "@agento/store": "*",
+    "@oneagento/contracts": "*",
+    "@oneagento/store": "*",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@agento/testkit": "*"
+    "@oneagento/testkit": "*"
   }
 }

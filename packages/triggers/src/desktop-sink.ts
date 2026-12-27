@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
-import { describeError } from '@agento/kernel';
-import type { Notification } from '@agento/store';
+import { describeError } from '@oneagento/kernel';
+import type { Notification } from '@oneagento/store';
 import type { NotifySink, SinkFactory, SinkResult } from './notifier.ts';
 
 /** One program to run: arguments and environment only, never a shell line, so alert text cannot become a command. */

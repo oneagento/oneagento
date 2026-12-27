@@ -1,5 +1,5 @@
 {
-  "name": "@agento/tools-videogen",
+  "name": "@oneagento/tools-videogen",
   "version": "0.0.0",
   "private": true,
   "description": "agento plugin: make, continue, edit and upscale videos with the configured video model, as background jobs.",
@@ -14,16 +14,16 @@
     "agento-plugin"
   ],
   "dependencies": {
-    "@agento/config": "*",
-    "@agento/contracts": "*",
-    "@agento/engine": "*",
-    "@agento/kernel": "*",
-    "@agento/llm": "*",
-    "@agento/store": "*",
-    "@agento/tools-core": "*",
+    "@oneagento/config": "*",
+    "@oneagento/contracts": "*",
+    "@oneagento/engine": "*",
+    "@oneagento/kernel": "*",
+    "@oneagento/llm": "*",
+    "@oneagento/store": "*",
+    "@oneagento/tools-core": "*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@agento/testkit": "*"
+    "@oneagento/testkit": "*"
   }
 }

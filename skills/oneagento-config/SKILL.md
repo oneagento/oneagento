@@ -146,5 +146,5 @@ message to the bot. Report what `doctor` said, including problems that were ther
 ## More documentation
 
 Guides for the installed version: `https://github.com/oneagento/oneagento/tree/v<version>/site`, with `how-to/` by
-task and `reference/settings.md` for all settings. Some pages write plugin names as `@agento/…`; the packages are called
-`@oneagento/…`. `agento plugin list` prints the right names.
+task and `reference/settings.md` for all settings. Pages up to 1.0.0-rc.2 write some package names as `@agento/…`;
+the packages are called `@oneagento/…`. `agento plugin list` prints the right names.

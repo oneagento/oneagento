@@ -1,4 +1,4 @@
-import { token } from '@agento/kernel';
+import { token } from '@oneagento/kernel';
 
 /**
  * Stops the process cleanly so its supervisor (Docker, systemd, launchd) starts it again.

@@ -2,7 +2,7 @@
 // ways, and the tests must notice. Nightly only; by hand: `npm run mutation`.
 export default {
   testRunner: 'vitest',
-  // Only tests that import these files directly: Stryker works on a copy, and `@agento/*` still points at the original.
+  // Only tests that import these files directly: Stryker works on a copy, and `@oneagento/*` still points at the original.
   vitest: { configFile: 'vitest.mutation.config.ts' },
   mutate: [
     'packages/tools-core/src/jail.ts',

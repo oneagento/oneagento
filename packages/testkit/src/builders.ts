@@ -1,5 +1,5 @@
-import { Message, Principal } from '@agento/contracts';
-import type { Part } from '@agento/contracts';
+import { Message, Principal } from '@oneagento/contracts';
+import type { Part } from '@oneagento/contracts';
 
 let counter = 0;
 const nextId = (prefix: string) => `${prefix}_${++counter}`;

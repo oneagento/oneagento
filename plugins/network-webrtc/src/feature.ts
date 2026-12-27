@@ -1,10 +1,10 @@
 import { createRequire } from 'node:module';
 import { z } from 'zod';
-import { CONFIG, SECRETS, meta, secretRef } from '@agento/config';
-import type { Feature } from '@agento/config';
-import { TOOLS } from '@agento/engine';
-import { P2P_NETWORK, P2P_RTC, p2pSettings } from '@agento/p2p';
-import type { RtcConnection, RtcProvider, RtcSettings } from '@agento/p2p';
+import { CONFIG, SECRETS, meta, secretRef } from '@oneagento/config';
+import type { Feature } from '@oneagento/config';
+import { TOOLS } from '@oneagento/engine';
+import { P2P_NETWORK, P2P_RTC, p2pSettings } from '@oneagento/p2p';
+import type { RtcConnection, RtcProvider, RtcSettings } from '@oneagento/p2p';
 import { NdcConnection, iceServers } from './datachannel.ts';
 import type { NdcLibrary } from './datachannel.ts';
 import { webrtcTools } from './tools.ts';
@@ -36,7 +36,7 @@ function loadLibrary(): NdcLibrary {
 
 /**
  * Direct WebRTC links between agents (spec 14 §4.8–4.9, NET-701…713 and NET-805…807;
- * ADR 0027). Gives `@agento/p2p` a data channel through node-datachannel: inside the signed
+ * ADR 0027). Gives `@oneagento/p2p` a data channel through node-datachannel: inside the signed
  * handshake, and by connection codes people paste. Needs `network.p2p.enabled`.
  */
 export function webrtcFeature(options: WebRtcFeatureOptions = {}): Feature {
@@ -104,7 +104,7 @@ export function webrtcFeature(options: WebRtcFeatureOptions = {}): Feature {
           try {
             library();
           } catch (err) {
-            return ctx.diagnostics.degraded(err instanceof Error ? err.message : String(err), { fix: { kind: 'install', hint: 'agento plugin add @agento/network-webrtc (node-datachannel ships prebuilt binaries for macOS, Linux and Windows on x64 and arm64)' } });
+            return ctx.diagnostics.degraded(err instanceof Error ? err.message : String(err), { fix: { kind: 'install', hint: 'agento plugin add @oneagento/network-webrtc (node-datachannel ships prebuilt binaries for macOS, Linux and Windows on x64 and arm64)' } });
           }
           try {
             iceServers(c);

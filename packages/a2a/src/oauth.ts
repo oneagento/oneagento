@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import type { ConfigService } from '@agento/config';
-import { MemoryRateLimiter, describeError } from '@agento/kernel';
-import type { Logger, RateLimiter } from '@agento/kernel';
-import { MAX_SKEW_SECONDS, verifySignature } from '@agento/network';
-import type { AgentIdentity } from '@agento/network';
-import { EgressGuard } from '@agento/tools-core';
+import type { ConfigService } from '@oneagento/config';
+import { MemoryRateLimiter, describeError } from '@oneagento/kernel';
+import type { Logger, RateLimiter } from '@oneagento/kernel';
+import { MAX_SKEW_SECONDS, verifySignature } from '@oneagento/network';
+import type { AgentIdentity } from '@oneagento/network';
+import { EgressGuard } from '@oneagento/tools-core';
 import { CARD_PATH } from './card.ts';
 import type { A2aClient, A2aClientStore, A2aCredential } from './clients.ts';
 import { baseUrl, serverSettings } from './config.ts';

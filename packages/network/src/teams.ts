@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
-import type { Logger } from '@agento/kernel';
+import type { Logger } from '@oneagento/kernel';
 import { RosterError, parseRosterYaml, rosterExpiry, rosterHash, verifyRoster } from './roster.ts';
 import type { RosterMember } from './roster.ts';
 

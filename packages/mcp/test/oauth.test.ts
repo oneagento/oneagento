@@ -1,18 +1,18 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { ConfigService, MemoryOverlayStore, MemorySecretStore, SchemaRegistry, SecretResolver, registerCoreSchema } from '@agento/config';
-import { systemClock } from '@agento/contracts';
-import { ToolRegistry } from '@agento/engine';
-import type { ToolContext } from '@agento/engine';
-import { Diagnostics, silentLogger } from '@agento/kernel';
-import { CredentialStore, migrate, openDb } from '@agento/store';
-import type { Db } from '@agento/store';
+import { ConfigService, MemoryOverlayStore, MemorySecretStore, SchemaRegistry, SecretResolver, registerCoreSchema } from '@oneagento/config';
+import { systemClock } from '@oneagento/contracts';
+import { ToolRegistry } from '@oneagento/engine';
+import type { ToolContext } from '@oneagento/engine';
+import { Diagnostics, silentLogger } from '@oneagento/kernel';
+import { CredentialStore, migrate, openDb } from '@oneagento/store';
+import type { Db } from '@oneagento/store';
 import { McpClientManager, registerMcpSchema } from '../src/index.ts';
 import { OAUTH_KIND, OAuthFlows, SignInRequired, StoredOAuthProvider } from '../src/oauth.ts';
 import type { ProviderOptions } from '../src/oauth.ts';
 import type { OAuthFlow, OAuthRecord } from '../src/oauth.ts';
 import { startOAuthMcpServer } from './fixtures/oauth-server.ts';
 import type { OAuthFixture } from './fixtures/oauth-server.ts';
-import { testDsn } from '@agento/testkit';
+import { testDsn } from '@oneagento/testkit';
 
 let db: Db | undefined;
 let fixture: OAuthFixture | undefined;

@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { ToolMeta, andSelectors } from '@agento/contracts';
-import type { LedgerEntry } from '@agento/contracts';
-import type { AgentSpec, Clock, ContentPart, PendingKind, Principal, Session, SessionKind, ToolSchema, ToolSelector, TrustLevel } from '@agento/contracts';
-import { registryKind } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
+import { ToolMeta, andSelectors } from '@oneagento/contracts';
+import type { LedgerEntry } from '@oneagento/contracts';
+import type { AgentSpec, Clock, ContentPart, PendingKind, Principal, Session, SessionKind, ToolSchema, ToolSelector, TrustLevel } from '@oneagento/contracts';
+import { registryKind } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
 import { LOAD_TOOLS } from './exposure.ts';
 
 /** What a tool receives besides its arguments. Tools never reach for globals. */

@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { defineTool, failure } from '@agento/engine';
-import type { ToolContext, ToolDefinition, ToolOutput } from '@agento/engine';
-import { MemoryDenied } from '@agento/memory';
-import type { KnowledgeNotice, KnowledgeService, MemoryCaller, MemoryService } from '@agento/memory';
-import type { ConversationStore } from '@agento/store';
+import { defineTool, failure } from '@oneagento/engine';
+import type { ToolContext, ToolDefinition, ToolOutput } from '@oneagento/engine';
+import { MemoryDenied } from '@oneagento/memory';
+import type { KnowledgeNotice, KnowledgeService, MemoryCaller, MemoryService } from '@oneagento/memory';
+import type { ConversationStore } from '@oneagento/store';
 
 const callerOf = (ctx: ToolContext): MemoryCaller => ({ userId: ctx.principal.userId, sessionId: ctx.session.id, mode: ctx.principal.memoryMode, trust: ctx.trust });
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');

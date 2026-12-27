@@ -2,9 +2,9 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parse } from 'yaml';
-import { FileSecretStore } from '@agento/config';
-import { convertPythonConfig } from '@agento/migrate';
-import type { ConfigConversion, ConfigNote } from '@agento/migrate';
+import { FileSecretStore } from '@oneagento/config';
+import { convertPythonConfig } from '@oneagento/migrate';
+import type { ConfigConversion, ConfigNote } from '@oneagento/migrate';
 import { DEFAULT_INIT_PROFILE, createApp } from './app.ts';
 import type { App } from './app.ts';
 import { InstanceLockedError, acquireLock, ensureLayout, pathsFor } from './instance.ts';
@@ -73,7 +73,7 @@ async function check(conv: ConfigConversion, mode: RunMode): Promise<Check> {
 
 async function unknownTools(app: App, names: string[]): Promise<string[]> {
   if (!names.length) return [];
-  const { TOOLS } = await import('@agento/engine');
+  const { TOOLS } = await import('@oneagento/engine');
   if (!app.kernel.services.has(TOOLS)) return [];
   const known = new Set(app.kernel.services.get(TOOLS).list().map((t) => t.name));
   return names.filter((n) => !known.has(n) && !n.includes('__'));
@@ -206,7 +206,7 @@ export async function migrateConfig(root: string, io: Io, flags: MigrateConfigFl
     if (conv.oauth.length) {
       // The credential store needs the app (its database and encryption key).
       const n = await withApp(async (app) => {
-        const { CREDENTIALS } = await import('@agento/store');
+        const { CREDENTIALS } = await import('@oneagento/store');
         if (!app.kernel.services.has(CREDENTIALS)) return 0;
         const creds = app.kernel.services.get(CREDENTIALS);
         for (const o of conv.oauth) await creds.put('mcp_oauth', o.id, { ...o.record, signedInAt: Date.now() });

@@ -1,8 +1,8 @@
-import { hasScope } from '@agento/contracts';
-import type { ContentPart, EngineEvent, InboundEnvelope, Principal, Session } from '@agento/contracts';
-import { describeError } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
-import type { MediaItem } from '@agento/store';
+import { hasScope } from '@oneagento/contracts';
+import type { ContentPart, EngineEvent, InboundEnvelope, Principal, Session } from '@oneagento/contracts';
+import { describeError } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
+import type { MediaItem } from '@oneagento/store';
 import { CommandRouter, parseCommand } from './commands.ts';
 import type { ChatControl, CommandServices } from './commands.ts';
 import { DECISION_TEXT, endsTurn, render } from './render.ts';

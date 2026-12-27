@@ -1,4 +1,4 @@
-import type { PendingKind, Principal, TrustLevel, Usage } from '@agento/contracts';
+import type { PendingKind, Principal, TrustLevel, Usage } from '@oneagento/contracts';
 import type { Selectable } from 'kysely';
 import type { Db } from './driver.ts';
 import type { PendingToolCallsTable } from './schema.ts';

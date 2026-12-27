@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { EnvSecretStore, SecretResolver } from '@agento/config';
-import { systemClock } from '@agento/contracts';
-import { silentLogger } from '@agento/kernel';
+import { EnvSecretStore, SecretResolver } from '@oneagento/config';
+import { systemClock } from '@oneagento/contracts';
+import { silentLogger } from '@oneagento/kernel';
 import { ModelCatalog, ModelInfoService } from '../src/index.ts';
 
 // Live contract test for model discovery (spec 05 D21), against the real providers. Off unless

@@ -1,5 +1,5 @@
-import { newId } from '@agento/contracts';
-import type { TrustLevel } from '@agento/contracts';
+import { newId } from '@oneagento/contracts';
+import type { TrustLevel } from '@oneagento/contracts';
 import type { Db } from './driver.ts';
 import type { HeartbeatNotesTable } from './schema.ts';
 

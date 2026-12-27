@@ -1,8 +1,8 @@
-import { token } from '@agento/kernel';
+import { token } from '@oneagento/kernel';
 
 /**
- * What `@agento/p2p` needs from a WebRTC library (ADR 0027). The plugin
- * `@agento/network-webrtc` provides it with node-datachannel; tests use an in-memory one.
+ * What `@oneagento/p2p` needs from a WebRTC library (ADR 0027). The plugin
+ * `@oneagento/network-webrtc` provides it with node-datachannel; tests use an in-memory one.
  * Signalling is non-trickle: each SDP carries all its ICE candidates (NET-704).
  */
 export interface RtcChannel {

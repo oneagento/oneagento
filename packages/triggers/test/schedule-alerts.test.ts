@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { silentLogger } from '@agento/kernel';
-import type { EngineEvent } from '@agento/contracts';
+import { silentLogger } from '@oneagento/kernel';
+import type { EngineEvent } from '@oneagento/contracts';
 import { ScheduleAlerts } from '../src/schedule-alerts.ts';
 
 let emit: (type: string, payload?: unknown, sessionId?: string) => void;

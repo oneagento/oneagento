@@ -1,4 +1,4 @@
-import type { Message } from '@agento/contracts';
+import type { Message } from '@oneagento/contracts';
 import type { RegisteredTool, ToolRegistry } from './tools.ts';
 
 /** `tools.deferred` (spec 06 §4.5): only a core set of tools is sent; the rest are loaded on demand. */

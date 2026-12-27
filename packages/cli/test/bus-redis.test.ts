@@ -2,11 +2,11 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { EVENT_VERSION } from '@agento/contracts';
-import type { EngineEvent } from '@agento/contracts';
-import { BUS_TRANSPORT, EVENT_BUS } from '@agento/engine';
-import { LOCKS, RATE_LIMITER } from '@agento/kernel';
-import { testDsn, testingPostgres } from '@agento/testkit';
+import { EVENT_VERSION } from '@oneagento/contracts';
+import type { EngineEvent } from '@oneagento/contracts';
+import { BUS_TRANSPORT, EVENT_BUS } from '@oneagento/engine';
+import { LOCKS, RATE_LIMITER } from '@oneagento/kernel';
+import { testDsn, testingPostgres } from '@oneagento/testkit';
 import { createClient } from '@redis/client';
 import { createApp } from '../src/index.ts';
 import type { App } from '../src/index.ts';
@@ -39,14 +39,14 @@ describe('coordination (P8-03 step 3)', () => {
   });
 
   it('the plugin with no redis.url changes nothing and says so', async () => {
-    const app = await replica('plugins: ["@agento/bus-redis"]\n');
+    const app = await replica('plugins: ["@oneagento/bus-redis"]\n');
     await app.start();
     expect(redisLine(app)).toMatchObject({ status: 'disabled' });
     expect(coordination(app)).toBe('events, rate limits and locks in this process');
   });
 
   it('a redis.url naming a secret that is not set is degraded, and nothing is replaced', async () => {
-    const app = await replica('plugins: ["@agento/bus-redis"]\nredis:\n  url: "redis://:${secret:REDIS_TEST_MISSING}@127.0.0.1:1"\n');
+    const app = await replica('plugins: ["@oneagento/bus-redis"]\nredis:\n  url: "redis://:${secret:REDIS_TEST_MISSING}@127.0.0.1:1"\n');
     await app.start();
     expect(redisLine(app)).toMatchObject({ status: 'degraded' });
     expect(redisLine(app)?.summary).toContain('REDIS_TEST_MISSING');
@@ -54,7 +54,7 @@ describe('coordination (P8-03 step 3)', () => {
   });
 
   it('Redis down at start: the agent starts, degraded, and limits still count', async () => {
-    const app = await replica('plugins: ["@agento/bus-redis"]\nredis:\n  url: "redis://127.0.0.1:1"\n');
+    const app = await replica('plugins: ["@oneagento/bus-redis"]\nredis:\n  url: "redis://127.0.0.1:1"\n');
     const started = await app.start();
     expect(started.fatal).toBe(false);
     expect(redisLine(app)).toMatchObject({ status: 'degraded' });
@@ -65,7 +65,7 @@ describe('coordination (P8-03 step 3)', () => {
 
   describe.skipIf(!REDIS)('two replicas on one Redis (AGENTO_TEST_REDIS)', () => {
     it('share events, rate limits and locks', async () => {
-      const yaml = `plugins: ["@agento/bus-redis"]\nredis:\n  url: "${REDIS ?? ''}"\n  prefix: ${prefix}\n`;
+      const yaml = `plugins: ["@oneagento/bus-redis"]\nredis:\n  url: "${REDIS ?? ''}"\n  prefix: ${prefix}\n`;
       const a = await replica(yaml);
       const b = await replica(yaml);
       const probe = createClient({ url: REDIS });

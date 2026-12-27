@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { CONFIG, meta } from '@agento/config';
-import type { Feature, SchemaRegistry } from '@agento/config';
-import { hasScope } from '@agento/contracts';
-import { AGENTS, TOOLS, TURN_STAGES } from '@agento/engine';
-import { token } from '@agento/kernel';
-import type { ServiceContainer } from '@agento/kernel';
-import { HTTP_ROUTES, HttpProblem } from '@agento/server';
-import type { Router } from '@agento/server';
+import { CONFIG, meta } from '@oneagento/config';
+import type { Feature, SchemaRegistry } from '@oneagento/config';
+import { hasScope } from '@oneagento/contracts';
+import { AGENTS, TOOLS, TURN_STAGES } from '@oneagento/engine';
+import { token } from '@oneagento/kernel';
+import type { ServiceContainer } from '@oneagento/kernel';
+import { HTTP_ROUTES, HttpProblem } from '@oneagento/server';
+import type { Router } from '@oneagento/server';
 import { SELF_CONFIG_TOOLS, selfConfigTools } from './self-config.ts';
 import { SkillLibrary, loadSkillTool, skillsStage } from './skills.ts';
 

@@ -1,5 +1,5 @@
 import type { LanguageModelV4FilePart, LanguageModelV4Message, LanguageModelV4Prompt } from '@ai-sdk/provider';
-import type { ContentPart, Message, ToolCallPart } from '@agento/contracts';
+import type { ContentPart, Message, ToolCallPart } from '@oneagento/contracts';
 
 function escapeAttr(v: string): string {
   return v.replace(/[<>"&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '"': '&quot;', '&': '&amp;' })[c] ?? c);

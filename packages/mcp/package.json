@@ -1,5 +1,5 @@
 {
-  "name": "@agento/mcp",
+  "name": "@oneagento/mcp",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,18 +10,18 @@
     "dist"
   ],
   "dependencies": {
-    "@agento/auth": "*",
-    "@agento/config": "*",
-    "@agento/contracts": "*",
-    "@agento/engine": "*",
-    "@agento/kernel": "*",
-    "@agento/llm": "*",
-    "@agento/server": "*",
-    "@agento/store": "*",
+    "@oneagento/auth": "*",
+    "@oneagento/config": "*",
+    "@oneagento/contracts": "*",
+    "@oneagento/engine": "*",
+    "@oneagento/kernel": "*",
+    "@oneagento/llm": "*",
+    "@oneagento/server": "*",
+    "@oneagento/store": "*",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@agento/testkit": "*"
+    "@oneagento/testkit": "*"
   }
 }

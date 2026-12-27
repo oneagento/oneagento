@@ -1,10 +1,10 @@
 // Live check of the gateway against a real provider. Not part of `npm run check`.
 //   node --env-file=.env packages/llm/scripts/live-smoke.ts [model] [provider-type] [SECRET_NAME]
 //   e.g. … live-smoke.ts baidu/ernie-5.5-flash-preview:free openrouter OPENROUTER_API_KEY
-import { EnvSecretStore, SecretResolver } from '@agento/config';
-import { systemClock } from '@agento/contracts';
-import type { Message } from '@agento/contracts';
-import { Registry } from '@agento/kernel';
+import { EnvSecretStore, SecretResolver } from '@oneagento/config';
+import { systemClock } from '@oneagento/contracts';
+import type { Message } from '@oneagento/contracts';
+import { Registry } from '@oneagento/kernel';
 import { BUILTIN_PROVIDERS, Gateway } from '../src/index.ts';
 import type { ProviderDescriptor } from '../src/index.ts';
 

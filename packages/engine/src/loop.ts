@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
-import { LlmError, newId, toolCallsOf } from '@agento/contracts';
+import { LlmError, newId, toolCallsOf } from '@oneagento/contracts';
 import type {
   AgentSpec, ChatResult, Clock, ContentPart, LedgerEntry, LlmGateway, Message, ModelRef, Part, Principal, Session, ToolCallPart, ToolResultPart, ToolSelector, TrustLevel, Usage,
-} from '@agento/contracts';
-import { NOOP_TRACER, describeError } from '@agento/kernel';
-import type { Logger, Span, Tracer } from '@agento/kernel';
-import { repairToolPairing } from '@agento/llm';
-import type { ConversationStore, NewEvent, NewMessage, PendingCalls } from '@agento/store';
+} from '@oneagento/contracts';
+import { NOOP_TRACER, describeError } from '@oneagento/kernel';
+import type { Logger, Span, Tracer } from '@oneagento/kernel';
+import { repairToolPairing } from '@oneagento/llm';
+import type { ConversationStore, NewEvent, NewMessage, PendingCalls } from '@oneagento/store';
 import type { ContextManager } from './context.ts';
 import type { EventSink } from './events.ts';
 import type { NamedStage } from './stages.ts';

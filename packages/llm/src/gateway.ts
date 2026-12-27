@@ -1,10 +1,10 @@
 import { APICallError } from '@ai-sdk/provider';
 import type { EmbeddingModelV4, LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4Usage } from '@ai-sdk/provider';
-import { secretName } from '@agento/config';
-import type { SecretResolver } from '@agento/config';
-import { LlmError } from '@agento/contracts';
-import type { ChatChunk, ChatRequest, ChatResult, ChatStream, Clock, EmbedRequest, EmbedResult, EmbeddingIdentity, LlmGateway, ModelRef, ToolCallPart } from '@agento/contracts';
-import type { Registry } from '@agento/kernel';
+import { secretName } from '@oneagento/config';
+import type { SecretResolver } from '@oneagento/config';
+import { LlmError } from '@oneagento/contracts';
+import type { ChatChunk, ChatRequest, ChatResult, ChatStream, Clock, EmbedRequest, EmbedResult, EmbeddingIdentity, LlmGateway, ModelRef, ToolCallPart } from '@oneagento/contracts';
+import type { Registry } from '@oneagento/kernel';
 import { classifyError } from './errors.ts';
 import { didYouMean, keyEnvName } from './hints.ts';
 import { OPENAI_TRANSCRIBE_TYPES, normalAudioMime, speakOpenAi, transcribeOpenAi, transcribeWithChat } from './audio.ts';

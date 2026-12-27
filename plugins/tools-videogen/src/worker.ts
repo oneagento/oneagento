@@ -1,14 +1,14 @@
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Clock, ContentPart, SessionCommand } from '@agento/contracts';
-import { describeError } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
-import { VIDEO_EXTENSIONS } from '@agento/llm';
-import type { GeneratedVideo } from '@agento/llm';
-import { MediaStore } from '@agento/store';
-import type { ConversationStore, Job, JobQueue, PendingCalls } from '@agento/store';
-import type { Workspace } from '@agento/tools-core';
+import type { Clock, ContentPart, SessionCommand } from '@oneagento/contracts';
+import { describeError } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
+import { VIDEO_EXTENSIONS } from '@oneagento/llm';
+import type { GeneratedVideo } from '@oneagento/llm';
+import { MediaStore } from '@oneagento/store';
+import type { ConversationStore, Job, JobQueue, PendingCalls } from '@oneagento/store';
+import type { Workspace } from '@oneagento/tools-core';
 import { VIDEO_JOB } from './tools.ts';
 import type { VideoGenSettings, VideoJobPayload, VideoMaker } from './tools.ts';
 

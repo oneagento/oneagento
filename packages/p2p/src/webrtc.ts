@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import type { Logger } from '@agento/kernel';
-import type { AgentIdentity } from '@agento/network';
+import type { Logger } from '@oneagento/kernel';
+import type { AgentIdentity } from '@oneagento/network';
 import { CodeError, MAX_CODE_CHARS, codeSigner, decodeCode, dtlsSafetyNumber, makeCode } from './codes.ts';
 import type { ConnectionCode } from './codes.ts';
 import { RtcLink } from './peer.ts';
@@ -21,7 +21,7 @@ export class RtcError extends Error {
 export const INVITE_TTL_MS = 10 * 60_000;
 /** NET-511: at most this many offers wait inside handshake requests. */
 const MAX_PARKED = 100;
-export const NOT_INSTALLED = 'WebRTC is not installed on this agent: add the plugin with `agento plugin add @agento/network-webrtc`.';
+export const NOT_INSTALLED = 'WebRTC is not installed on this agent: add the plugin with `agento plugin add @oneagento/network-webrtc`.';
 export const WEBRTC_OFF = 'WebRTC is off on this agent (webrtc.enabled).';
 export const RTC_FAILED_TEXT = 'Direct connection failed — the two agents could not reach each other (often both are behind symmetric NAT). Configure webrtc.turn_url (a TURN relay) on either agent and try again.';
 

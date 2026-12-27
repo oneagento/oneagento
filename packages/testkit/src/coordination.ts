@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Locks, RateLimiter } from '@agento/kernel';
+import type { Locks, RateLimiter } from '@oneagento/kernel';
 
 type Make<T> = () => T | Promise<T>;
 

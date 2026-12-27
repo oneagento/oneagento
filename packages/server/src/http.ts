@@ -4,15 +4,15 @@ import { Readable } from 'node:stream';
 import Fastify from 'fastify';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
-import { httpContext, isLoopback } from '@agento/auth';
-import type { AuthService } from '@agento/auth';
-import { addressList, plainAddress } from '@agento/config';
-import type { ConfigService } from '@agento/config';
-import { hasScope, newId } from '@agento/contracts';
-import type { Principal, Problem, Session } from '@agento/contracts';
-import { METRICS, ServiceNotFoundError, describeError, registryKind } from '@agento/kernel';
-import type { Diagnostics, FixHint, Logger, ManagedService, ServiceContainer } from '@agento/kernel';
-import type { ConversationStore } from '@agento/store';
+import { httpContext, isLoopback } from '@oneagento/auth';
+import type { AuthService } from '@oneagento/auth';
+import { addressList, plainAddress } from '@oneagento/config';
+import type { ConfigService } from '@oneagento/config';
+import { hasScope, newId } from '@oneagento/contracts';
+import type { Principal, Problem, Session } from '@oneagento/contracts';
+import { METRICS, ServiceNotFoundError, describeError, registryKind } from '@oneagento/kernel';
+import type { Diagnostics, FixHint, Logger, ManagedService, ServiceContainer } from '@oneagento/kernel';
+import type { ConversationStore } from '@oneagento/store';
 import { IdempotencyCache } from './idempotency.ts';
 
 /** How long requests in flight may run on once the server is stopping. */

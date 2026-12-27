@@ -2,7 +2,7 @@ import { createElement as h, useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Box, Text, useInput } from 'ink';
 import type { Key } from 'ink';
-import type { Message, Session } from '@agento/contracts';
+import type { Message, Session } from '@oneagento/contracts';
 import type { TuiClient } from './client.ts';
 import type { ModalKind } from './commands.ts';
 import type { LogLine } from './app.ts';

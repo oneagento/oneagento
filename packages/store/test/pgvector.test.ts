@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
 import { SqliteVectorStore, migrate, openDb, pgvectorStatus, tryPg, vectorLiteral } from '../src/index.ts';
 import type { Db, Meta } from '../src/index.ts';
-import { testDsn, testingPostgres } from '@agento/testkit';
+import { testDsn, testingPostgres } from '@oneagento/testkit';
 
 // P8-03 step 2 (ADR 0030): pgvector, when the Postgres server has it. CI's Postgres job uses
 // the pgvector image; a server without it runs only the first two tests.

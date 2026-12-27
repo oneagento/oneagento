@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import type { ServiceContainer } from '@agento/kernel';
-import { HttpProblem } from '@agento/server';
-import type { RouteModule } from '@agento/server';
-import { MAX_URL_CHARS } from '@agento/contracts';
+import type { ServiceContainer } from '@oneagento/kernel';
+import { HttpProblem } from '@oneagento/server';
+import type { RouteModule } from '@oneagento/server';
+import { MAX_URL_CHARS } from '@oneagento/contracts';
 import { CodeError, MAX_CODE_CHARS } from './codes.ts';
 import { HeldError } from './conversations.ts';
 import { HandshakeError } from './network.ts';
@@ -154,7 +154,7 @@ export function p2pRoutes(): RouteModule {
       },
     });
 
-    // NET-705/707/708/713: WebRTC by pasted codes, when the plugin @agento/network-webrtc is installed (ADR 0027).
+    // NET-705/707/708/713: WebRTC by pasted codes, when the plugin @oneagento/network-webrtc is installed (ADR 0027).
     router.add({
       method: 'POST', path: '/api/v1/network/webrtc/invite', scope: 'network:manage', errors: [502, 503],
       summary: 'Make a WebRTC invite: a connection code for another agent\'s operator to answer (valid 10 minutes)',

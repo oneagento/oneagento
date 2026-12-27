@@ -2,12 +2,12 @@ import { createServer } from 'node:http';
 import { SignJWT, exportJWK, exportSPKI, generateKeyPair } from 'jose';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { ConfigService, MemoryOverlayStore, MemorySecretStore, SchemaRegistry, SecretResolver, registerCoreSchema } from '@agento/config';
-import { hasScope } from '@agento/contracts';
-import { Diagnostics, MemoryRateLimiter, Registry, silentLogger } from '@agento/kernel';
-import { migrate, openDb } from '@agento/store';
-import type { Db } from '@agento/store';
-import { FakeClock, rateLimiterConformance, testDsn } from '@agento/testkit';
+import { ConfigService, MemoryOverlayStore, MemorySecretStore, SchemaRegistry, SecretResolver, registerCoreSchema } from '@oneagento/config';
+import { hasScope } from '@oneagento/contracts';
+import { Diagnostics, MemoryRateLimiter, Registry, silentLogger } from '@oneagento/kernel';
+import { migrate, openDb } from '@oneagento/store';
+import type { Db } from '@oneagento/store';
+import { FakeClock, rateLimiterConformance, testDsn } from '@oneagento/testkit';
 import {
   ApiKeyStore, AuthService, POSTURE_RULES, PostureService, coreRules, registerSecuritySchema, BUILTIN_AUTHENTICATORS, PairingError, PairingService, newPairingCode, channelConfigured, channelContext, httpContext, mintVisitorToken, registerAuthSchema, verifyVisitorToken,
 } from '../src/index.ts';

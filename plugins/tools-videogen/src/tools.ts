@@ -1,12 +1,12 @@
 import { readFile, stat } from 'node:fs/promises';
 import { z } from 'zod';
-import { defineTool } from '@agento/engine';
-import type { ToolContext, ToolDefinition, ToolOutput } from '@agento/engine';
-import { sniffImageType, sniffVideoType } from '@agento/llm';
-import type { GeneratedVideo, VideoJob, VideoMediaInput, VideoPoll, VideoPosition, VideoSubmitRequest, VideoSubmitResult } from '@agento/llm';
-import type { JobQueue } from '@agento/store';
-import { isUrl } from '@agento/tools-core';
-import type { EgressGuard, Workspace } from '@agento/tools-core';
+import { defineTool } from '@oneagento/engine';
+import type { ToolContext, ToolDefinition, ToolOutput } from '@oneagento/engine';
+import { sniffImageType, sniffVideoType } from '@oneagento/llm';
+import type { GeneratedVideo, VideoJob, VideoMediaInput, VideoPoll, VideoPosition, VideoSubmitRequest, VideoSubmitResult } from '@oneagento/llm';
+import type { JobQueue } from '@oneagento/store';
+import { isUrl } from '@oneagento/tools-core';
+import type { EgressGuard, Workspace } from '@oneagento/tools-core';
 import { lastFrame } from './ffmpeg.ts';
 
 /** The part of the gateway the tools and the worker need (tests pass a fake). */

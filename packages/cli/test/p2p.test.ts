@@ -7,16 +7,16 @@ import { stringify } from 'yaml';
 import type { Server } from 'node:http';
 import { describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
-import { CONFIG } from '@agento/config';
-import { AgentIdentity, IDENTITY, acceptMessage, requestMessage, signRoster } from '@agento/network';
-import { FAILED_TEXT, P2P_CONVERSATIONS, P2P_NETWORK, P2P_PROMPT, P2P_STORE, labelled } from '@agento/p2p';
-import { LLM } from '@agento/llm';
-import type { FakeLlm, ScriptStep } from '@agento/testkit';
-import { CONVERSATIONS } from '@agento/store';
-import { TOOLS } from '@agento/engine';
-import type { ToolOutput } from '@agento/engine';
+import { CONFIG } from '@oneagento/config';
+import { AgentIdentity, IDENTITY, acceptMessage, requestMessage, signRoster } from '@oneagento/network';
+import { FAILED_TEXT, P2P_CONVERSATIONS, P2P_NETWORK, P2P_PROMPT, P2P_STORE, labelled } from '@oneagento/p2p';
+import { LLM } from '@oneagento/llm';
+import type { FakeLlm, ScriptStep } from '@oneagento/testkit';
+import { CONVERSATIONS } from '@oneagento/store';
+import { TOOLS } from '@oneagento/engine';
+import type { ToolOutput } from '@oneagento/engine';
 import { main } from '../src/index.ts';
-import type { PeerFrame } from '@agento/p2p';
+import type { PeerFrame } from '@oneagento/p2p';
 import { boot, call, freePort, newIdentity } from './a2a-harness.ts';
 import type { Instance, Json } from './a2a-harness.ts';
 
@@ -587,7 +587,7 @@ describe('P2P tools and CLI (NET-801…804, ADR 0019 step 4)', () => {
 
 describe('P2P handshake secrets at rest and on the wire (spec 09 D12, spec 14 D24)', () => {
   it('pending rows keep only a hash of the client secret, both sides, and the request says is_self_assigned: true', async () => {
-    const { DB } = await import('@agento/store');
+    const { DB } = await import('@oneagento/store');
     const rows = async (at: Instance) => JSON.stringify(await at.app.kernel.services.get(DB).selectFrom('p2p_pending').selectAll().execute());
     const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 

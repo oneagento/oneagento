@@ -1,10 +1,10 @@
 /** Providers that reuse tool-call ids within a conversation (found by the P8-05 chaos run). */
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { silentLogger } from '@agento/kernel';
-import { ConversationStore, PendingCalls, migrate, openDb } from '@agento/store';
-import type { Db } from '@agento/store';
-import { FakeClock, FakeLlm, operator, testDsn } from '@agento/testkit';
+import { silentLogger } from '@oneagento/kernel';
+import { ConversationStore, PendingCalls, migrate, openDb } from '@oneagento/store';
+import type { Db } from '@oneagento/store';
+import { FakeClock, FakeLlm, operator, testDsn } from '@oneagento/testkit';
 import { AgentCatalog, ApprovalService, EventBus, EventSink, Ingress, SessionHub, ToolPipeline, ToolRegistry, defineTool } from '../src/index.ts';
 
 let db: Db;

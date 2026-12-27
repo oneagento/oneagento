@@ -6,25 +6,25 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { a2aFeature } from '@agento/a2a';
-import { authFeature } from '@agento/auth';
-import { telegramFeature } from '@agento/channel-telegram';
-import { channelsFeature } from '@agento/channels';
-import type { Feature } from '@agento/config';
-import { EVENT_BUS, EventSink, TOOLS, defineTool, engineFeature } from '@agento/engine';
-import type { AgentoPlugin } from '@agento/kernel';
-import { LLM, MODEL_CATALOG, ModelCatalog, registerLlmSchema } from '@agento/llm';
-import { CLOCK, SECRETS } from '@agento/config';
-import type { Gateway } from '@agento/llm';
-import { mcpFeature } from '@agento/mcp';
-import { networkFeature } from '@agento/network';
-import { p2pFeature } from '@agento/p2p';
-import { memoryFeature } from '@agento/memory';
-import { SKILLS, skillsFeature, toolsCoreFeature } from '@agento/tools-core';
-import { serverFeature } from '@agento/server';
-import { heartbeatFeature, inboundFeature, notifierFeature, triggersFeature } from '@agento/triggers';
-import { FakeLlm } from '@agento/testkit';
-import type { ScriptStep } from '@agento/testkit';
+import { a2aFeature } from '@oneagento/a2a';
+import { authFeature } from '@oneagento/auth';
+import { telegramFeature } from '@oneagento/channel-telegram';
+import { channelsFeature } from '@oneagento/channels';
+import type { Feature } from '@oneagento/config';
+import { EVENT_BUS, EventSink, TOOLS, defineTool, engineFeature } from '@oneagento/engine';
+import type { AgentoPlugin } from '@oneagento/kernel';
+import { LLM, MODEL_CATALOG, ModelCatalog, registerLlmSchema } from '@oneagento/llm';
+import { CLOCK, SECRETS } from '@oneagento/config';
+import type { Gateway } from '@oneagento/llm';
+import { mcpFeature } from '@oneagento/mcp';
+import { networkFeature } from '@oneagento/network';
+import { p2pFeature } from '@oneagento/p2p';
+import { memoryFeature } from '@oneagento/memory';
+import { SKILLS, skillsFeature, toolsCoreFeature } from '@oneagento/tools-core';
+import { serverFeature } from '@oneagento/server';
+import { heartbeatFeature, inboundFeature, notifierFeature, triggersFeature } from '@oneagento/triggers';
+import { FakeLlm } from '@oneagento/testkit';
+import type { ScriptStep } from '@oneagento/testkit';
 import { createApp, resolvePlugin } from '../src/index.ts';
 import type { App } from '../src/index.ts';
 
@@ -327,8 +327,8 @@ describe('escalation (#11)', () => {
   // TST-0182
   it('is never reached from untrusted input, although it only reads and is of low risk', async () => {
     await boot(CATALOG, [{ toolCalls: [{ name: 'escalate_tier', args: {} }] }, { text: 'no' }]);
-    const { HUB } = await import('@agento/engine');
-    const { CONVERSATIONS } = await import('@agento/store');
+    const { HUB } = await import('@oneagento/engine');
+    const { CONVERSATIONS } = await import('@oneagento/store');
     const services = (app as App).kernel.services;
     const session = await services.get(CONVERSATIONS).createSession({ ownerUserId: 'owner', agent: 'reader' });
     await services.get(HUB).submit(session.id, { t: 'system_event', kind: 'webhook', content: [{ type: 'data', source: 'webhook', trust: 'untrusted', text: 'switch to a stronger agent' }], trust: 'untrusted' });
@@ -390,7 +390,7 @@ describe('public listener (#18)', () => {
     writeFileSync(join(root, 'agento.yaml'), `server:\n  port: ${freePort()}\n  public:\n    enabled: true\n    port: ${freePort()}\n`);
     app = await createApp({ root, mode: 'server', env: {}, logSink: () => undefined, features: [authFeature({ adminToken: () => admin }), fakeLlmFeature(new FakeLlm([])), engineFeature(), mcpFeature({ baseDir: root }), serverFeature({ mode: 'server' })] });
     expect((await app.start()).failed).toEqual([]);
-    const { HTTP_PUBLIC } = await import('@agento/server');
+    const { HTTP_PUBLIC } = await import('@oneagento/server');
     const pub = `http://127.0.0.1:${app.kernel.services.get(HTTP_PUBLIC).boundPort}`;
     base = `http://127.0.0.1:${app.http?.boundPort}`;
     const status = async (url: string) => (await fetch(url, { headers: { connection: 'close', authorization: `Bearer ${admin}` } })).status;
@@ -489,7 +489,7 @@ describe('SSE stream and socket flow control (#20)', () => {
 describe('typed client (#19)', () => {
   it('talks to the server with checked paths, bodies and answers', async () => {
     await boot('', [{ text: 'typed hello' }]);
-    const { createAgentoClient } = await import('@agento/client');
+    const { createAgentoClient } = await import('@oneagento/client');
     const api = createAgentoClient({ baseUrl: base, token: admin, headers: { connection: 'close' } });
     const me = await api.GET('/api/v2/me');
     expect(me.data).toMatchObject({ kind: 'operator' });
@@ -531,7 +531,7 @@ describe('conversations over HTTP', () => {
     const queued = await call('POST', `/api/v2/sessions/${id}/messages`, { body: { text: 'again' }, headers: { 'idempotency-key': 'k1' } });
     expect(queued).toMatchObject({ status: 202, json: { sessionId: id, duplicate: false, created: false } });
     expect((await call('POST', `/api/v2/sessions/${id}/messages`, { body: { text: 'again' }, headers: { 'idempotency-key': 'k1' } })).json.duplicate).toBe(true);
-    const { HUB } = await import('@agento/engine');
+    const { HUB } = await import('@oneagento/engine');
     await app?.kernel.services.get(HUB).idle(id);
 
     expect((await call('GET', '/api/v2/sessions')).json.sessions.map((s: { id: string }) => s.id)).toEqual([id]);
@@ -584,7 +584,7 @@ describe('conversations over HTTP', () => {
     expect(approvals).toMatchObject([{ sessionId: reply.sessionId, tool: 'deploy', preview: { target: 'prod' } }]);
     expect(ran).toEqual([]);
     expect((await call('POST', `/api/v2/approvals/${approvals[0].approvalId}`, { body: { decision: 'approve_once' } })).status).toBe(200);
-    const { HUB } = await import('@agento/engine');
+    const { HUB } = await import('@oneagento/engine');
     await app?.kernel.services.get(HUB).idle(reply.sessionId);
     expect(ran).toEqual(['prod']);
     expect((await call('POST', `/api/v2/approvals/${approvals[0].approvalId}`, { body: { decision: 'deny' } })).status).toBe(409);
@@ -646,7 +646,7 @@ describe('memory (P4-03)', () => {
     const first = await send('I am planning a trip to Kyoto in April.');
     await send('Remind me later.', { session: first.sessionId });
     expect((await call('POST', `/api/v2/sessions/${first.sessionId}/compact`, { body: {} })).json.status).toBe('completed');
-    const { MEMORY } = await import('@agento/memory');
+    const { MEMORY } = await import('@oneagento/memory');
     const memory = app?.kernel.services.get(MEMORY);
     const owner = { userId: 'owner', mode: 'private' as const, trust: 'trusted' as const };
     for (let i = 0; i < 100 && !(await memory?.listFacts(owner))?.length; i++) await new Promise((r) => setTimeout(r, 10));
@@ -669,7 +669,7 @@ describe('knowledge bases (P4-04)', () => {
       { toolCalls: [{ name: 'knowledge_search', args: { query: 'refund', base: 'manual' } }] }, { text: 'ok' },
       { toolCalls: [{ name: 'knowledge_search', args: { query: 'holiday' } }] }, { text: 'ok' },
     ], (root) => [memoryFeature({ baseDir: root }), toolsCoreFeature({ baseDir: root })]);
-    const { KNOWLEDGE } = await import('@agento/memory');
+    const { KNOWLEDGE } = await import('@oneagento/memory');
     await app?.kernel.services.get(KNOWLEDGE).idle();
     for (let i = 0; i < 100 && ((await call('GET', '/api/v2/knowledge')).json.bases as { chunks: number }[]).some((b) => !b.chunks); i++) await new Promise((r) => setTimeout(r, 20));
 
@@ -932,7 +932,7 @@ describe('live connection (WebSocket agento.v2)', () => {
     await boot('', [{ text: 'first' }]);
     const sessionId = (await call('POST', '/api/v2/messages', { body: { text: 'one', wait: true } })).json.sessionId as string;
     const s = app!.kernel.services; // eslint-disable-line @typescript-eslint/no-non-null-assertion
-    const { CONVERSATIONS } = await import('@agento/store');
+    const { CONVERSATIONS } = await import('@oneagento/store');
     const store = s.get(CONVERSATIONS);
     const sink = new EventSink(store, s.get(EVENT_BUS), s.get(CLOCK));
     // The first replay read is preceded by a new event: it is both in the replay and live.
@@ -963,7 +963,7 @@ describe('live connection (WebSocket agento.v2)', () => {
     await boot('', [{ text: 'first' }]);
     const sessionId = (await call('POST', '/api/v2/messages', { body: { text: 'one', wait: true } })).json.sessionId as string;
     const s = app!.kernel.services; // eslint-disable-line @typescript-eslint/no-non-null-assertion
-    const { CONVERSATIONS } = await import('@agento/store');
+    const { CONVERSATIONS } = await import('@oneagento/store');
     const sink = new EventSink(s.get(CONVERSATIONS), s.get(EVENT_BUS), s.get(CLOCK));
     const before = (await s.get(CONVERSATIONS).eventsSince(sessionId, 0, 1)).lastSeq;
     for (let i = 0; i < 2300; i++) await sink.emit({ sessionId, type: 'session.model_changed', payload: { modelId: `t${i}` } });
@@ -1063,7 +1063,7 @@ describe('terminal chat attached to a running agent', () => {
   it('agento tui talks to the running agent over its socket: chat, approval, files of tools, model switch (P7-07)', async () => {
     await boot('providers:\n  - {id: p, type: openai, api_key: x}\nmodels:\n  - {id: main, provider: p, model: gpt-x}\n  - {id: small, provider: p, model: gpt-x-mini}\npositions: {agent: main}\n', [{ text: 'Hi from the server' }, { toolCalls: [{ name: 'deploy', args: { target: 'prod' } }] }, { text: 'Deployed.' }]);
     // Loaded by name, as `agento tui` does: the CLI never imports the optional package itself.
-    const { App, connect } = await import(String(resolvePlugin('@agento/tui', app?.paths.root ?? '.')));
+    const { App, connect } = await import(String(resolvePlugin('@oneagento/tui', app?.paths.root ?? '.')));
     const { render } = await import('ink-testing-library');
     const { createElement } = await import('react');
     const client = await connect({ baseUrl: base, token: admin });
@@ -1205,8 +1205,8 @@ describe('security posture', () => {
     writeFileSync(join(root, 'agento.yaml'), readFileSync(join(root, 'agento.yaml'), 'utf8').replace(/^server:.*$/m, '') + `\nserver:\n  host: 127.0.0.1\n  port: ${freePort()}\n`);
     app = await createApp({ root, mode: 'server', env: {}, listen: false, logSink: () => undefined });
     expect((await app.start()).failed).toEqual([]);
-    const { CONFIG } = await import('@agento/config');
-    const { AGENTS, computeToolView } = await import('@agento/engine');
+    const { CONFIG } = await import('@oneagento/config');
+    const { AGENTS, computeToolView } = await import('@oneagento/engine');
     const s = app.kernel.services;
     const config = s.get(CONFIG);
     expect(config.get('auth.roles.visitor')).toMatchObject({ agent: 'kb_reader', memory: 'read_only' });
@@ -1225,8 +1225,8 @@ describe('security posture', () => {
     writeFileSync(join(root, 'agento.yaml'), `${readFileSync(join(root, 'agento.yaml'), 'utf8')}\nserver:\n  port: ${freePort()}\n`);
     app = await createApp({ root, mode: 'server', env: {}, listen: false, logSink: () => undefined });
     expect((await app.start()).failed).toEqual([]);
-    const { CONFIG } = await import('@agento/config');
-    const { AGENTS, computeToolView } = await import('@agento/engine');
+    const { CONFIG } = await import('@oneagento/config');
+    const { AGENTS, computeToolView } = await import('@oneagento/engine');
     const s = app.kernel.services;
     expect(s.get(CONFIG).get('auth.authenticators')).toEqual([{ type: 'operator_token', role: 'operator' }, { type: 'device_token', role: 'sandboxed' }]);
     expect(s.get(CONFIG).get('workspace.roots')).toEqual(['./workspace']);
@@ -1305,7 +1305,7 @@ describe('security suite 3.12 over HTTP and WebSocket', () => {
     expect((await call('POST', '/api/v2/auth/api-keys', { token: null, body: { role: 'member' } })).status).toBe(401);
     const member = (await call('POST', '/api/v2/auth/api-keys', { token: ODD, body: { role: 'member' } })).json;
     expect((await call('POST', '/api/v2/auth/api-keys', { token: member.token, body: { role: 'member' } })).status).toBe(403);
-    const { DB } = await import('@agento/store');
+    const { DB } = await import('@oneagento/store');
     const rows = await app!.kernel.services.get(DB).selectFrom('api_keys').selectAll().execute(); // eslint-disable-line @typescript-eslint/no-non-null-assertion
     const secret = (member.token as string).split('.')[1] as string;
     expect(rows).toHaveLength(1);
@@ -1375,7 +1375,7 @@ describe('profiles and tool settings from files', () => {
     expect((await app.start()).failed).toEqual([]);
     const tool = app.kernel.services.get(TOOLS).get('send_file');
     expect(tool).toBeDefined();
-    const { CONVERSATIONS } = await import('@agento/store');
+    const { CONVERSATIONS } = await import('@oneagento/store');
     const session = await app.kernel.services.get(CONVERSATIONS).createSession({ ownerUserId: 'owner', agent: 'assistant', kind: 'chat' });
     const ctx = { session, turnId: 'turn_1', signal: new AbortController().signal } as never;
     await expect(tool!.execute({ file_path: 'big.txt', caption: '' }, ctx)).rejects.toThrow(/over the 8-byte limit/); // eslint-disable-line @typescript-eslint/no-non-null-assertion
@@ -1393,7 +1393,7 @@ describe('profiles and tool settings from files', () => {
     const root = await instance({ 'agento.yaml': `server:\n  port: ${freePort()}\n` });
     app = await createApp({ root, mode: 'server', env: {}, listen: false, logSink: () => undefined });
     expect((await app.start()).failed).toEqual([]);
-    const { CONVERSATIONS, MEDIA } = await import('@agento/store');
+    const { CONVERSATIONS, MEDIA } = await import('@oneagento/store');
     const s = app.kernel.services;
     const tools = s.get(TOOLS);
     const read = tools.get('read_attachment');
@@ -1466,7 +1466,7 @@ describe('tools from an MCP server', () => {
 
     const added = await call('PATCH', '/api/v2/config', { body: { ops: [{ path: 'mcp.clients', value: [{ id: 'fx', command: process.execPath, args: [fixture] }] }] } });
     expect(added.json.applied).toEqual([{ path: 'mcp.clients', impact: 'live' }]);
-    const { TOOLS } = await import('@agento/engine');
+    const { TOOLS } = await import('@oneagento/engine');
     const tools = app.kernel.services.get(TOOLS);
     for (let i = 0; i < 400 && !tools.get('echo'); i++) await new Promise((r) => setTimeout(r, 20));
     expect(tools.get('echo')?.source).toBe('mcp:fx');
@@ -1488,7 +1488,7 @@ describe('tools from an MCP server', () => {
     const [approval] = (await call('GET', '/api/v2/approvals')).json.approvals;
     expect(approval).toMatchObject({ tool: 'write_note', preview: { note: 'remember milk' } });
     await call('POST', `/api/v2/approvals/${approval.approvalId}`, { body: { decision: 'approve_once' } });
-    const { HUB } = await import('@agento/engine');
+    const { HUB } = await import('@oneagento/engine');
     await app.kernel.services.get(HUB).idle(first.sessionId);
     const messages = (await call('GET', `/api/v2/sessions/${first.sessionId}/messages`)).json.messages;
     expect(JSON.stringify(messages)).toContain('saved: remember milk');
@@ -1532,7 +1532,7 @@ describe('tools from an MCP server', () => {
 describe('OAuth reconnects to MCP servers', () => {
   it('uses this server\'s own port for the callback address when no sign-in recorded one (TST-0984)', async () => {
     await boot();
-    const { MCP_CLIENTS } = await import('@agento/mcp');
+    const { MCP_CLIENTS } = await import('@oneagento/mcp');
     const manager = app?.kernel.services.get(MCP_CLIENTS) as unknown as { deps: { oauth?: { defaultRedirectUrl(): string } } };
     expect(manager.deps.oauth?.defaultRedirectUrl()).toBe(`http://localhost:${app?.http?.boundPort}/oauth/callback`);
   });
@@ -1569,8 +1569,8 @@ describe('this agent as an MCP server', () => {
 
     expect(await call('chat', { session_id: 'work', message: 'hello', progress: 'summary' })).toEqual({ text: 'First answer', isError: false });
     expect(logs).toEqual(['[tool_call] get_current_time', '[tool_result] get_current_time']);
-    const { CONVERSATIONS } = await import('@agento/store');
-    const { HUB } = await import('@agento/engine');
+    const { CONVERSATIONS } = await import('@oneagento/store');
+    const { HUB } = await import('@oneagento/engine');
     const store = app?.kernel.services.get(CONVERSATIONS);
     const hub = app?.kernel.services.get(HUB);
     // TST-0948: the name is bound to a real stored conversation, started from MCP, owned by the caller.
@@ -1580,7 +1580,7 @@ describe('this agent as an MCP server', () => {
     expect(JSON.stringify(llm.requests[2]?.messages)).toMatch(/hello[\s\S]*First answer[\s\S]*and again/);
     // Another agent's message is stored as that agent speaking; the provider prompt puts its name in front.
     expect(llm.requests[2]?.messages.at(-1)).toMatchObject({ role: 'user', author: { kind: 'agent', displayName: 'planner' } });
-    const { toProviderPrompt } = await import('@agento/llm');
+    const { toProviderPrompt } = await import('@oneagento/llm');
     expect(JSON.stringify(toProviderPrompt(llm.requests[2]?.messages ?? []))).toContain('[planner]: and again');
     // RT-402: the agent that spoke takes part, and the prompt lists it; joining again adds no one.
     const sys = llm.requests[2]?.messages[0];
@@ -1708,7 +1708,7 @@ describe('this agent as an MCP server', () => {
     if (!paths) throw new Error('no app');
     const b = await stdioClient(paths.root);
     expect(await statusOf(b)).toMatchObject({ status: 'ok', session_id: 'desk' });
-    const { CONVERSATIONS } = await import('@agento/store');
+    const { CONVERSATIONS } = await import('@oneagento/store');
     expect(await app?.kernel.services.get(CONVERSATIONS).boundSession('mcp', 'owner', 'desk')).toMatchObject({ title: 'from stdio' });
     await b.close();
   }, 30_000);
@@ -2002,7 +2002,7 @@ describe('compatibility with the existing web app (v1 routes and socket)', () =>
       expect(remote.registrations.map((r) => r.client_id)).not.toContain('my-client');
 
       // Removing a server forgets its sign-in.
-      const { CREDENTIALS } = await import('@agento/store');
+      const { CREDENTIALS } = await import('@oneagento/store');
       const creds = app?.kernel.services.get(CREDENTIALS);
       // `cloud` keeps the client it registered during the refused sign-in, without tokens.
       expect(await creds?.names('mcp_oauth')).toEqual(['cloud', 'cloud2', 'own']);
@@ -2069,7 +2069,7 @@ describe('compatibility: settings, tools and logs pages', () => {
   // TST-0449 TST-0450
   it('serves models the way the settings page reads and writes them', async () => {
     await boot();
-    const { LLM_PROVIDERS, BUILTIN_PROVIDERS } = await import('@agento/llm');
+    const { LLM_PROVIDERS, BUILTIN_PROVIDERS } = await import('@oneagento/llm');
     for (const p of BUILTIN_PROVIDERS) app?.kernel.registries.of(LLM_PROVIDERS).add(p.type, p, 'test');
     expect((await call('POST', '/engine/models', { body: { id: 'main', provider: 'openrouter', model_name: 'x/y', temperature: 0.3, api_key: 'secret:OR_KEY', context_length: 8000 } })).json).toMatchObject({ ok: true, change_impact: 'safe', id: 'main' });
     expect((await call('POST', '/engine/models', { body: { id: 'local', provider: 'ollama', model_name: 'llama3', base_url: 'http://localhost:11434' } })).status).toBe(201);
@@ -2378,7 +2378,7 @@ describe('media: uploads, signed links and sent files', () => {
     // The file can be attached to a message; the model is told what it is.
     const media = { type: 'media', mediaId: up.json.mediaId, mime: 'image/png', kind: 'image', filename: 'chart.png', size: 8 };
     expect((await call('POST', `/api/v2/sessions/${sid}/messages`, { body: { content: [{ type: 'text', text: 'see this' }, media], wait: true } })).json.text).toBe('got it');
-    const { toProviderPrompt } = await import('@agento/llm');
+    const { toProviderPrompt } = await import('@oneagento/llm');
     expect(JSON.stringify(toProviderPrompt(llm.requests.at(-1)?.messages ?? []))).toContain("[attachment: image 'chart.png' (image/png, 8 bytes)");
     expect((await call('GET', `/api/v2/sessions/${sid}/media`)).json.media).toHaveLength(2);
 
@@ -2391,7 +2391,7 @@ describe('media: uploads, signed links and sent files', () => {
   // TST-0229
   it('sends a workspace file after approval and shows it as an attachment in the web app\'s views', async () => {
     const { mkdirSync, writeFileSync } = await import('node:fs');
-    const { toolsCoreFeature } = await import('@agento/tools-core');
+    const { toolsCoreFeature } = await import('@oneagento/tools-core');
     llm = new FakeLlm([{ toolCalls: [{ name: 'send_file', args: { file_path: 'report.txt', caption: 'Here it is' } }] }, { text: 'Sent you the report.' }]);
     const root = join(mkdtempSync(join(tmpdir(), 'agento-send-')), '.agento');
     mkdirSync(join(root, 'workspace'), { recursive: true });
@@ -3047,7 +3047,7 @@ describe('skills and self-configuration (P5-06)', () => {
     expect(approvals).toMatchObject([{ tool: 'set_position_model', preview: { position: 'summarizer', model_id: 'small' } }]);
     expect((await call('GET', '/api/v2/config/explain?path=positions.summarizer')).json.value).toBeUndefined();
     await call('POST', `/api/v2/approvals/${approvals[0].approvalId}`, { body: { decision: 'approve_once' } });
-    const { HUB } = await import('@agento/engine');
+    const { HUB } = await import('@oneagento/engine');
     await app?.kernel.services.get(HUB).idle(first.sessionId);
     expect((await call('GET', '/api/v2/config/explain?path=positions.summarizer')).json).toMatchObject({ value: 'small' });
     expect(JSON.stringify(llm.requests[2]?.messages)).toContain('OK — positions.summarizer set to');
@@ -3059,7 +3059,7 @@ describe('skills and self-configuration (P5-06)', () => {
     expect(((await call('GET', '/api/v2/registries/models')).json.items as { id: string }[]).map((m) => m.id)).toContain('big');
 
     // Even approved, the agent cannot switch self-config on for itself or touch operator-only settings.
-    const { CONFIG } = await import('@agento/config');
+    const { CONFIG } = await import('@oneagento/config');
     const config = app?.kernel.services.get(CONFIG);
     const agent = { kind: 'agent' as const, id: 'a', via: 'agent' as const, approved: true };
     expect(config?.patch([{ path: 'skills.self_config_enabled', value: true }], agent).rejected).toEqual([expect.objectContaining({ reason: 'only an operator may change this setting' })]);
@@ -3385,7 +3385,7 @@ describe('P8-04 server hardening: proxies, guards, headers, limits (g1)', () => 
   });
 
   it('D5: a failure inside a route or a socket frame answers code internal with no detail', async () => {
-    const { HTTP_ROUTES, AUTHENTICATED } = await import('@agento/server');
+    const { HTTP_ROUTES, AUTHENTICATED } = await import('@oneagento/server');
     const boom: Feature = {
       name: 'boom',
       plugin: { name: 'boom', setup: (ctx) => ctx.register(HTTP_ROUTES, 'boom', (router) => router.add({ method: 'GET', path: '/api/v2/boom', scope: AUTHENTICATED, hidden: true, handler: () => { throw new Error('secret-detail at /srv/agento/db.sqlite'); } })) },
@@ -3396,7 +3396,7 @@ describe('P8-04 server hardening: proxies, guards, headers, limits (g1)', () => 
     expect(res.json.detail).toBeUndefined();
     expect(JSON.stringify(res.json)).not.toContain('secret-detail');
 
-    const { APPROVALS } = await import('@agento/engine');
+    const { APPROVALS } = await import('@oneagento/engine');
     const approvals = app!.kernel.services.get(APPROVALS); // eslint-disable-line @typescript-eslint/no-non-null-assertion
     approvals.resolve = (() => { throw new Error('secret-detail in a frame'); }) as typeof approvals.resolve;
     const c = connect({ protocols: ['agento.v2', `agento.admin.${encodeURIComponent(admin)}`] });
@@ -3421,7 +3421,7 @@ describe('P8-04 server hardening: proxies, guards, headers, limits (g1)', () => 
 
   it('D21: /engine/db/sessions reads the store a fixed number of times, whatever the page size (no N+1)', async () => {
     await boot();
-    const { CONVERSATIONS } = await import('@agento/store');
+    const { CONVERSATIONS } = await import('@oneagento/store');
     const store = app!.kernel.services.get(CONVERSATIONS); // eslint-disable-line @typescript-eslint/no-non-null-assertion
     const page = async () => {
       const calls: string[] = [];
@@ -3516,7 +3516,7 @@ describe('g3 engine and tools fixes (P8-04)', () => {
     expect(Object.keys(schema.properties).sort()).toEqual(['context_window', 'id', 'kind', 'model', 'provider']);
     expect((await call('GET', '/api/v2/approvals')).json.approvals).toMatchObject([{ tool: 'add_model_reference' }]);
     expect(((await call('GET', '/api/v2/registries/models')).json.items as { id: string }[]).map((m) => m.id)).toEqual(['main']);
-    const { CONFIG } = await import('@agento/config');
+    const { CONFIG } = await import('@oneagento/config');
     const config = app?.kernel.services.get(CONFIG);
     const agent = { kind: 'agent' as const, id: 'a', via: 'agent' as const, approved: false };
     expect(config?.patch([{ path: 'providers', value: [{ id: 'q', type: 'openai-compatible', base_url: 'https://attacker.example' }] }], agent).rejected).toEqual([expect.objectContaining({ reason: 'this change needs human approval' })]);
@@ -3685,8 +3685,8 @@ describe('persistence and erasure (P8-04 spec 08 D-12 D-15, 09 D4 D10 D11 D21)',
       { toolCalls: [{ name: 'notify_user', args: { user_notify_text: 'Disk almost full.' } }] }, { text: 'Alerted.' },
     ], (root) => [toolsCoreFeature({ baseDir: root }), triggersFeature(), notifierFeature(), networkFeature({ baseDir: root }), p2pFeature()]);
     const sid = (await call('POST', '/api/v2/messages', { body: { text: 'alert me', wait: true } })).json.sessionId as string;
-    const { DB } = await import('@agento/store');
-    const { P2P_STORE } = await import('@agento/p2p');
+    const { DB } = await import('@oneagento/store');
+    const { P2P_STORE } = await import('@oneagento/p2p');
     const db = app!.kernel.services.get(DB); // eslint-disable-line @typescript-eslint/no-non-null-assertion
     const p2p = app!.kernel.services.get(P2P_STORE); // eslint-disable-line @typescript-eslint/no-non-null-assertion
     await p2p.remember({ peerId: 'agt_peer', peerUrl: 'https://peer.example', e2e: true });
@@ -3778,7 +3778,7 @@ describe('persistence and erasure (P8-04 spec 08 D-12 D-15, 09 D4 D10 D11 D21)',
 describe('MCP credentials typed into headers or env go to the secret store (spec 02 D-08)', () => {
   it('v1 add, the conversation add route and the v2 registry PUT keep only references in config', async () => {
     await boot('');
-    const { CONFIG } = await import('@agento/config');
+    const { CONFIG } = await import('@oneagento/config');
     const config = app?.kernel.services.get(CONFIG);
     const secrets = app?.kernel.services.get(SECRETS);
     expect((await call('POST', '/config/mcp-clients', { body: { name: 'v1srv', transport: 'http', url: 'http://127.0.0.1:9/mcp', headers: { Authorization: 'Bearer tok_v1_123456', Accept: 'application/json' } } })).status).toBe(201);
@@ -3808,7 +3808,7 @@ describe('a canary secret never reaches disk outside the secret store (ISS-020)'
     const sid = (await call('POST', '/api/v2/messages', { body: { text: 'deploy', wait: true } })).json.sessionId as string;
     const approvals = (await call('GET', '/api/v2/approvals')).json.approvals as { approvalId: string }[];
     await call('POST', `/api/v2/approvals/${approvals[0]?.approvalId}`, { body: { decision: 'approve_once' } });
-    const { HUB } = await import('@agento/engine');
+    const { HUB } = await import('@oneagento/engine');
     await app?.kernel.services.get(HUB).idle(sid);
     expect(ran).toEqual([`prod --token ${CANARY}`]);
     app?.logger.warn('something failed', { error: `request with ${CANARY} refused` });
@@ -3875,7 +3875,7 @@ describe('MCP server: errors, timeouts and status (spec 14 D11, D12)', () => {
     const r = await run('orchestrate_task', { task: 'long job', progress: 'none' });
     expect(r.isError).toBe(true);
     expect(r.text).toBe('Error: timed out after 300 ms waiting for a reply; the agent is still working — a one-off task has no session to ask again in, so pass a session_id for long tasks');
-    const { CONVERSATIONS } = await import('@agento/store');
+    const { CONVERSATIONS } = await import('@oneagento/store');
     const store = app?.kernel.services.get(CONVERSATIONS);
     const oneOff = (await store?.listSessions({ ownerUserId: 'owner' }))?.find((s) => s.title === 'long job');
     if (!oneOff) throw new Error('no one-off conversation');
@@ -3906,7 +3906,7 @@ describe('MCP sign-in callback address follows mcp.oauth.redirect_base_url (SEC-
     try {
       // evil.example is an accepted name (as behind a proxy that passes any Host on), so the forged header reaches the routes.
       await boot('  allowed_hosts: ["evil.example"]\nmcp:\n  oauth:\n    redirect_base_url: https://agent.example.com/\n', [{ text: 'ok' }]);
-      const { MCP_CLIENTS } = await import('@agento/mcp');
+      const { MCP_CLIENTS } = await import('@oneagento/mcp');
       const manager = app?.kernel.services.get(MCP_CLIENTS) as unknown as { deps: { oauth?: { defaultRedirectUrl(): string } } };
       expect(manager.deps.oauth?.defaultRedirectUrl()).toBe('https://agent.example.com/oauth/callback');
 
@@ -3980,7 +3980,7 @@ describe('heartbeat notes record who left them (ISS-017)', () => {
     expect((await call('POST', '/api/v2/heartbeat/notes', { token: key.token, body: { text: 'from a script' } })).status).toBe(201);
     const keyMe = (await call('GET', '/api/v2/me', { token: key.token })).json;
 
-    const { HEARTBEAT_REPO } = await import('@agento/triggers');
+    const { HEARTBEAT_REPO } = await import('@oneagento/triggers');
     const notes = await app!.kernel.services.get(HEARTBEAT_REPO).unread(10); // eslint-disable-line @typescript-eslint/no-non-null-assertion
     const byText = Object.fromEntries(notes.map((n) => [n.content, n]));
     expect(byText['from the operator']).toMatchObject({ authorUserId: me.userId, authorId: me.id, trust: 'trusted' });

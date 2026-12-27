@@ -1,5 +1,5 @@
 {
-  "name": "@agento/triggers-social",
+  "name": "@oneagento/triggers-social",
   "version": "0.0.0",
   "private": true,
   "description": "agento plugin: inbound sources for Reddit, YouTube, X, Instagram/Facebook pages, and Telegram/Discord chats read through the agent's own bot.",
@@ -14,15 +14,15 @@
     "agento-plugin"
   ],
   "dependencies": {
-    "@agento/channels": "*",
-    "@agento/config": "*",
-    "@agento/contracts": "*",
-    "@agento/kernel": "*",
-    "@agento/triggers": "*",
+    "@oneagento/channels": "*",
+    "@oneagento/config": "*",
+    "@oneagento/contracts": "*",
+    "@oneagento/kernel": "*",
+    "@oneagento/triggers": "*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@agento/testkit": "*",
-    "@agento/store": "*"
+    "@oneagento/testkit": "*",
+    "@oneagento/store": "*"
   }
 }

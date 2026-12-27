@@ -1,4 +1,4 @@
-import type { EngineEvent, EventPayload, EventType } from '@agento/contracts';
+import type { EngineEvent, EventPayload, EventType } from '@oneagento/contracts';
 import type { Decision, TuiClient } from '../src/index.ts';
 
 export const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));

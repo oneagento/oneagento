@@ -1,4 +1,4 @@
-import type { ContentPart, EngineEvent, Part } from '@agento/contracts';
+import type { ContentPart, EngineEvent, Part } from '@oneagento/contracts';
 import type { RenderIntent } from './types.ts';
 
 export interface RenderOptions {

@@ -3,9 +3,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AgentSpec } from '@agento/contracts';
-import { TOOLS } from '@agento/engine';
-import { NOTIFIER } from '@agento/triggers';
+import { AgentSpec } from '@oneagento/contracts';
+import { TOOLS } from '@oneagento/engine';
+import { NOTIFIER } from '@oneagento/triggers';
 import { OPTIONAL_PLUGINS, TUI_MISSING, createApp, editPluginList, editPluginsBlock, installPlugin, loadPlugins, outdatedPlugin, pluginCommand, pluginSpecs, resolvePlugin, tuiCommand } from '../src/index.ts';
 import type { TuiModule } from '../src/index.ts';
 import { createServer } from 'node:net';
@@ -36,11 +36,26 @@ describe('plugins: list (ADR 0020)', () => {
     expect(pluginSpecs(undefined)).toEqual([]);
   });
 
+  it('understands the old names of our own plugins, and leaves other packages alone', async () => {
+    expect(pluginSpecs(['@agento/otel', { name: '@oneagento/otel', critical: true }, '@agento/not-ours', 'agento-other'])).toEqual([
+      { name: '@oneagento/otel', critical: false }, { name: '@agento/not-ours', critical: false }, { name: 'agento-other', critical: false },
+    ]);
+    const root = instance('plugins:\n  - "@agento/otel"   # traces\n');
+    const t = io(root);
+    const npm = () => { throw new Error('npm must not be asked'); };
+    expect(await pluginCommand(root, 'server', t, 'add', ['@agento/otel'], false, npm)).toBe(0);
+    expect(t.stdout.join('\n')).toContain('Already on: @oneagento/otel');
+    expect(await pluginCommand(root, 'server', t, 'add', ['@agento/tools-image'], false, npm)).toBe(0);
+    expect(readFileSync(join(root, 'agento.yaml'), 'utf8')).toContain('- "@oneagento/tools-image"');
+    expect(await pluginCommand(root, 'server', t, 'remove', ['@oneagento/otel'], false, npm)).toBe(0);
+    expect(readFileSync(join(root, 'agento.yaml'), 'utf8')).not.toContain('otel');
+  });
+
   it('finds a plugin by path, in the instance plugin folder, or in this build', () => {
     const root = instance();
     expect(resolvePlugin(HELLO, root)).toMatch(/hello-plugin\/index\.ts$/);
-    expect(resolvePlugin('@agento/tools-image', root)).toMatch(/^file:/);
-    expect(resolvePlugin('@agento/no-such-plugin', root)).toBeUndefined();
+    expect(resolvePlugin('@oneagento/tools-image', root)).toMatch(/^file:/);
+    expect(resolvePlugin('@oneagento/no-such-plugin', root)).toBeUndefined();
   });
 });
 
@@ -79,18 +94,18 @@ describe('plugins: loading', () => {
   });
 
   it('a missing or broken plugin is reported and the rest still start; a critical one makes the start fatal', async () => {
-    const root = instance(`plugins:\n  - "@agento/no-such-plugin"\n  - "${NOT_A_PLUGIN}"\n  - "${HELLO}"\n`);
+    const root = instance(`plugins:\n  - "@oneagento/no-such-plugin"\n  - "${NOT_A_PLUGIN}"\n  - "${HELLO}"\n`);
     const a = await app(root);
     try {
       await a.check();
       expect(a.plugins.map((p) => p.status)).toEqual(['missing', 'invalid', 'loaded']);
-      expect(a.kernel.diagnostics.get('plugin:@agento/no-such-plugin')).toMatchObject({ status: 'failed', fix: { kind: 'install', hint: 'agento plugin add @agento/no-such-plugin' } });
+      expect(a.kernel.diagnostics.get('plugin:@oneagento/no-such-plugin')).toMatchObject({ status: 'failed', fix: { kind: 'install', hint: 'agento plugin add @oneagento/no-such-plugin' } });
       expect(a.kernel.diagnostics.get(`plugin:${NOT_A_PLUGIN}`)?.summary).toContain('does not export agentoFeature()');
       expect(a.kernel.diagnostics.snapshot().ready).toBe(true);
     } finally {
       await a.stop();
     }
-    const crit = await app(instance('plugins:\n  - { name: "@agento/no-such-plugin", critical: true }\n'));
+    const crit = await app(instance('plugins:\n  - { name: "@oneagento/no-such-plugin", critical: true }\n'));
     try {
       const started = await crit.start();
       expect(started.fatal).toBe(true);
@@ -105,14 +120,14 @@ describe('plugins: loading', () => {
     try {
       await a.check();
       const issue = a.config.issues().find((i) => i.path === 'image_tools');
-      expect(issue?.message).toBe('settings for the plugin @agento/tools-image, which is not loaded; they do nothing until it is (`agento plugin add @agento/tools-image`)');
+      expect(issue?.message).toBe('settings for the plugin @oneagento/tools-image, which is not loaded; they do nothing until it is (`agento plugin add @oneagento/tools-image`)');
     } finally {
       await a.stop();
     }
   });
 
-  it('@agento/tools-image, once listed, adds the image tools to a running instance', async () => {
-    const a = await app(instance('plugins: ["@agento/tools-image"]\n'));
+  it('@oneagento/tools-image, once listed, adds the image tools to a running instance', async () => {
+    const a = await app(instance('plugins: ["@oneagento/tools-image"]\n'));
     try {
       await a.start();
       const names = a.kernel.services.get(TOOLS).list().map((t) => t.name);
@@ -132,8 +147,8 @@ describe('plugins: loading', () => {
   });
 
   // TST-0668, TST-0669, TST-0670
-  it('@agento/tools-imagegen offers generate_image only while enabled and an image model is configured', async () => {
-    const plugin = 'plugins: ["@agento/tools-imagegen"]\n';
+  it('@oneagento/tools-imagegen offers generate_image only while enabled and an image model is configured', async () => {
+    const plugin = 'plugins: ["@oneagento/tools-imagegen"]\n';
     const model = 'providers: [{ id: oa, type: openai-compatible, base_url: "http://127.0.0.1:9/v1" }]\nmodels: [{ id: img, provider: oa, model: gpt-image-1, kind: image }]\n';
     const offered = (a: Awaited<ReturnType<typeof app>>) => a.kernel.services.get(TOOLS).list().some((t) => t.name === 'generate_image' && (t.when?.(AgentSpec.parse({ id: 'a' }), { trust: 'trusted' }) ?? true));
     const withModel = await app(instance(plugin + model));
@@ -162,8 +177,8 @@ describe('plugins: loading', () => {
     }
   });
 
-  it('@agento/tools-videogen offers its tools only while enabled and a video model is configured; doctor says which', async () => {
-    const plugin = 'plugins: ["@agento/tools-videogen"]\n';
+  it('@oneagento/tools-videogen offers its tools only while enabled and a video model is configured; doctor says which', async () => {
+    const plugin = 'plugins: ["@oneagento/tools-videogen"]\n';
     const model = 'providers: [{ id: or, type: openrouter, api_key: "sk-test" }]\nmodels: [{ id: vid, provider: or, model: google/veo-3.1, kind: video }]\n';
     const names = (a: Awaited<ReturnType<typeof app>>) => a.kernel.services.get(TOOLS).list().filter((t) => t.when?.(AgentSpec.parse({ id: 'a' }), { trust: 'trusted' }) ?? true).map((t) => t.name);
     const withModel = await app(instance(`${plugin + model}positions: { video_edit: vid }\n`));
@@ -193,8 +208,8 @@ describe('plugins: loading', () => {
     }
   });
 
-  it('@agento/tools-audio offers transcribe_audio and text_to_speech with their models; doctor says which, and what to add', async () => {
-    const plugin = 'plugins: ["@agento/tools-audio"]\n';
+  it('@oneagento/tools-audio offers transcribe_audio and text_to_speech with their models; doctor says which, and what to add', async () => {
+    const plugin = 'plugins: ["@oneagento/tools-audio"]\n';
     const providers = 'providers: [{ id: oa, type: openai, api_key: "sk-test" }, { id: cl, type: anthropic, api_key: "sk-test" }]\n';
     const names = (a: Awaited<ReturnType<typeof app>>) => a.kernel.services.get(TOOLS).list().filter((t) => t.when?.(AgentSpec.parse({ id: 'a' }), { trust: 'trusted' }) ?? true).map((t) => t.name);
     const both = await app(instance(`${plugin + providers}models: [{ id: w, provider: oa, model: whisper-1, kind: transcription }, { id: t, provider: oa, model: gpt-4o-mini-tts, kind: speech, params: { voice: alloy } }]\n`));
@@ -225,8 +240,8 @@ describe('plugins: loading', () => {
   });
 
   // In a container there is no desktop, and the plugin says so.
-  it.skipIf(existsSync('/.dockerenv'))('@agento/tools-desktop offers its tools on a desktop and nothing in server mode', async () => {
-    const plugin = 'plugins: ["@agento/tools-desktop"]\n';
+  it.skipIf(existsSync('/.dockerenv'))('@oneagento/tools-desktop offers its tools on a desktop and nothing in server mode', async () => {
+    const plugin = 'plugins: ["@oneagento/tools-desktop"]\n';
     const names = (a: Awaited<ReturnType<typeof app>>) => a.kernel.services.get(TOOLS).list().filter((t) => t.when?.(AgentSpec.parse({ id: 'a' }), { trust: 'trusted' }) ?? true).map((t) => t.name);
     const desktop = await app(instance(plugin));
     try {
@@ -247,7 +262,7 @@ describe('plugins: loading', () => {
     }
   });
 
-  it('@agento/triggers-social adds the social source types and names what each source still needs', async () => {
+  it('@oneagento/triggers-social adds the social source types and names what each source still needs', async () => {
     const sources = 'notifications:\n  enabled: true\n  sources:\n    - { name: subs, type: reddit, subreddits: [node] }\n    - { name: shop, type: telegram, chat_ids: [-100123] }\n    - { name: tube, type: youtube, channel_ids: [UC_x5XG1OV2P6uZZ5FSM9Ttw] }\n';
     const without = await app(instance(sources));
     try {
@@ -256,7 +271,7 @@ describe('plugins: loading', () => {
     } finally {
       await without.stop();
     }
-    const a = await app(instance(`plugins: ["@agento/triggers-social"]\n${sources}`));
+    const a = await app(instance(`plugins: ["@oneagento/triggers-social"]\n${sources}`));
     try {
       await a.check();
       expect(a.kernel.diagnostics.get('plugin:inbound')).toMatchObject({ status: 'ok', summary: '3 source(s): subs (reddit), shop (telegram), tube (youtube)' });
@@ -277,16 +292,16 @@ describe('plugins: loading', () => {
 
 describe('agento plugin add|remove|list', () => {
   it('editing plugins changes only the plugins block: the rest stays byte for byte (G7)', () => {
-    const text = '# top\napiVersion: agento/v1\nkind: Instance\n# profile: personal   # a commented key\n\n# server:\n#   port: 1\nplugins:\n- "@agento/a"\n- {name: "@agento/b", critical: true}\n# after\nmodels: []\n';
-    expect(editPluginsBlock(text, ['@agento/a', { name: '@agento/b', critical: true }, '@agento/c'])).toBe(
-      '# top\napiVersion: agento/v1\nkind: Instance\n# profile: personal   # a commented key\n\n# server:\n#   port: 1\nplugins:\n  - "@agento/a"\n  - name: "@agento/b"\n    critical: true\n  - "@agento/c"\n# after\nmodels: []\n');
+    const text = '# top\napiVersion: agento/v1\nkind: Instance\n# profile: personal   # a commented key\n\n# server:\n#   port: 1\nplugins:\n- "@oneagento/a"\n- {name: "@oneagento/b", critical: true}\n# after\nmodels: []\n';
+    expect(editPluginsBlock(text, ['@oneagento/a', { name: '@oneagento/b', critical: true }, '@oneagento/c'])).toBe(
+      '# top\napiVersion: agento/v1\nkind: Instance\n# profile: personal   # a commented key\n\n# server:\n#   port: 1\nplugins:\n  - "@oneagento/a"\n  - name: "@oneagento/b"\n    critical: true\n  - "@oneagento/c"\n# after\nmodels: []\n');
     expect(editPluginsBlock(text, [])).toBe('# top\napiVersion: agento/v1\nkind: Instance\n# profile: personal   # a commented key\n\n# server:\n#   port: 1\n# after\nmodels: []\n');
-    expect(editPluginsBlock('a: 1', ['@agento/x'])).toBe('a: 1\nplugins:\n  - "@agento/x"\n');
-    expect(editPluginsBlock('', ['@agento/x'])).toBe('plugins:\n  - "@agento/x"\n');
-    expect(editPluginsBlock('plugins: ["@agento/x"]\nb: 2\n', [])).toBe('b: 2\n');
+    expect(editPluginsBlock('a: 1', ['@oneagento/x'])).toBe('a: 1\nplugins:\n  - "@oneagento/x"\n');
+    expect(editPluginsBlock('', ['@oneagento/x'])).toBe('plugins:\n  - "@oneagento/x"\n');
+    expect(editPluginsBlock('plugins: ["@oneagento/x"]\nb: 2\n', [])).toBe('b: 2\n');
     // A layout it cannot edit safely (a flow list over two lines) is left to the full re-print.
-    expect(editPluginsBlock('plugins: ["@agento/x",\n  "@agento/y"]\nb: 2\n', [])).toBe('b: 2\n');
-    expect(editPluginsBlock('plugins: [\n"@agento/x"]\nb: 2\n', [])).toBeUndefined();
+    expect(editPluginsBlock('plugins: ["@oneagento/x",\n  "@oneagento/y"]\nb: 2\n', [])).toBe('b: 2\n');
+    expect(editPluginsBlock('plugins: [\n"@oneagento/x"]\nb: 2\n', [])).toBeUndefined();
   });
 
   it('editing plugins: keeps the rest of agento.yaml, comments included', () => {
@@ -304,21 +319,21 @@ describe('agento plugin add|remove|list', () => {
     const calls: string[][] = [];
     const npm: NpmRunner = (args) => (calls.push(args), { ok: true, output: '' });
     const out = io(root);
-    expect(await pluginCommand(root, 'desktop', out, 'add', ['@agento/tools-image'], false, npm)).toBe(0);
+    expect(await pluginCommand(root, 'desktop', out, 'add', ['@oneagento/tools-image'], false, npm)).toBe(0);
     expect(calls).toEqual([]);
-    expect(out.stdout.join('\n')).toContain('Added @agento/tools-image — read and save images');
+    expect(out.stdout.join('\n')).toContain('Added @oneagento/tools-image — read and save images');
     expect(out.stdout.join('\n')).toContain('Settings: image_tools');
-    expect(readFileSync(join(root, 'agento.yaml'), 'utf8')).toContain('- "@agento/tools-image"');
+    expect(readFileSync(join(root, 'agento.yaml'), 'utf8')).toContain('- "@oneagento/tools-image"');
 
     const listed = io(root);
     expect(await pluginCommand(root, 'desktop', listed, 'list', [], true, npm)).toBe(0);
-    expect(JSON.parse(listed.stdout.join(''))).toMatchObject({ plugins: [{ name: '@agento/tools-image', status: 'loaded' }] });
+    expect(JSON.parse(listed.stdout.join(''))).toMatchObject({ plugins: [{ name: '@oneagento/tools-image', status: 'loaded' }] });
 
     const removed = io(root);
-    expect(await pluginCommand(root, 'desktop', removed, 'remove', ['@agento/tools-image'], false, npm)).toBe(0);
+    expect(await pluginCommand(root, 'desktop', removed, 'remove', ['@oneagento/tools-image'], false, npm)).toBe(0);
     expect(calls).toEqual([]);
     expect(readFileSync(join(root, 'agento.yaml'), 'utf8')).not.toContain('tools-image');
-    expect(await pluginCommand(root, 'desktop', io(root), 'remove', ['@agento/tools-image'], false, npm)).toBe(1);
+    expect(await pluginCommand(root, 'desktop', io(root), 'remove', ['@oneagento/tools-image'], false, npm)).toBe(1);
   });
 
   // Gate G7: every plugin in the catalogue installs and uninstalls cleanly.
@@ -441,18 +456,18 @@ describe('agento plugin add|remove|list', () => {
     const calls: string[][] = [];
     const npm: NpmRunner = (args) => (calls.push(args), { ok: true, output: '' });
     // The name comes back without the version: it is what goes into agento.yaml.
-    expect(installPlugin('@agento/tools-image', root, npm, '1.2.0')).toBe('@agento/tools-image');
+    expect(installPlugin('@oneagento/tools-image', root, npm, '1.2.0')).toBe('@oneagento/tools-image');
     installPlugin('@acme/hello', root, npm, '1.2.0');
-    installPlugin('@agento/tools-image', root, npm, '0.0.0');
-    expect(calls.map((c) => c.slice(4))).toEqual([['--save-exact', '@agento/tools-image@1.2.0'], ['@acme/hello'], ['@agento/tools-image']]);
+    installPlugin('@oneagento/tools-image', root, npm, '0.0.0');
+    expect(calls.map((c) => c.slice(4))).toEqual([['--save-exact', '@oneagento/tools-image@1.2.0'], ['@acme/hello'], ['@oneagento/tools-image']]);
 
-    const pkg = join(root, 'plugins', 'node_modules', '@agento', 'tools-image');
-    expect(outdatedPlugin('@agento/tools-image', root, '1.2.0')).toBeUndefined();
+    const pkg = join(root, 'plugins', 'node_modules', '@oneagento', 'tools-image');
+    expect(outdatedPlugin('@oneagento/tools-image', root, '1.2.0')).toBeUndefined();
     mkdirSync(pkg, { recursive: true });
-    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@agento/tools-image', version: '1.1.0' }));
-    expect(outdatedPlugin('@agento/tools-image', root, '1.2.0')).toBe('1.1.0');
-    expect(outdatedPlugin('@agento/tools-image', root, '1.1.0')).toBeUndefined();
-    expect(outdatedPlugin('@agento/tools-image', root, '0.0.0')).toBeUndefined();
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@oneagento/tools-image', version: '1.1.0' }));
+    expect(outdatedPlugin('@oneagento/tools-image', root, '1.2.0')).toBe('1.1.0');
+    expect(outdatedPlugin('@oneagento/tools-image', root, '1.1.0')).toBeUndefined();
+    expect(outdatedPlugin('@oneagento/tools-image', root, '0.0.0')).toBeUndefined();
   });
 
   it('a failed npm install is reported and changes nothing', async () => {
@@ -487,7 +502,7 @@ describe('agento tui (P7-07)', () => {
     expect(await tuiCommand(instance(), 'desktop', { ...t.io, env: { ...t.io.env, AGENTO_TOKEN: 'tok' } }, { connect: 'http://10.0.0.5:14014' }, async () => fake)).toBe(0);
     expect(calls).toEqual([expect.objectContaining({ baseUrl: 'http://10.0.0.5:14014', token: 'tok', info: expect.objectContaining({ where: 'http://10.0.0.5:14014' }) })]);
     // The real package is found in this build, as an optional plugin.
-    expect(resolvePlugin('@agento/tui', instance())).toMatch(/^file:/);
+    expect(resolvePlugin('@oneagento/tui', instance())).toMatch(/^file:/);
   });
 
   it('with no agent running, starts one here (logs to logs/tui.log, not the screen) and connects to it', async () => {

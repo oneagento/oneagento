@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { MemorySecretStore, SecretResolver } from '@agento/config';
-import type { Message } from '@agento/contracts';
-import { Registry } from '@agento/kernel';
-import { FakeClock, systemEvent, userMessage } from '@agento/testkit';
+import { MemorySecretStore, SecretResolver } from '@oneagento/config';
+import type { Message } from '@oneagento/contracts';
+import { Registry } from '@oneagento/kernel';
+import { FakeClock, systemEvent, userMessage } from '@oneagento/testkit';
 import { BUILTIN_PROVIDERS, Gateway, markCachePoints, toProviderPrompt } from '../src/index.ts';
 import type { ProviderDescriptor } from '../src/index.ts';
 

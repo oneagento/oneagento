@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sql } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FakeClock, testDsn } from '@agento/testkit';
-import { newId } from '@agento/contracts';
+import { FakeClock, testDsn } from '@oneagento/testkit';
+import { newId } from '@oneagento/contracts';
 import {
   BlobKeyError, DbOverlayStore, JobQueue, LocalBlobStore, ModelLimitsRepo, SecurityEventsRepo, UnsupportedDsnError, UsersRepo, dialectOf, migrate, openDb,
 } from '../src/index.ts';

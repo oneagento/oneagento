@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { EVENT_VERSION } from '@agento/contracts';
-import type { EngineEvent } from '@agento/contracts';
-import { EventBus } from '@agento/engine';
-import { locksConformance, rateLimiterConformance } from '@agento/testkit';
+import { EVENT_VERSION } from '@oneagento/contracts';
+import type { EngineEvent } from '@oneagento/contracts';
+import { EventBus } from '@oneagento/engine';
+import { locksConformance, rateLimiterConformance } from '@oneagento/testkit';
 import { RedisBusTransport, RedisLocks, RedisRateLimiter, redisClient } from '../src/index.ts';
 import type { RedisClient } from '../src/index.ts';
 

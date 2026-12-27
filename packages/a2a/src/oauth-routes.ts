@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { CONFIG } from '@agento/config';
-import { MAX_ID_CHARS, MAX_NAME_CHARS, MAX_URL_CHARS } from '@agento/contracts';
-import type { ServiceContainer } from '@agento/kernel';
-import { HttpProblem, notFound } from '@agento/server';
-import type { RouteModule } from '@agento/server';
-import { EgressError } from '@agento/tools-core';
+import { CONFIG } from '@oneagento/config';
+import { MAX_ID_CHARS, MAX_NAME_CHARS, MAX_URL_CHARS } from '@oneagento/contracts';
+import type { ServiceContainer } from '@oneagento/kernel';
+import { HttpProblem, notFound } from '@oneagento/server';
+import type { RouteModule } from '@oneagento/server';
+import { EgressError } from '@oneagento/tools-core';
 import type { A2aClient, A2aCredential } from './clients.ts';
 import { serverSettings } from './config.ts';
 import { A2aConnectError, OAUTH_PATHS, OAuthError, baseOf } from './oauth.ts';

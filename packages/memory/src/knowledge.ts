@@ -3,10 +3,10 @@ import { existsSync, readFileSync, readdirSync, statSync, watch } from 'node:fs'
 import type { FSWatcher } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
-import type { ModelRef } from '@agento/contracts';
-import { describeError, registryKind } from '@agento/kernel';
-import type { Logger, Registry } from '@agento/kernel';
-import type { Db } from '@agento/store';
+import type { ModelRef } from '@oneagento/contracts';
+import { describeError, registryKind } from '@oneagento/kernel';
+import type { Logger, Registry } from '@oneagento/kernel';
+import type { Db } from '@oneagento/store';
 import { chunkText } from './chunker.ts';
 import type { Chunk } from './chunker.ts';
 import type { RagEngine, SearchHit } from './rag.ts';

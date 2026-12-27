@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { secretNamesIn } from '@agento/config';
-import type { ConfigService } from '@agento/config';
-import { hasScope } from '@agento/contracts';
-import type { Principal } from '@agento/contracts';
-import { defineTool, failure } from '@agento/engine';
-import type { ToolContext, ToolDefinition, ToolOutput } from '@agento/engine';
+import { secretNamesIn } from '@oneagento/config';
+import type { ConfigService } from '@oneagento/config';
+import { hasScope } from '@oneagento/contracts';
+import type { Principal } from '@oneagento/contracts';
+import { defineTool, failure } from '@oneagento/engine';
+import type { ToolContext, ToolDefinition, ToolOutput } from '@oneagento/engine';
 import { EgressError, EgressGuard } from './egress.ts';
 
 /** The self-config tools (spec 07 §4.8); the web app's Skills panel lists the same names. */

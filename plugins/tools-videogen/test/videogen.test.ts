@@ -3,14 +3,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AgentSpec, Session, systemClock } from '@agento/contracts';
-import type { ContentPart, SessionCommand, ToolCallPart, TrustLevel } from '@agento/contracts';
-import { MemoryApprovalGate, ToolPipeline, ToolRegistry, computeToolView } from '@agento/engine';
-import { silentLogger } from '@agento/kernel';
-import type { VideoJob, VideoPoll, VideoPosition, VideoSubmitRequest } from '@agento/llm';
-import { ConversationStore, JobQueue, LocalBlobStore, MediaStore, PendingCalls, migrate, openDb } from '@agento/store';
-import { operator, testDsn } from '@agento/testkit';
-import { EgressGuard, Jail } from '@agento/tools-core';
+import { AgentSpec, Session, systemClock } from '@oneagento/contracts';
+import type { ContentPart, SessionCommand, ToolCallPart, TrustLevel } from '@oneagento/contracts';
+import { MemoryApprovalGate, ToolPipeline, ToolRegistry, computeToolView } from '@oneagento/engine';
+import { silentLogger } from '@oneagento/kernel';
+import type { VideoJob, VideoPoll, VideoPosition, VideoSubmitRequest } from '@oneagento/llm';
+import { ConversationStore, JobQueue, LocalBlobStore, MediaStore, PendingCalls, migrate, openDb } from '@oneagento/store';
+import { operator, testDsn } from '@oneagento/testkit';
+import { EgressGuard, Jail } from '@oneagento/tools-core';
 import { VIDEO_JOB, VideoJobs, intervalFor, lastFrame, videoGenTools } from '../src/index.ts';
 import type { VideoGenSettings, VideoJobPayload, VideoMaker } from '../src/index.ts';
 

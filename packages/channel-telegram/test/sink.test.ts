@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Notification } from '@agento/store';
+import type { Notification } from '@oneagento/store';
 import { TelegramApi } from '../src/api.ts';
 import { telegramSink } from '../src/feature.ts';
 import { FakeTelegram } from './fake-telegram.ts';

@@ -1,4 +1,4 @@
-import { EgressGuard } from '@agento/tools-core';
+import { EgressGuard } from '@oneagento/tools-core';
 
 /** Python's texts (NET-506), so operators of both see the same thing. */
 export const SELF_CONNECT_URL_MESSAGE = "That's this agent's own P2P URL — an agent can't connect to itself. Use the other agent's URL instead.";

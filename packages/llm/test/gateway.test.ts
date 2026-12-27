@@ -1,11 +1,11 @@
 import { APICallError } from '@ai-sdk/provider';
 import type { LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4StreamPart } from '@ai-sdk/provider';
 import { describe, expect, it } from 'vitest';
-import { MemorySecretStore, SecretResolver } from '@agento/config';
-import { LlmError } from '@agento/contracts';
-import type { ChatChunk } from '@agento/contracts';
-import { Registry } from '@agento/kernel';
-import { FakeClock, assistantMessage, systemEvent, toolMessage, userMessage } from '@agento/testkit';
+import { MemorySecretStore, SecretResolver } from '@oneagento/config';
+import { LlmError } from '@oneagento/contracts';
+import type { ChatChunk } from '@oneagento/contracts';
+import { Registry } from '@oneagento/kernel';
+import { FakeClock, assistantMessage, systemEvent, toolMessage, userMessage } from '@oneagento/testkit';
 import { Gateway, classifyError, didYouMean, repairToolPairing, toProviderPrompt } from '../src/index.ts';
 import type { CallRecord, ProviderDescriptor } from '../src/index.ts';
 

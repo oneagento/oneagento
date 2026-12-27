@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { CONFIG, meta } from '@agento/config';
-import type { Feature } from '@agento/config';
-import { TOOLS } from '@agento/engine';
-import { MEDIA } from '@agento/store';
-import { egressGuard, WORKSPACE } from '@agento/tools-core';
+import { CONFIG, meta } from '@oneagento/config';
+import type { Feature } from '@oneagento/config';
+import { TOOLS } from '@oneagento/engine';
+import { MEDIA } from '@oneagento/store';
+import { egressGuard, WORKSPACE } from '@oneagento/tools-core';
 import { tesseractOcr } from './ocr.ts';
 import type { Ocr } from './ocr.ts';
 import { imageTools } from './tools.ts';

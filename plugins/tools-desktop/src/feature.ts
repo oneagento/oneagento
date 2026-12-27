@@ -1,11 +1,11 @@
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
-import { CONFIG, meta } from '@agento/config';
-import type { Feature } from '@agento/config';
-import { TOOLS } from '@agento/engine';
-import { LLM } from '@agento/llm';
-import { MEDIA } from '@agento/store';
-import { egressGuard, WORKSPACE } from '@agento/tools-core';
+import { CONFIG, meta } from '@oneagento/config';
+import type { Feature } from '@oneagento/config';
+import { TOOLS } from '@oneagento/engine';
+import { LLM } from '@oneagento/llm';
+import { MEDIA } from '@oneagento/store';
+import { egressGuard, WORKSPACE } from '@oneagento/tools-core';
 import { osBackend } from './platform.ts';
 import type { DesktopBackend } from './platform.ts';
 import { desktopTools } from './tools.ts';

@@ -1,20 +1,20 @@
 import { z } from 'zod';
-import { ContentPartInput, hasScope } from '@agento/contracts';
-import { AGENTS, APPROVALS, ApprovalError, CONTEXT, ENGINE, EVENT_BUS, HOUSEKEEPING, HUB, IngressError, compactionSettings, modelFor, redactValue } from '@agento/engine';
-import { CONFIG } from '@agento/config';
-import type { EngineEvent } from '@agento/contracts';
-import { newId } from '@agento/contracts';
+import { ContentPartInput, hasScope } from '@oneagento/contracts';
+import { AGENTS, APPROVALS, ApprovalError, CONTEXT, ENGINE, EVENT_BUS, HOUSEKEEPING, HUB, IngressError, compactionSettings, modelFor, redactValue } from '@oneagento/engine';
+import { CONFIG } from '@oneagento/config';
+import type { EngineEvent } from '@oneagento/contracts';
+import { newId } from '@oneagento/contracts';
 import { PRESENCE } from '../presence.ts';
 import { openEventStream } from '../sse.ts';
-import { REDACTOR } from '@agento/config';
-import type { ServiceContainer } from '@agento/kernel';
-import { CONVERSATIONS } from '@agento/store';
-import type { PendingCall } from '@agento/store';
+import { REDACTOR } from '@oneagento/config';
+import type { ServiceContainer } from '@oneagento/kernel';
+import { CONVERSATIONS } from '@oneagento/store';
+import type { PendingCall } from '@oneagento/store';
 import { decodeCursor, page } from '../cursor.ts';
 import { HttpProblem, notFound } from '../http.ts';
 import type { RouteContext, RouteModule } from '../http.ts';
 import { Approval, Cursor, EventEnvelope, Messages, NextCursor, Receipt, Reply, SessionView } from '../schemas.ts';
-import { Session } from '@agento/contracts';
+import { Session } from '@oneagento/contracts';
 
 const INGRESS_STATUS: Record<IngressError['code'], [number, string]> = {
   forbidden: [403, 'Forbidden'], not_found: [404, 'Not Found'], closed: [409, 'Conflict'], invalid: [400, 'Bad Request'], rate_limited: [429, 'Too Many Requests'],

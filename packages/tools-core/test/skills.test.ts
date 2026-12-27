@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Message } from '@agento/contracts';
+import type { Message } from '@oneagento/contracts';
 import { SkillLibrary, activeSkill, allowedToolsSelector, catalogBlock, discoverSkills, expandTriggers, parseSkill, skillContent, skillProblems, skillsFor, skillsStage } from '../src/skills.ts';
 
 let dir: string;

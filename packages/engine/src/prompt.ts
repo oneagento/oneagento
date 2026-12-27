@@ -1,4 +1,4 @@
-import { wallClock } from '@agento/config';
+import { wallClock } from '@oneagento/config';
 import type { RegisteredTool, ToolRegistry } from './tools.ts';
 
 /**

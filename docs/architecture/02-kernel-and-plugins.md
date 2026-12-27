@@ -9,7 +9,7 @@ hand-ordered boot (spec 01 §4.6) and the per-subsystem singletons (`engine/curr
 
 ```ts
 export interface AgentoPlugin<C = unknown> {
-  name: string;                      // "@agento/channel-telegram"
+  name: string;                      // "@oneagento/channel-telegram"
   version: string;
   requires?: string[];               // other plugins (by name) that must load first
   configSchema?: ConfigFragment<C>;  // registered under a path, e.g. channels.telegram
@@ -110,7 +110,7 @@ plugin):
 | `Media` | `MediaService` (§10) |
 | `Egress` | `EgressGuard` (§05) |
 | `Diagnostics` | (§2.4 below) |
-| `Telemetry` | `TRACER` (`Tracer.startSpan` → `Span`, kernel/telemetry.ts): no-op default that still passes W3C `traceparent` on; the engine opens `invoke_agent` / `chat <model>` / `execute_tool <name>` spans with `gen_ai.*` attributes, and MCP `_meta` / A2A message metadata carry the tool span's `traceparent`. The plugin `@agento/otel` provides a `TRACER` that exports them (spec 17 ISS-047). `METRICS` (kernel/metrics.ts) counts and times from the same spans and is read at `GET /metrics` (ADR 0032). |
+| `Telemetry` | `TRACER` (`Tracer.startSpan` → `Span`, kernel/telemetry.ts): no-op default that still passes W3C `traceparent` on; the engine opens `invoke_agent` / `chat <model>` / `execute_tool <name>` spans with `gen_ai.*` attributes, and MCP `_meta` / A2A message metadata carry the tool span's `traceparent`. The plugin `@oneagento/otel` provides a `TRACER` that exports them (spec 17 ISS-047). `METRICS` (kernel/metrics.ts) counts and times from the same spans and is read at `GET /metrics` (ADR 0032). |
 
 ## 4. Diagnostics (the "always starts" contract)
 

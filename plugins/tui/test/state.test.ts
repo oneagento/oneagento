@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EngineEvent, EventPayload, EventType } from '@agento/contracts';
+import type { EngineEvent, EventPayload, EventType } from '@oneagento/contracts';
 import { applyEvent, clip, emptyStatus, menuFor, preview, replay } from '../src/index.ts';
 import type { ChatState } from '../src/index.ts';
 

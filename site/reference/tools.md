@@ -179,8 +179,8 @@ Group `session`.
 
 | Plugin | Adds |
 |---|---|
-| `@agento/tools-image` | read and save images, and read the text in them (OCR) |
-| `@agento/tools-imagegen` | make images from a description with a model of kind image (costs money per image) |
-| `@agento/tools-videogen` | make, continue, edit and upscale videos with a model of kind video, as background jobs (costs money per video; continue_video uses ffmpeg) |
-| `@agento/tools-audio` | speech to text and text to speech with models of kind transcription and speech; voice messages people send are transcribed for the agent (costs a little per minute; ffmpeg converts formats) |
-| `@agento/tools-desktop` | screenshot, record and play audio, and speak out loud on this computer (desktop mode only, never in a server image; screenshot and recording ask each time) |
+| `@oneagento/tools-image` | read and save images, and read the text in them (OCR) |
+| `@oneagento/tools-imagegen` | make images from a description with a model of kind image (costs money per image) |
+| `@oneagento/tools-videogen` | make, continue, edit and upscale videos with a model of kind video, as background jobs (costs money per video; continue_video uses ffmpeg) |
+| `@oneagento/tools-audio` | speech to text and text to speech with models of kind transcription and speech; voice messages people send are transcribed for the agent (costs a little per minute; ffmpeg converts formats) |
+| `@oneagento/tools-desktop` | screenshot, record and play audio, and speak out loud on this computer (desktop mode only, never in a server image; screenshot and recording ask each time) |

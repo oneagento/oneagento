@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SqliteVectorStore, ftsQuery, matches, migrate, openDb } from '../src/index.ts';
 import type { Db, Meta, Where } from '../src/index.ts';
-import { testDsn } from '@agento/testkit';
+import { testDsn } from '@oneagento/testkit';
 
 let db: Db;
 let store: SqliteVectorStore;

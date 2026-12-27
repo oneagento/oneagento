@@ -1,6 +1,6 @@
-import { hasScope, newId } from '@agento/contracts';
-import type { Clock, Principal } from '@agento/contracts';
-import type { ConversationStore, PendingCall, PendingCalls } from '@agento/store';
+import { hasScope, newId } from '@oneagento/contracts';
+import type { Clock, Principal } from '@oneagento/contracts';
+import type { ConversationStore, PendingCall, PendingCalls } from '@oneagento/store';
 import type { ApprovalGate, ApprovalRequest } from './pipeline.ts';
 
 export type ApprovalDecision = 'approve_once' | 'approve_session' | 'deny';

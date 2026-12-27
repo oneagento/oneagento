@@ -10,7 +10,7 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       '@typescript-eslint/consistent-type-imports': 'error',
-      'no-restricted-imports': ['error', { patterns: [{ group: ['@agento/*/src/*'], message: 'Import the package entry point, not its internals.' }] }],
+      'no-restricted-imports': ['error', { patterns: [{ group: ['@oneagento/*/src/*'], message: 'Import the package entry point, not its internals.' }] }],
     },
   },
   {

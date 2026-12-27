@@ -1,4 +1,4 @@
-import type { ContentPart } from '@agento/contracts';
+import type { ContentPart } from '@oneagento/contracts';
 import { redactValue } from './events.ts';
 
 /**

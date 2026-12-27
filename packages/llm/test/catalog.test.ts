@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MemorySecretStore, SecretResolver } from '@agento/config';
-import { FakeClock } from '@agento/testkit';
+import { MemorySecretStore, SecretResolver } from '@oneagento/config';
+import { FakeClock } from '@oneagento/testkit';
 import type { CatalogError} from '../src/index.ts';
 import { ModelCatalog, kindFromId } from '../src/index.ts';
 

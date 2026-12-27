@@ -1,7 +1,7 @@
-import { EPHEMERAL_EVENTS, EVENT_VERSION, newId } from '@agento/contracts';
-import type { Clock, EngineEvent, EventPayload, EventType } from '@agento/contracts';
-import type { Message } from '@agento/contracts';
-import type { ConversationStore, NewEvent, NewMessage } from '@agento/store';
+import { EPHEMERAL_EVENTS, EVENT_VERSION, newId } from '@oneagento/contracts';
+import type { Clock, EngineEvent, EventPayload, EventType } from '@oneagento/contracts';
+import type { Message } from '@oneagento/contracts';
+import type { ConversationStore, NewEvent, NewMessage } from '@oneagento/store';
 
 type Listener = (event: EngineEvent) => void;
 

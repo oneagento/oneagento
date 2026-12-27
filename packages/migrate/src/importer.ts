@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
-import { newId } from '@agento/contracts';
-import type { ContentPart } from '@agento/contracts';
-import { ConversationStore } from '@agento/store';
-import type { BlobStore, Db } from '@agento/store';
+import { newId } from '@oneagento/contracts';
+import type { ContentPart } from '@oneagento/contracts';
+import { ConversationStore } from '@oneagento/store';
+import type { BlobStore, Db } from '@oneagento/store';
 import { contentText, convertMessages, isoToMs, parseEnvelope, pythonKeptStart } from './convert.ts';
 import type { PyArtifact, PyMessageRow, StoreFile } from './convert.ts';
 import { PyDb, pythonPaths } from './source.ts';

@@ -2,11 +2,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { LlmGateway } from '@agento/contracts';
-import { Registry, silentLogger } from '@agento/kernel';
-import { SqliteVectorStore, migrate, openDb } from '@agento/store';
-import type { Db } from '@agento/store';
-import { FakeClock, testDsn } from '@agento/testkit';
+import type { LlmGateway } from '@oneagento/contracts';
+import { Registry, silentLogger } from '@oneagento/kernel';
+import { SqliteVectorStore, migrate, openDb } from '@oneagento/store';
+import type { Db } from '@oneagento/store';
+import { FakeClock, testDsn } from '@oneagento/testkit';
 import { KnowledgeService, RagEngine, markdownChunker, plainChunker, textLoader } from '../src/index.ts';
 import type { KbChunker, KbLoader, RagSettings } from '../src/index.ts';
 

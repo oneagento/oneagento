@@ -1,9 +1,9 @@
-import { HUB } from '@agento/engine';
-import { processMetrics } from '@agento/kernel';
-import type { ComponentStatus, Kernel, Metrics } from '@agento/kernel';
-import { LLM } from '@agento/llm';
-import { LIVE_CONNECTIONS } from '@agento/server';
-import { CONVERSATIONS, PENDING_CALLS } from '@agento/store';
+import { HUB } from '@oneagento/engine';
+import { processMetrics } from '@oneagento/kernel';
+import type { ComponentStatus, Kernel, Metrics } from '@oneagento/kernel';
+import { LLM } from '@oneagento/llm';
+import { LIVE_CONNECTIONS } from '@oneagento/server';
+import { CONVERSATIONS, PENDING_CALLS } from '@oneagento/store';
 import { VERSION } from './version.ts';
 
 /** `notice` is something left to set up, not a fault. */

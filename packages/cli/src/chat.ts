@@ -1,9 +1,9 @@
-import { AUTH } from '@agento/auth';
-import type { EngineEvent, EventPayload, Principal } from '@agento/contracts';
-import { APPROVALS, ENGINE, EVENT_BUS, HUB, replyFiles } from '@agento/engine';
-import type { ApprovalDecision, ReplyFile } from '@agento/engine';
-import { MEDIA, PENDING_CALLS } from '@agento/store';
-import { NOTIFICATIONS } from '@agento/triggers';
+import { AUTH } from '@oneagento/auth';
+import type { EngineEvent, EventPayload, Principal } from '@oneagento/contracts';
+import { APPROVALS, ENGINE, EVENT_BUS, HUB, replyFiles } from '@oneagento/engine';
+import type { ApprovalDecision, ReplyFile } from '@oneagento/engine';
+import { MEDIA, PENDING_CALLS } from '@oneagento/store';
+import { NOTIFICATIONS } from '@oneagento/triggers';
 import type { App } from './app.ts';
 
 export interface ChatIo {

@@ -1,5 +1,5 @@
-import { newId } from '@agento/contracts';
-import type { MemoryMode, TrustLevel } from '@agento/contracts';
+import { newId } from '@oneagento/contracts';
+import type { MemoryMode, TrustLevel } from '@oneagento/contracts';
 import type { Db } from './driver.ts';
 import { JobQueue } from './jobs.ts';
 import type { EnqueueOptions } from './jobs.ts';

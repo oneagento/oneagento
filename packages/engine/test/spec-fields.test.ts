@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { AgentSpec } from '@agento/contracts';
+import { AgentSpec } from '@oneagento/contracts';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 

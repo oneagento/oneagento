@@ -2,10 +2,10 @@ import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FileSecretStore } from '@agento/config';
-import { OAUTH_KIND } from '@agento/mcp';
-import type { OAuthRecord } from '@agento/mcp';
-import { CREDENTIALS } from '@agento/store';
+import { FileSecretStore } from '@oneagento/config';
+import { OAUTH_KIND } from '@oneagento/mcp';
+import type { OAuthRecord } from '@oneagento/mcp';
+import { CREDENTIALS } from '@oneagento/store';
 import { createApp } from '../src/app.ts';
 import { main } from '../src/index.ts';
 import type { Io } from '../src/main.ts';
@@ -89,7 +89,7 @@ describe('agento migrate config: a Python AgentO configuration into agento.yaml 
     expect(await main(['migrate', 'config', '--from', py, '--home', root, '--json'], out)).toBe(0);
     const json = JSON.parse(out.stdout.join('\n')) as { check: { errors: string[] }; plugins: string[] };
     expect(json.check.errors).toEqual([]);
-    expect(json.plugins).toEqual(['@agento/network-webrtc', '@agento/tui']);
+    expect(json.plugins).toEqual(['@oneagento/network-webrtc', '@oneagento/tui']);
 
     const none = io(base);
     expect(await main(['migrate', 'config', '--from', base, '--home', root], none)).toBe(1);

@@ -1,4 +1,4 @@
-import type { ContentPart, EngineEvent, Message } from '@agento/contracts';
+import type { ContentPart, EngineEvent, Message } from '@oneagento/contracts';
 
 /** One entry of the chat log (spec 01 CLI-206). */
 export type ChatItem =

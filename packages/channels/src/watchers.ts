@@ -1,4 +1,4 @@
-import { registryKind } from '@agento/kernel';
+import { registryKind } from '@oneagento/kernel';
 
 /** A message in a chat a watcher took, as plain data (spec 15 D-24). */
 export interface WatchedMessage {

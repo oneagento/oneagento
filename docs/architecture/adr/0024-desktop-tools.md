@@ -16,7 +16,7 @@ call are on the machine anyway, and ffmpeg is already used by the video and audi
 
 ## Decisions
 
-1. **New optional plugin `@agento/tools-desktop`** with four tools: `screenshot`,
+1. **New optional plugin `@oneagento/tools-desktop`** with four tools: `screenshot`,
    `record_audio`, `play_audio` and `speak`. It has no native modules and no npm dependencies
    beyond the workspace; `platform.ts` calls OS programs with argument lists, never a shell:
 

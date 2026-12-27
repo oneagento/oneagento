@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AgentSpec, Session, systemClock } from '@agento/contracts';
-import { MemoryApprovalGate, ToolPipeline, ToolRegistry, computeToolView } from '@agento/engine';
-import { silentLogger } from '@agento/kernel';
-import { operator } from '@agento/testkit';
-import { hostListed } from '@agento/config';
+import { AgentSpec, Session, systemClock } from '@oneagento/contracts';
+import { MemoryApprovalGate, ToolPipeline, ToolRegistry, computeToolView } from '@oneagento/engine';
+import { silentLogger } from '@oneagento/kernel';
+import { operator } from '@oneagento/testkit';
+import { hostListed } from '@oneagento/config';
 import { EgressError, EgressGuard, httpCheckTool, pinnedFetch } from '../src/index.ts';
 import { createServer } from 'node:http';
 

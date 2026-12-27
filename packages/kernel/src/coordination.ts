@@ -7,7 +7,7 @@ import type { ServiceContainer } from './services.ts';
 
 /**
  * Counts attempts per key in a sliding window. The in-memory one is right for one
- * process; a shared one (`@agento/bus-redis`) makes the limits hold across replicas.
+ * process; a shared one (`@oneagento/bus-redis`) makes the limits hold across replicas.
  * `now` comes from the caller's clock, so replicas need their clocks in step (NTP).
  */
 export interface RateLimiter {
@@ -88,7 +88,7 @@ export interface HeldLock {
 /**
  * Named locks across every process that shares the backing store: one holder at a time.
  * In-memory for SQLite (one process per instance directory already), Postgres advisory locks,
- * or Redis (`@agento/bus-redis`). Asking for a lock this process already holds returns undefined.
+ * or Redis (`@oneagento/bus-redis`). Asking for a lock this process already holds returns undefined.
  */
 export interface Locks {
   /** Where the locks live, for diagnostics: `memory`, `postgres`, `redis`. */

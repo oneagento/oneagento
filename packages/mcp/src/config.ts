@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { meta, secretRef } from '@agento/config';
-import type { SchemaRegistry } from '@agento/config';
-import { Criticality, ToolMode } from '@agento/contracts';
+import { meta, secretRef } from '@oneagento/config';
+import type { SchemaRegistry } from '@oneagento/config';
+import { Criticality, ToolMode } from '@oneagento/contracts';
 import { BUILTIN_POLICY_PACKS, PolicyPack } from './policy-packs.ts';
 
 const ToolOverride = z.strictObject({

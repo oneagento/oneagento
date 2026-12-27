@@ -1,5 +1,5 @@
 import pg from 'pg';
-import type { HeldLock, Locks } from '@agento/kernel';
+import type { HeldLock, Locks } from '@oneagento/kernel';
 import { parsePostgresDsn } from './postgres.ts';
 
 export interface PgAdvisoryLocksOptions {

@@ -1,5 +1,5 @@
-import { runFfmpeg } from '@agento/tools-core';
-import type { FfmpegResult } from '@agento/tools-core';
+import { runFfmpeg } from '@oneagento/tools-core';
+import type { FfmpegResult } from '@oneagento/tools-core';
 
 export type FrameResult = FfmpegResult;
 

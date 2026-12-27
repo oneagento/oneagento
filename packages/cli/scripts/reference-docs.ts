@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stringify, parse } from 'yaml';
-import { EPHEMERAL_EVENTS, EVENT_DESCRIPTIONS, EVENT_TYPES, payloadSchema } from '@agento/contracts';
-import { TOOLS } from '@agento/engine';
+import { EPHEMERAL_EVENTS, EVENT_DESCRIPTIONS, EVENT_TYPES, payloadSchema } from '@oneagento/contracts';
+import { TOOLS } from '@oneagento/engine';
 import { z } from 'zod';
 import { API_DOCUMENT, ASYNC_API_DOCUMENT } from '../src/api-document.ts';
 import { builtinProfiles, createApp } from '../src/app.ts';
@@ -231,7 +231,7 @@ export function httpApiPage(): string {
   const about = doc.info.description.split('\n\n').filter((p) => !p.startsWith('HTTP API of')).map((p) => text(p.replace(/\n/g, ' '))).join('\n\n').replace(/\\\*\\\*/g, '**');
   const body = [...byTag].sort(([a], [b]) => (TAGS[a] ?? a).localeCompare(TAGS[b] ?? b)).flatMap(([tag, rows]) => [`## ${TAGS[tag] ?? tag}`, table(['Request', 'What it does', 'Scope'], rows)]);
   return page('HTTP API', [
-    'Every route of `/api/v2`. The full description, with request and response shapes, is the OpenAPI document: `docs/openapi.yaml` in the repository, or `GET /api/v2/openapi.json` from a running agent. `@agento/client` is a typed client made from it.',
+    'Every route of `/api/v2`. The full description, with request and response shapes, is the OpenAPI document: `docs/openapi.yaml` in the repository, or `GET /api/v2/openapi.json` from a running agent. `@oneagento/client` is a typed client made from it.',
     '**Scope** is what the caller\'s role must hold; *none* means the route is open or has its own check.',
     about,
   ].join('\n\n'), body);

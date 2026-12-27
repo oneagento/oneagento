@@ -1,5 +1,5 @@
 import { APICallError } from '@ai-sdk/provider';
-import { LlmError } from '@agento/contracts';
+import { LlmError } from '@oneagento/contracts';
 
 /**
  * Wording providers use when the prompt is too long for the model (spec 05 LLM-154). The

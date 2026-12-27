@@ -1,7 +1,7 @@
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import type { Principal } from '@agento/contracts';
-import type { ServiceContainer } from '@agento/kernel';
+import type { Principal } from '@oneagento/contracts';
+import type { ServiceContainer } from '@oneagento/kernel';
 import { buildMcpServer } from './server.ts';
 
 /**

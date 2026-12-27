@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
-import { MemoryLocks } from '@agento/kernel';
-import { locksConformance, testDsn, testingPostgres } from '@agento/testkit';
+import { MemoryLocks } from '@oneagento/kernel';
+import { locksConformance, testDsn, testingPostgres } from '@oneagento/testkit';
 import { PgAdvisoryLocks, openDb } from '../src/index.ts';
 
 locksConformance('memory', () => new MemoryLocks(), { shared: false });

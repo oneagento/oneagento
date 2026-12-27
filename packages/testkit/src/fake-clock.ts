@@ -1,4 +1,4 @@
-import type { Clock } from '@agento/contracts';
+import type { Clock } from '@oneagento/contracts';
 
 interface Sleeper { at: number; resolve: () => void; reject: (e: unknown) => void }
 

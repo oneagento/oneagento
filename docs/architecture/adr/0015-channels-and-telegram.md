@@ -6,12 +6,12 @@ D-CHANNEL-SESSION)
 ## Decisions
 
 1. **Two packages.**
-   - `@agento/channels` holds what every chat channel shares:
+   - `@oneagento/channels` holds what every chat channel shares:
      - the adapter contract and manifest;
      - the `ChannelHost`, which handles senders, conversations, commands and outbound events;
      - the renderer;
      - the command router.
-   - `@agento/channel-telegram` is the Telegram adapter. Discord (P6-02) will be a third package
+   - `@oneagento/channel-telegram` is the Telegram adapter. Discord (P6-02) will be a third package
      on the same core.
    - An adapter only translates the platform. Everything that decides something lives in the
      host, so Telegram and Discord can't drift apart (spec 10 note 1).

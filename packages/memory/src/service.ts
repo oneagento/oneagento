@@ -1,8 +1,8 @@
-import { newId } from '@agento/contracts';
-import type { Clock, LlmGateway, MemoryMode, ModelRef, TrustLevel } from '@agento/contracts';
-import { describeError } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
-import type { Meta, Where } from '@agento/store';
+import { newId } from '@oneagento/contracts';
+import type { Clock, LlmGateway, MemoryMode, ModelRef, TrustLevel } from '@oneagento/contracts';
+import { describeError } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
+import type { Meta, Where } from '@oneagento/store';
 import type { RagEngine, SearchHit } from './rag.ts';
 
 /** Who is asking, as far as memory cares. Built from the turn's principal. */

@@ -6,19 +6,19 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { AgentCard } from '@a2a-js/sdk';
-import { a2aFeature } from '@agento/a2a';
-import { authFeature } from '@agento/auth';
-import type { Feature } from '@agento/config';
-import { TOOLS, defineTool, engineFeature } from '@agento/engine';
-import type { AgentoPlugin } from '@agento/kernel';
-import { LLM, registerLlmSchema } from '@agento/llm';
-import type { Gateway } from '@agento/llm';
-import { networkFeature } from '@agento/network';
-import { HTTP_PUBLIC, serverFeature } from '@agento/server';
-import { CONVERSATIONS, DB } from '@agento/store';
-import { FakeLlm } from '@agento/testkit';
-import type { ScriptStep } from '@agento/testkit';
-import { toolsCoreFeature } from '@agento/tools-core';
+import { a2aFeature } from '@oneagento/a2a';
+import { authFeature } from '@oneagento/auth';
+import type { Feature } from '@oneagento/config';
+import { TOOLS, defineTool, engineFeature } from '@oneagento/engine';
+import type { AgentoPlugin } from '@oneagento/kernel';
+import { LLM, registerLlmSchema } from '@oneagento/llm';
+import type { Gateway } from '@oneagento/llm';
+import { networkFeature } from '@oneagento/network';
+import { HTTP_PUBLIC, serverFeature } from '@oneagento/server';
+import { CONVERSATIONS, DB } from '@oneagento/store';
+import { FakeLlm } from '@oneagento/testkit';
+import type { ScriptStep } from '@oneagento/testkit';
+import { toolsCoreFeature } from '@oneagento/tools-core';
 import { createApp } from '../src/index.ts';
 import type { App } from '../src/index.ts';
 
@@ -373,7 +373,7 @@ describe('A2A server (P6-05 step 1, ADR 0018)', () => {
 
   it('SEC-V25: posture warns about auto_approve and a trusted A2A role', async () => {
     await boot(`${ON}    auto_approve: true\nauth:\n  roles:\n    a2a_agent: {scopes: [chat], trust: trusted}\n`);
-    const { POSTURE } = await import('@agento/auth');
+    const { POSTURE } = await import('@oneagento/auth');
     const codes = live().kernel.services.get(POSTURE).check().map((f) => f.code);
     expect(codes).toEqual(expect.arrayContaining(['a2a_auto_approve', 'a2a_role_trusted']));
   });

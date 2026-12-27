@@ -99,7 +99,7 @@ function mapNetwork(ctx: ConvertCtx): void {
   }
   const transport = ['ngrok', 'webrtc', 'both'].includes(str(n.transport)) ? str(n.transport) : 'both';
   if (transport !== 'ngrok') {
-    ctx.plugins.add('@agento/network-webrtc');
+    ctx.plugins.add('@oneagento/network-webrtc');
     const webrtc: Dict = { enabled: true };
     if (Array.isArray(n.ice_servers)) {
       const stun = strList(n.ice_servers).filter((s) => /^stuns?:/.test(s));
@@ -316,7 +316,7 @@ function mapSources(ctx: ConvertCtx): void {
     }
     const social = ['reddit', 'twitter', 'instagram', 'youtube', 'discord', 'telegram', 'facebook'].includes(type);
     if (social) {
-      ctx.plugins.add('@agento/triggers-social');
+      ctx.plugins.add('@oneagento/triggers-social');
       for (const k of ['keywords', 'subreddits']) if (Array.isArray(s[k])) src[k] = strList(s[k]);
       if (s.max_results !== undefined) src.max_results = type === 'youtube' ? Math.min(15, num(s.max_results, 10)) : num(s.max_results, 10);
       if (type === 'youtube' || type === 'discord') {

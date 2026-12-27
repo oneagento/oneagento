@@ -2,11 +2,11 @@ import { mkdtempSync, readFileSync, readdirSync, existsSync, statSync, utimesSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { authFeature } from '@agento/auth';
-import { Session } from '@agento/contracts';
-import { HOUSEKEEPING, engineFeature } from '@agento/engine';
-import { DIAGNOSTICS } from '@agento/kernel';
-import { LLM, llmFeature } from '@agento/llm';
+import { authFeature } from '@oneagento/auth';
+import { Session } from '@oneagento/contracts';
+import { HOUSEKEEPING, engineFeature } from '@oneagento/engine';
+import { DIAGNOSTICS } from '@oneagento/kernel';
+import { LLM, llmFeature } from '@oneagento/llm';
 import { createApp } from '../src/index.ts';
 
 describe('model debug capture', () => {

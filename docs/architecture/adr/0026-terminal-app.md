@@ -10,18 +10,18 @@ CLI channel. It calls the engine directly and has seven configuration tabs shape
 config. Its keys are listed in CLI-201: F2 clears the log, F3 opens help, F4 opens logs and F5
 opens the session list.
 
-Decision N7 says the Node TUI uses Ink and lives in its own package, `@agento/tui`, and the plain
+Decision N7 says the Node TUI uses Ink and lives in its own package, `@oneagento/tui`, and the plain
 CLI channel stays in core. Architecture 08 §5 says the TUI is a client of the same WebSocket and
 API as other surfaces (`agento tui [--connect URL]`), never a separate runtime.
 
 ## Decisions
 
-1. **Separate optional package `@agento/tui`** under `plugins/tui`:
+1. **Separate optional package `@oneagento/tui`** under `plugins/tui`:
    - It is never in the server image; layer-check enforces this.
    - Dependencies: `ink` 8 and `react` 19.
    - The components use `React.createElement`, not JSX. Node runs the workspace's `.ts` files
      directly and cannot strip JSX.
-   - `agento plugin add @agento/tui` works like any optional plugin. Its feature only tells
+   - `agento plugin add @oneagento/tui` works like any optional plugin. Its feature only tells
      doctor that `agento tui` is available; it adds nothing to the agent.
 2. **Always a client.** `agento tui` picks its agent in this order:
    - `--connect URL` with `--token` or `AGENTO_TOKEN`: that agent, which may be remote.

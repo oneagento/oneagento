@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse, parseDocument, stringify } from 'yaml';
-import type { Feature } from '@agento/config';
+import type { Feature } from '@oneagento/config';
 import type { RunMode } from './instance.ts';
 import { VERSION } from './version.ts';
 
@@ -26,17 +26,26 @@ export interface PluginModule {
 
 /** The optional plugins this project ships, with the config sections each owns. */
 export const OPTIONAL_PLUGINS: readonly { name: string; sections: readonly string[]; summary: string }[] = [
-  { name: '@agento/tools-image', sections: ['image_tools'], summary: 'read and save images, and read the text in them (OCR)' },
-  { name: '@agento/tools-imagegen', sections: ['image_gen_tools'], summary: 'make images from a description with a model of kind image (costs money per image)' },
-  { name: '@agento/tools-videogen', sections: ['video_gen_tools'], summary: 'make, continue, edit and upscale videos with a model of kind video, as background jobs (costs money per video; continue_video uses ffmpeg)' },
-  { name: '@agento/tools-audio', sections: ['audio_tools'], summary: 'speech to text and text to speech with models of kind transcription and speech; voice messages people send are transcribed for the agent (costs a little per minute; ffmpeg converts formats)' },
-  { name: '@agento/tools-desktop', sections: ['desktop_tools'], summary: 'screenshot, record and play audio, and speak out loud on this computer (desktop mode only, never in a server image; screenshot and recording ask each time)' },
-  { name: '@agento/triggers-social', sections: [], summary: 'inbound sources (notifications.sources) for Reddit, YouTube, X, Instagram and Facebook pages, and Telegram or Discord chats read through the agent\'s own bot' },
-  { name: '@agento/network-webrtc', sections: ['webrtc'], summary: 'direct WebRTC links between agents (P2P over a data channel, through NAT with STUN/TURN), in the handshake and by connection codes people paste (node-datachannel, a native module with prebuilt binaries)' },
-  { name: '@agento/bus-redis', sections: ['redis'], summary: 'replicas of one instance share events, rate limits and locks through Redis (needs a Redis server; with Postgres as the database)' },
-  { name: '@agento/otel', sections: ['otel'], summary: 'send a trace of every turn, with its model and tool calls, to an OpenTelemetry collector (no texts)' },
-  { name: '@agento/tui', sections: [], summary: 'the full-screen terminal app: `agento tui` (Ink; a client of the running agent, adds nothing to it)' },
+  { name: '@oneagento/tools-image', sections: ['image_tools'], summary: 'read and save images, and read the text in them (OCR)' },
+  { name: '@oneagento/tools-imagegen', sections: ['image_gen_tools'], summary: 'make images from a description with a model of kind image (costs money per image)' },
+  { name: '@oneagento/tools-videogen', sections: ['video_gen_tools'], summary: 'make, continue, edit and upscale videos with a model of kind video, as background jobs (costs money per video; continue_video uses ffmpeg)' },
+  { name: '@oneagento/tools-audio', sections: ['audio_tools'], summary: 'speech to text and text to speech with models of kind transcription and speech; voice messages people send are transcribed for the agent (costs a little per minute; ffmpeg converts formats)' },
+  { name: '@oneagento/tools-desktop', sections: ['desktop_tools'], summary: 'screenshot, record and play audio, and speak out loud on this computer (desktop mode only, never in a server image; screenshot and recording ask each time)' },
+  { name: '@oneagento/triggers-social', sections: [], summary: 'inbound sources (notifications.sources) for Reddit, YouTube, X, Instagram and Facebook pages, and Telegram or Discord chats read through the agent\'s own bot' },
+  { name: '@oneagento/network-webrtc', sections: ['webrtc'], summary: 'direct WebRTC links between agents (P2P over a data channel, through NAT with STUN/TURN), in the handshake and by connection codes people paste (node-datachannel, a native module with prebuilt binaries)' },
+  { name: '@oneagento/bus-redis', sections: ['redis'], summary: 'replicas of one instance share events, rate limits and locks through Redis (needs a Redis server; with Postgres as the database)' },
+  { name: '@oneagento/otel', sections: ['otel'], summary: 'send a trace of every turn, with its model and tool calls, to an OpenTelemetry collector (no texts)' },
+  { name: '@oneagento/tui', sections: [], summary: 'the full-screen terminal app: `agento tui` (Ink; a client of the running agent, adds nothing to it)' },
 ];
+
+/**
+ * The plugins were called `@agento/…` in the first documentation and in the container images. That scope on npm is not
+ * ours, so an old name always means our plugin and is never looked up or installed as it is.
+ */
+export function pluginName(name: string): string {
+  const now = name.replace(/^@agento\//, '@oneagento/');
+  return OPTIONAL_PLUGINS.some((o) => o.name === now) ? now : name;
+}
 
 export interface PluginSpec {
   name: string;
@@ -48,7 +57,9 @@ export function pluginSpecs(raw: unknown): PluginSpec[] {
   const out: PluginSpec[] = [];
   for (const item of Array.isArray(raw) ? raw : []) {
     const spec = typeof item === 'string' ? { name: item, critical: false } : item && typeof item === 'object' && typeof (item as { name?: unknown }).name === 'string' ? { name: (item as { name: string }).name, critical: (item as { critical?: unknown }).critical === true } : undefined;
-    if (spec && spec.name.trim() && !out.some((s) => s.name === spec.name)) out.push({ ...spec, name: spec.name.trim() });
+    if (!spec?.name.trim()) continue;
+    const name = pluginName(spec.name.trim());
+    if (!out.some((s) => s.name === name)) out.push({ ...spec, name });
   }
   return out;
 }
@@ -150,7 +161,10 @@ export function editPluginList(configFile: string, name: string, action: 'add' |
   if (doc.errors.length) throw new Error(`${configFile} is not valid YAML: ${doc.errors[0]?.message ?? ''}`);
   const current = (doc.toJS() as { plugins?: unknown } | null)?.plugins;
   const list = Array.isArray(current) ? [...current] : [];
-  const index = list.findIndex((p) => (typeof p === 'string' ? p : (p as { name?: unknown })?.name) === name);
+  const index = list.findIndex((p) => {
+    const listed = typeof p === 'string' ? p : (p as { name?: unknown } | null)?.name;
+    return typeof listed === 'string' && pluginName(listed) === name;
+  });
   if (action === 'add' && index >= 0) return false;
   if (action === 'remove' && index < 0) return false;
   if (action === 'add') list.push(name);

@@ -1,5 +1,5 @@
 {
-  "name": "@agento/network-webrtc",
+  "name": "@oneagento/network-webrtc",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -14,13 +14,13 @@
     "dist"
   ],
   "dependencies": {
-    "@agento/config": "*",
-    "@agento/engine": "*",
-    "@agento/p2p": "*",
+    "@oneagento/config": "*",
+    "@oneagento/engine": "*",
+    "@oneagento/p2p": "*",
     "node-datachannel": "^0.33.7",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@agento/testkit": "*"
+    "@oneagento/testkit": "*"
   }
 }

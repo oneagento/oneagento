@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { Scalar, stringify } from 'yaml';
-import { AgentIdentity, agentKeyPath, createKeyFile, parseKey, parseRosterDocument, signRoster } from '@agento/network';
-import type { Roster } from '@agento/network';
+import { AgentIdentity, agentKeyPath, createKeyFile, parseKey, parseRosterDocument, signRoster } from '@oneagento/network';
+import type { Roster } from '@oneagento/network';
 
 /**
  * Team commands (spec 14 NET-412..414): what Python ran as `--identity`, `--team-keygen` and

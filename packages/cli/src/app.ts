@@ -4,32 +4,32 @@ import { fileURLToPath } from 'node:url';
 import {
   CLOCK, CONFIG, ConfigService, REDACTOR, EnvSecretStore, FileSecretStore, MemoryOverlayStore, Redactor, SchemaRegistry, SECRETS, SecretResolver, buildConfig, getAt,
   registerCoreSchema,
-} from '@agento/config';
-import type { ConfigIssue, Feature, LoadInput, OverlayStore } from '@agento/config';
-import { systemClock } from '@agento/contracts';
-import type { Clock } from '@agento/contracts';
-import { Kernel, LOCKS, LOGS, LOG_LEVELS, METRICS, MemoryLocks, MemoryRateLimiter, Metrics, RATE_LIMITER, colorWanted, createLogger, describeError, fileSink, jsonSink, mapSink, prettySink, ringSink, sweepLogs, teeSink, token } from '@agento/kernel';
-import type { AgentoPlugin, LogLevel, LogSink, Logger, Locks, StartResult } from '@agento/kernel';
-import { BLOBS, MEDIA, MediaStore, CONVERSATIONS, ConversationStore, DB, DbOverlayStore, JOBS, JobQueue, LocalBlobStore, PENDING_CALLS, PendingCalls, PgAdvisoryLocks, SECURITY_EVENTS, SecurityEventsRepo, USERS, UsersRepo, dialectOf, isPostgresDsn, migrate, openDb, pgvectorStatus } from '@agento/store';
-import type { PgvectorState } from '@agento/store';
-import type { Db } from '@agento/store';
-import { authFeature } from '@agento/auth';
-import { discordFeature } from '@agento/channel-discord';
-import { telegramFeature } from '@agento/channel-telegram';
-import { channelsFeature } from '@agento/channels';
-import { BUS_TRANSPORT, engineFeature } from '@agento/engine';
-import { llmFeature } from '@agento/llm';
-import { a2aFeature } from '@agento/a2a';
+} from '@oneagento/config';
+import type { ConfigIssue, Feature, LoadInput, OverlayStore } from '@oneagento/config';
+import { systemClock } from '@oneagento/contracts';
+import type { Clock } from '@oneagento/contracts';
+import { Kernel, LOCKS, LOGS, LOG_LEVELS, METRICS, MemoryLocks, MemoryRateLimiter, Metrics, RATE_LIMITER, colorWanted, createLogger, describeError, fileSink, jsonSink, mapSink, prettySink, ringSink, sweepLogs, teeSink, token } from '@oneagento/kernel';
+import type { AgentoPlugin, LogLevel, LogSink, Logger, Locks, StartResult } from '@oneagento/kernel';
+import { BLOBS, MEDIA, MediaStore, CONVERSATIONS, ConversationStore, DB, DbOverlayStore, JOBS, JobQueue, LocalBlobStore, PENDING_CALLS, PendingCalls, PgAdvisoryLocks, SECURITY_EVENTS, SecurityEventsRepo, USERS, UsersRepo, dialectOf, isPostgresDsn, migrate, openDb, pgvectorStatus } from '@oneagento/store';
+import type { PgvectorState } from '@oneagento/store';
+import type { Db } from '@oneagento/store';
+import { authFeature } from '@oneagento/auth';
+import { discordFeature } from '@oneagento/channel-discord';
+import { telegramFeature } from '@oneagento/channel-telegram';
+import { channelsFeature } from '@oneagento/channels';
+import { BUS_TRANSPORT, engineFeature } from '@oneagento/engine';
+import { llmFeature } from '@oneagento/llm';
+import { a2aFeature } from '@oneagento/a2a';
 import { instanceMetrics } from './metrics.ts';
 import { VERSION } from './version.ts';
-import { mcpFeature } from '@agento/mcp';
-import { networkFeature } from '@agento/network';
-import { p2pFeature } from '@agento/p2p';
-import { memoryFeature } from '@agento/memory';
-import { HTTP_SERVER, serverFeature } from '@agento/server';
-import type { HttpServer } from '@agento/server';
-import { skillsFeature, toolsCoreFeature } from '@agento/tools-core';
-import { heartbeatFeature, inboundFeature, notifierFeature, triggersFeature } from '@agento/triggers';
+import { mcpFeature } from '@oneagento/mcp';
+import { networkFeature } from '@oneagento/network';
+import { p2pFeature } from '@oneagento/p2p';
+import { memoryFeature } from '@oneagento/memory';
+import { HTTP_SERVER, serverFeature } from '@oneagento/server';
+import type { HttpServer } from '@oneagento/server';
+import { skillsFeature, toolsCoreFeature } from '@oneagento/tools-core';
+import { heartbeatFeature, inboundFeature, notifierFeature, triggersFeature } from '@oneagento/triggers';
 import { acquireLock, ensureAdminToken, ensureLayout, pathsFor, readIfExists } from './instance.ts';
 import type { InstancePaths, RunMode } from './instance.ts';
 import { writeServerInfo } from './remote.ts';
@@ -298,7 +298,7 @@ export async function createApp(opts: AppOptions): Promise<App> {
     kernel.services.provide(SECURITY_EVENTS, () => new SecurityEventsRepo(database, () => clock.now()));
   }
   kernel.services.provide(BLOBS, () => new LocalBlobStore(join(paths.root, String(config.get('storage.media_dir')).replace(/^\.\//, ''))));
-  // One process by default; a plugin (`@agento/bus-redis`) may replace these to share them across replicas.
+  // One process by default; a plugin (`@oneagento/bus-redis`) may replace these to share them across replicas.
   let ownLocks: Locks | undefined;
   kernel.services.provide(RATE_LIMITER, () => new MemoryRateLimiter());
   kernel.services.provide(LOCKS, () => (ownLocks = db && dialectOf(db) === 'postgres' ? new PgAdvisoryLocks(dsn) : new MemoryLocks()));

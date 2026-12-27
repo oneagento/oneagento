@@ -1,15 +1,15 @@
 import { z } from 'zod';
-import { CLOCK, CONFIG, isValidTimezone, meta, ownerTimezone } from '@agento/config';
-import type { Feature, SchemaRegistry } from '@agento/config';
-import { AUTH } from '@agento/auth';
-import { Principal as PrincipalSchema } from '@agento/contracts';
-import type { AgentSpecInput, Principal } from '@agento/contracts';
-import { AGENTS, HUB, TOOLS } from '@agento/engine';
-import { LOCKS, Singleton, token } from '@agento/kernel';
-import { HttpProblem } from '@agento/server';
-import type { RouteModule, Router } from '@agento/server';
-import { HTTP_ROUTES } from '@agento/server';
-import { CONVERSATIONS, DB, HOUSEKEEPERS, HeartbeatRepo } from '@agento/store';
+import { CLOCK, CONFIG, isValidTimezone, meta, ownerTimezone } from '@oneagento/config';
+import type { Feature, SchemaRegistry } from '@oneagento/config';
+import { AUTH } from '@oneagento/auth';
+import { Principal as PrincipalSchema } from '@oneagento/contracts';
+import type { AgentSpecInput, Principal } from '@oneagento/contracts';
+import { AGENTS, HUB, TOOLS } from '@oneagento/engine';
+import { LOCKS, Singleton, token } from '@oneagento/kernel';
+import { HttpProblem } from '@oneagento/server';
+import type { RouteModule, Router } from '@oneagento/server';
+import { HTTP_ROUTES } from '@oneagento/server';
+import { CONVERSATIONS, DB, HOUSEKEEPERS, HeartbeatRepo } from '@oneagento/store';
 import { HEARTBEAT_AGENT, HEARTBEAT_CHECKS, HEARTBEAT_HISTORY, HEARTBEAT_TOOLS, Heartbeat, heartbeatStateTool, quietRangeProblem } from './heartbeat.ts';
 import type { HeartbeatSettings } from './heartbeat.ts';
 

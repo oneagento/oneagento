@@ -2,8 +2,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SchemaRegistry, buildConfig, getAt, referenceYaml, registerCoreSchema } from '@agento/config';
-import { registerLlmSchema } from '@agento/llm';
+import { SchemaRegistry, buildConfig, getAt, referenceYaml, registerCoreSchema } from '@oneagento/config';
+import { registerLlmSchema } from '@oneagento/llm';
 import { AgentCatalog, registerAgentsSchema } from '../src/index.ts';
 
 const reader = (config: Record<string, unknown>) => ({ get: <T,>(path: string) => config[path] as T });

@@ -2,10 +2,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ConversationStore, LocalBlobStore, MediaStore, migrate, openDb } from '@agento/store';
-import type { BlobStore, Db } from '@agento/store';
-import type { ToolContext } from '@agento/engine';
-import { testDsn } from '@agento/testkit';
+import { ConversationStore, LocalBlobStore, MediaStore, migrate, openDb } from '@oneagento/store';
+import type { BlobStore, Db } from '@oneagento/store';
+import type { ToolContext } from '@oneagento/engine';
+import { testDsn } from '@oneagento/testkit';
 import { keepFiles } from '../src/files.ts';
 
 const b64 = (bytes: number[] | string) => Buffer.from(bytes as string).toString('base64');

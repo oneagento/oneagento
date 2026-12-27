@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { SecretResolver } from '@agento/config';
-import type { Clock } from '@agento/contracts';
+import type { SecretResolver } from '@oneagento/config';
+import type { Clock } from '@oneagento/contracts';
 import { knownFamily } from './model-info.ts';
 
 export interface CatalogModel {

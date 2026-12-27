@@ -1,6 +1,6 @@
-import { InboundEnvelope, hasScope, newId } from '@agento/contracts';
-import type { Clock, Principal, Session } from '@agento/contracts';
-import type { ConversationStore } from '@agento/store';
+import { InboundEnvelope, hasScope, newId } from '@oneagento/contracts';
+import type { Clock, Principal, Session } from '@oneagento/contracts';
+import type { ConversationStore } from '@oneagento/store';
 import type { AgentCatalog } from './agents.ts';
 import type { SessionHub } from './hub.ts';
 import { maskKeysInParts } from './pasted-keys.ts';

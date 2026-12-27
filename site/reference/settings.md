@@ -520,7 +520,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `notifications.enabled` | `false` | at once | Let outside events (webhooks, file changes, polled URLs) start agent turns. |
 | `notifications.sources` | *list of object* | at once | Where events come from; each has a conversation of its own. |
 | `notifications.sources[].name` | *string* | at once | Name of the source; a webhook's address ends with it (/api/v2/hooks/&lt;name&gt;). |
-| `notifications.sources[].type` | *string* | at once | `webhook`, `file_watch` or `http_poll` (social types come with @agento/triggers-social). |
+| `notifications.sources[].type` | *string* | at once | `webhook`, `file_watch` or `http_poll` (social types come with @oneagento/triggers-social). |
 | `notifications.sources[].enabled` | `true` | at once | Off: the source is kept in the list but does nothing. |
 | `notifications.sources[].poll_interval` | `15` | at once | Seconds between polls (file_watch, http_poll); at least 5. |
 | `notifications.sources[].watch_path` | `./inbox` | at once | file_watch: a file or folder; relative paths start at the instance folder. |
@@ -642,7 +642,7 @@ These sections exist while the plugin is listed under `plugins`. `agento plugin 
 
 ### image_tools
 
-Plugin `@agento/tools-image`: read and save images, and read the text in them (OCR).
+Plugin `@oneagento/tools-image`: read and save images, and read the text in them (OCR).
 
 | Setting | Default | Applies | What it does |
 |---|---|---|---|
@@ -655,7 +655,7 @@ Plugin `@agento/tools-image`: read and save images, and read the text in them (O
 
 ### image_gen_tools
 
-Plugin `@agento/tools-imagegen`: make images from a description with a model of kind image (costs money per image).
+Plugin `@oneagento/tools-imagegen`: make images from a description with a model of kind image (costs money per image).
 
 | Setting | Default | Applies | What it does |
 |---|---|---|---|
@@ -668,7 +668,7 @@ Plugin `@agento/tools-imagegen`: make images from a description with a model of 
 
 ### video_gen_tools
 
-Plugin `@agento/tools-videogen`: make, continue, edit and upscale videos with a model of kind video, as background jobs (costs money per video; continue_video uses ffmpeg).
+Plugin `@oneagento/tools-videogen`: make, continue, edit and upscale videos with a model of kind video, as background jobs (costs money per video; continue_video uses ffmpeg).
 
 | Setting | Default | Applies | What it does |
 |---|---|---|---|
@@ -685,7 +685,7 @@ Plugin `@agento/tools-videogen`: make, continue, edit and upscale videos with a 
 
 ### audio_tools
 
-Plugin `@agento/tools-audio`: speech to text and text to speech with models of kind transcription and speech; voice messages people send are transcribed for the agent (costs a little per minute; ffmpeg converts formats).
+Plugin `@oneagento/tools-audio`: speech to text and text to speech with models of kind transcription and speech; voice messages people send are transcribed for the agent (costs a little per minute; ffmpeg converts formats).
 
 | Setting | Default | Applies | What it does |
 |---|---|---|---|
@@ -704,7 +704,7 @@ Plugin `@agento/tools-audio`: speech to text and text to speech with models of k
 
 ### desktop_tools
 
-Plugin `@agento/tools-desktop`: screenshot, record and play audio, and speak out loud on this computer (desktop mode only, never in a server image; screenshot and recording ask each time).
+Plugin `@oneagento/tools-desktop`: screenshot, record and play audio, and speak out loud on this computer (desktop mode only, never in a server image; screenshot and recording ask each time).
 
 | Setting | Default | Applies | What it does |
 |---|---|---|---|
@@ -726,7 +726,7 @@ Plugin `@agento/tools-desktop`: screenshot, record and play audio, and speak out
 
 ### webrtc
 
-Plugin `@agento/network-webrtc`: direct WebRTC links between agents (P2P over a data channel, through NAT with STUN/TURN), in the handshake and by connection codes people paste (node-datachannel, a native module with prebuilt binaries).
+Plugin `@oneagento/network-webrtc`: direct WebRTC links between agents (P2P over a data channel, through NAT with STUN/TURN), in the handshake and by connection codes people paste (node-datachannel, a native module with prebuilt binaries).
 
 | Setting | Default | Applies | What it does |
 |---|---|---|---|
@@ -740,7 +740,7 @@ Plugin `@agento/network-webrtc`: direct WebRTC links between agents (P2P over a 
 
 ### redis
 
-Plugin `@agento/bus-redis`: replicas of one instance share events, rate limits and locks through Redis (needs a Redis server; with Postgres as the database).
+Plugin `@oneagento/bus-redis`: replicas of one instance share events, rate limits and locks through Redis (needs a Redis server; with Postgres as the database).
 
 | Setting | Default | Applies | What it does |
 |---|---|---|---|
@@ -753,7 +753,7 @@ Plugin `@agento/bus-redis`: replicas of one instance share events, rate limits a
 
 ### otel
 
-Plugin `@agento/otel`: send a trace of every turn, with its model and tool calls, to an OpenTelemetry collector (no texts).
+Plugin `@oneagento/otel`: send a trace of every turn, with its model and tool calls, to an OpenTelemetry collector (no texts).
 
 | Setting | Default | Applies | What it does |
 |---|---|---|---|

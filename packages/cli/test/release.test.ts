@@ -20,8 +20,8 @@ const part = (name: string, licence?: string): Component => ({
 });
 const ours = (name: string) => ({ 'bom-ref': `${name}@0.0.0`, purl: `pkg:npm/${name.replace('@', '%40')}@0.0.0` });
 const release = (components: Component[], dependencies: Sbom['dependencies'] = []) =>
-  releaseSbom({ metadata: {}, components: [ours('@agento/cli'), ...components], dependencies }, {
-    version: '1.2.0', command: '@acme/agento', rename: (n) => (n === '@agento/testkit' ? undefined : n === '@agento/cli' ? '@acme/agento' : n.replace('@agento/', '@acme/')),
+  releaseSbom({ metadata: {}, components: [ours('@oneagento/cli'), ...components], dependencies }, {
+    version: '1.2.0', command: '@acme/agento', rename: (n) => (n === '@oneagento/testkit' ? undefined : n === '@oneagento/cli' ? '@acme/agento' : n.replace('@oneagento/', '@acme/')),
   });
 
 it('stops at a licence nobody looked at', () => {
@@ -32,9 +32,9 @@ it('stops at a licence nobody looked at', () => {
 });
 
 it('names our packages as they are published, and leaves out what is not', () => {
-  const { sbom } = release([ours('@agento/kernel'), ours('@agento/testkit'), part('zod', 'MIT')], [
-    { ref: '@agento/cli@0.0.0', dependsOn: ['@agento/kernel@0.0.0', '@agento/testkit@0.0.0', 'zod@1.0.0'] },
-    { ref: '@agento/testkit@0.0.0', dependsOn: [] },
+  const { sbom } = release([ours('@oneagento/kernel'), ours('@oneagento/testkit'), part('zod', 'MIT')], [
+    { ref: '@oneagento/cli@0.0.0', dependsOn: ['@oneagento/kernel@0.0.0', '@oneagento/testkit@0.0.0', 'zod@1.0.0'] },
+    { ref: '@oneagento/testkit@0.0.0', dependsOn: [] },
   ]);
   expect(sbom.metadata.component).toMatchObject({ 'bom-ref': '@acme/agento@1.2.0', type: 'application', purl: 'pkg:npm/%40acme/agento@1.2.0' });
   expect(sbom.components.map((c) => c['bom-ref'])).toEqual(['@acme/kernel@1.2.0', 'zod@1.0.0']);

@@ -1,14 +1,14 @@
 import { z } from 'zod';
-import { CLOCK, CONFIG, SECRETS, meta } from '@agento/config';
-import type { ConfigService, Feature, SchemaRegistry } from '@agento/config';
-import { AUTH } from '@agento/auth';
-import { Principal as PrincipalSchema, hasScope } from '@agento/contracts';
-import { AGENTS, HUB } from '@agento/engine';
-import { LOCKS, Singleton, token } from '@agento/kernel';
-import type { ServiceContainer } from '@agento/kernel';
-import { HTTP_ROUTES, HttpProblem } from '@agento/server';
-import type { RouteModule, Router } from '@agento/server';
-import { CONVERSATIONS, DB, InboundStateStore } from '@agento/store';
+import { CLOCK, CONFIG, SECRETS, meta } from '@oneagento/config';
+import type { ConfigService, Feature, SchemaRegistry } from '@oneagento/config';
+import { AUTH } from '@oneagento/auth';
+import { Principal as PrincipalSchema, hasScope } from '@oneagento/contracts';
+import { AGENTS, HUB } from '@oneagento/engine';
+import { LOCKS, Singleton, token } from '@oneagento/kernel';
+import type { ServiceContainer } from '@oneagento/kernel';
+import { HTTP_ROUTES, HttpProblem } from '@oneagento/server';
+import type { RouteModule, Router } from '@oneagento/server';
+import { CONVERSATIONS, DB, InboundStateStore } from '@oneagento/store';
 import { INBOUND_SOURCE_TYPES, Inbound, SourceRunner, fileWatchSource, httpPollSource, signatureValid, webhookEvent } from './inbound.ts';
 import type { SourceDef } from './inbound.ts';
 
@@ -21,7 +21,7 @@ const DEFAULT_INSTRUCTIONS =
 
 const Source = z.looseObject({
   name: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,62}$/, 'lowercase letters, digits, _ and -').meta(meta({ description: 'Name of the source; a webhook\'s address ends with it (/api/v2/hooks/<name>).' })),
-  type: z.string().transform((t) => t.toLowerCase()).meta(meta({ description: '`webhook`, `file_watch` or `http_poll` (social types come with @agento/triggers-social).' })),
+  type: z.string().transform((t) => t.toLowerCase()).meta(meta({ description: '`webhook`, `file_watch` or `http_poll` (social types come with @oneagento/triggers-social).' })),
   enabled: z.boolean().default(true).meta(meta({ description: 'Off: the source is kept in the list but does nothing.' })),
   poll_interval: z.number().min(5).default(15).meta(meta({ description: 'Seconds between polls (file_watch, http_poll); at least 5.' })),
   watch_path: z.string().default('./inbox').meta(meta({ description: 'file_watch: a file or folder; relative paths start at the instance folder.' })),

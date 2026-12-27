@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { CONFIG, meta } from '@agento/config';
-import type { Feature } from '@agento/config';
-import { TOOLS, TURN_STAGES } from '@agento/engine';
-import { LLM, SPEECH_FORMATS } from '@agento/llm';
-import type { Gateway, SpeechFormat } from '@agento/llm';
-import { MEDIA } from '@agento/store';
-import { egressGuard, WORKSPACE } from '@agento/tools-core';
+import { CONFIG, meta } from '@oneagento/config';
+import type { Feature } from '@oneagento/config';
+import { TOOLS, TURN_STAGES } from '@oneagento/engine';
+import { LLM, SPEECH_FORMATS } from '@oneagento/llm';
+import type { Gateway, SpeechFormat } from '@oneagento/llm';
+import { MEDIA } from '@oneagento/store';
+import { egressGuard, WORKSPACE } from '@oneagento/tools-core';
 import type { SpeechService } from './speech.ts';
 import { audioTools } from './tools.ts';
 import type { AudioSettings } from './tools.ts';

@@ -1,7 +1,7 @@
-import { Principal, UNTRUSTED_BY_DEFAULT } from '@agento/contracts';
-import type { ConfigService } from '@agento/config';
-import { MemoryRateLimiter, describeError } from '@agento/kernel';
-import type { Logger, RateLimiter, Registry } from '@agento/kernel';
+import { Principal, UNTRUSTED_BY_DEFAULT } from '@oneagento/contracts';
+import type { ConfigService } from '@oneagento/config';
+import { MemoryRateLimiter, describeError } from '@oneagento/kernel';
+import type { Logger, RateLimiter, Registry } from '@oneagento/kernel';
 import { chainOf, normaliseScopes, rolesOf } from './config.ts';
 import type { AuthContext, AuthenticatorFactory, AuthServices, Identity } from './types.ts';
 

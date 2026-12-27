@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { AuthContext, AuthService } from '@agento/auth';
-import { silentLogger } from '@agento/kernel';
-import { operator } from '@agento/testkit';
+import type { AuthContext, AuthService } from '@oneagento/auth';
+import { silentLogger } from '@oneagento/kernel';
+import { operator } from '@oneagento/testkit';
 import { LiveConnections } from '../src/live.ts';
 
 describe('re-checking live connections', () => {

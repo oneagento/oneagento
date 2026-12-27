@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { silentLogger } from '@agento/kernel';
+import { silentLogger } from '@oneagento/kernel';
 import {
   AgentIdentity, ReplayCache, TeamDirectory, acceptMessage, agentIdOf, checkSigned, createKeyFile, loadOrCreateKey, parseKey, parseRosterYaml, pythonJson, requestMessage, rosterPayload,
   safetyNumber, signRoster, verifyRoster,

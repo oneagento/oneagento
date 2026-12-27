@@ -1,5 +1,5 @@
 {
-  "name": "@agento/store",
+  "name": "@oneagento/store",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,14 +10,14 @@
     "dist"
   ],
   "dependencies": {
-    "@agento/config": "*",
-    "@agento/contracts": "*",
-    "@agento/kernel": "*",
+    "@oneagento/config": "*",
+    "@oneagento/contracts": "*",
+    "@oneagento/kernel": "*",
     "kysely": "^0.29.10",
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@agento/testkit": "*",
+    "@oneagento/testkit": "*",
     "@types/pg": "^8.23.1"
   }
 }

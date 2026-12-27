@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { defineTool, failure, type ToolDefinition } from '@agento/engine';
-import type { Clock, ContentPart, Principal, Session, SessionCommand, TrustLevel } from '@agento/contracts';
-import { describeError } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
-import type { ConversationStore, HeartbeatNote, HeartbeatRepo } from '@agento/store';
+import { defineTool, failure, type ToolDefinition } from '@oneagento/engine';
+import type { Clock, ContentPart, Principal, Session, SessionCommand, TrustLevel } from '@oneagento/contracts';
+import { describeError } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
+import type { ConversationStore, HeartbeatNote, HeartbeatRepo } from '@oneagento/store';
 import { isoSeconds } from './rules.ts';
 
 /** The conversation every check is archived into; the web app's "Full transcript" opens it. */

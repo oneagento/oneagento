@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { AgentIdentity } from '@agento/network';
+import { AgentIdentity } from '@oneagento/network';
 import { CODE_PREFIX, CodeError, codeSigner, decodeCode, dtlsSafetyNumber, encodeCode, makeCode } from '../src/codes.ts';
 
 // Made by Python AgentO's channels/p2p_webrtc.py (_encode_blob / _safety_number), run read-only on 2026-12-18.

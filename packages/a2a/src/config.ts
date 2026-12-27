@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { meta, secretRef } from '@agento/config';
-import type { ConfigService, SchemaRegistry } from '@agento/config';
+import { meta, secretRef } from '@oneagento/config';
+import type { ConfigService, SchemaRegistry } from '@oneagento/config';
 
 const Skill = z.object({
   id: z.string().min(1).default('general').meta(meta({ description: 'Id of the skill.' })),

@@ -5,8 +5,8 @@ import { request as httpsRequest } from 'node:https';
 import { BlockList, isIP } from 'node:net';
 import type { LookupFunction } from 'node:net';
 import { Readable } from 'node:stream';
-import { hostListed } from '@agento/config';
-import type { ConfigService } from '@agento/config';
+import { hostListed } from '@oneagento/config';
+import type { ConfigService } from '@oneagento/config';
 
 export class EgressError extends Error {
   constructor(message: string) {

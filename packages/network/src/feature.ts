@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { CONFIG, meta } from '@agento/config';
-import type { Feature, SchemaRegistry } from '@agento/config';
-import { token } from '@agento/kernel';
+import { CONFIG, meta } from '@oneagento/config';
+import type { Feature, SchemaRegistry } from '@oneagento/config';
+import { token } from '@oneagento/kernel';
 import { AgentIdentity } from './identity.ts';
 import { TeamDirectory } from './teams.ts';
 import type { TeamConfig } from './teams.ts';

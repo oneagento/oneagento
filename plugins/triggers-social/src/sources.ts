@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { PolledSource, SourceContext, SourceDef } from '@agento/triggers';
+import type { PolledSource, SourceContext, SourceDef } from '@oneagento/triggers';
 import { RateLimited, call, cut, jsonOf, secretValue, settingsOf, socialSource } from './social.ts';
 import type { SocialItem } from './social.ts';
 

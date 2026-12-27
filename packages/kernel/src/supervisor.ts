@@ -1,4 +1,4 @@
-import type { Clock } from '@agento/contracts';
+import type { Clock } from '@oneagento/contracts';
 import { describeError } from './diagnostics.ts';
 import type { Diagnostics, FixHint } from './diagnostics.ts';
 import type { Logger } from './logger.ts';

@@ -1,11 +1,11 @@
 /** Real HTTP and SSE failures through the real provider client (P8-05 chaos). */
 import { afterEach, describe, expect, it } from 'vitest';
-import { MemorySecretStore, SecretResolver } from '@agento/config';
-import { LlmError, systemClock } from '@agento/contracts';
-import type { ChatChunk, ChatResult } from '@agento/contracts';
-import { Registry } from '@agento/kernel';
-import { FaultModelServer, userMessage } from '@agento/testkit';
-import type { ModelStep } from '@agento/testkit';
+import { MemorySecretStore, SecretResolver } from '@oneagento/config';
+import { LlmError, systemClock } from '@oneagento/contracts';
+import type { ChatChunk, ChatResult } from '@oneagento/contracts';
+import { Registry } from '@oneagento/kernel';
+import { FaultModelServer, userMessage } from '@oneagento/testkit';
+import type { ModelStep } from '@oneagento/testkit';
 import { BUILTIN_PROVIDERS, Gateway } from '../src/index.ts';
 import type { ProviderDescriptor } from '../src/index.ts';
 

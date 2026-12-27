@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { defineTool } from '@agento/engine';
-import type { ToolDefinition } from '@agento/engine';
+import { defineTool } from '@oneagento/engine';
+import type { ToolDefinition } from '@oneagento/engine';
 import type { EgressGuard } from './egress.ts';
 
 export function httpCheckTool(egress: EgressGuard): ToolDefinition {

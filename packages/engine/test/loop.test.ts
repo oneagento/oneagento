@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { AgentSpec } from '@agento/contracts';
-import type { AgentSpecInput, EngineEvent, Session } from '@agento/contracts';
-import { silentLogger } from '@agento/kernel';
-import { ConversationStore, migrate, openDb } from '@agento/store';
-import type { Db } from '@agento/store';
-import { FakeClock, FakeLlm, operator, visitor, testDsn } from '@agento/testkit';
-import type { ScriptStep } from '@agento/testkit';
+import { AgentSpec } from '@oneagento/contracts';
+import type { AgentSpecInput, EngineEvent, Session } from '@oneagento/contracts';
+import { silentLogger } from '@oneagento/kernel';
+import { ConversationStore, migrate, openDb } from '@oneagento/store';
+import type { Db } from '@oneagento/store';
+import { FakeClock, FakeLlm, operator, visitor, testDsn } from '@oneagento/testkit';
+import type { ScriptStep } from '@oneagento/testkit';
 import { EventBus, EventSink, MemoryApprovalGate, ToolPipeline, ToolRegistry, computeToolView, contentChars, defineTool, promptSectionsFor, runTurn } from '../src/index.ts';
 import type { TurnInput } from '../src/index.ts';
 
@@ -542,7 +542,7 @@ describe('engine.max_tokens_per_session', () => {
 
   // TST-0311
   it('a negative cap is refused by the config schema (and the default, no cap, applies)', async () => {
-    const { SchemaRegistry, buildConfig, registerCoreSchema } = await import('@agento/config');
+    const { SchemaRegistry, buildConfig, registerCoreSchema } = await import('@oneagento/config');
     const { engineFeature } = await import('../src/index.ts');
     const registry = new SchemaRegistry();
     registerCoreSchema(registry);

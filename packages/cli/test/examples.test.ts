@@ -10,9 +10,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Clock } from '@agento/contracts';
-import { FaultModelServer } from '@agento/testkit';
-import type { ModelRequest, ModelStep } from '@agento/testkit';
+import type { Clock } from '@oneagento/contracts';
+import { FaultModelServer } from '@oneagento/testkit';
+import type { ModelRequest, ModelStep } from '@oneagento/testkit';
 import { builtinProfiles, createApp, main } from '../src/index.ts';
 import type { App } from '../src/index.ts';
 

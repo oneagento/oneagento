@@ -1,6 +1,6 @@
 import { sql } from 'kysely';
-import { EPHEMERAL_EVENTS, EVENT_VERSION, Message, Session, SessionCommand, newId, payloadSchema } from '@agento/contracts';
-import type { ContentPart, EngineEvent, EventPayload, EventType, LedgerEntry, SessionKind, SessionState, TrustLevel, TurnStatus, Usage, ToolSelector } from '@agento/contracts';
+import { EPHEMERAL_EVENTS, EVENT_VERSION, Message, Session, SessionCommand, newId, payloadSchema } from '@oneagento/contracts';
+import type { ContentPart, EngineEvent, EventPayload, EventType, LedgerEntry, SessionKind, SessionState, TrustLevel, TurnStatus, Usage, ToolSelector } from '@oneagento/contracts';
 import { dialectOf } from './driver.ts';
 import type { Db } from './driver.ts';
 import { ftsWords, pgTsQuery } from './vectors.ts';

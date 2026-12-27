@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { CLOCK, CONFIG, meta } from '@agento/config';
-import type { Feature } from '@agento/config';
-import { HUB, TOOLS } from '@agento/engine';
-import { LLM } from '@agento/llm';
-import type { Gateway, VideoPosition } from '@agento/llm';
-import { CONVERSATIONS, JOBS, MEDIA, PENDING_CALLS } from '@agento/store';
-import { WORKSPACE, egressGuard } from '@agento/tools-core';
+import { CLOCK, CONFIG, meta } from '@oneagento/config';
+import type { Feature } from '@oneagento/config';
+import { HUB, TOOLS } from '@oneagento/engine';
+import { LLM } from '@oneagento/llm';
+import type { Gateway, VideoPosition } from '@oneagento/llm';
+import { CONVERSATIONS, JOBS, MEDIA, PENDING_CALLS } from '@oneagento/store';
+import { WORKSPACE, egressGuard } from '@oneagento/tools-core';
 import { videoGenTools } from './tools.ts';
 import type { VideoGenSettings, VideoMaker } from './tools.ts';
 import { VideoJobs } from './worker.ts';

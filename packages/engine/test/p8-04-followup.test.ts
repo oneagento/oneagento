@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { AgentSpec } from '@agento/contracts';
-import type { EngineEvent, EventType, Principal, Session, SessionCommand } from '@agento/contracts';
-import { silentLogger } from '@agento/kernel';
-import { ConversationStore, PendingCalls, migrate, openDb } from '@agento/store';
-import type { Db, NewEvent } from '@agento/store';
-import { FakeClock, FakeLlm, operator, testDsn } from '@agento/testkit';
-import type { ScriptStep } from '@agento/testkit';
+import { AgentSpec } from '@oneagento/contracts';
+import type { EngineEvent, EventType, Principal, Session, SessionCommand } from '@oneagento/contracts';
+import { silentLogger } from '@oneagento/kernel';
+import { ConversationStore, PendingCalls, migrate, openDb } from '@oneagento/store';
+import type { Db, NewEvent } from '@oneagento/store';
+import { FakeClock, FakeLlm, operator, testDsn } from '@oneagento/testkit';
+import type { ScriptStep } from '@oneagento/testkit';
 import { EventBus, EventSink, MemoryApprovalGate, SubAgents, ToolPipeline, ToolRegistry, defineTool, runTurn } from '../src/index.ts';
 import type { RegisteredTool, ToolContext, TurnInput } from '../src/index.ts';
 

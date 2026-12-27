@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MemorySecretStore, SecretResolver } from '@agento/config';
-import { silentLogger } from '@agento/kernel';
-import { FakeClock } from '@agento/testkit';
+import { MemorySecretStore, SecretResolver } from '@oneagento/config';
+import { silentLogger } from '@oneagento/kernel';
+import { FakeClock } from '@oneagento/testkit';
 import { ModelInfoService } from '../src/index.ts';
 import type { LimitRecord, LimitStore } from '../src/index.ts';
 
@@ -139,7 +139,7 @@ describe('window keys and settings', () => {
 
   // TST-0396
   it('parses llm.windows, Ollama context included', async () => {
-    const { SchemaRegistry, buildConfig, registerCoreSchema } = await import('@agento/config');
+    const { SchemaRegistry, buildConfig, registerCoreSchema } = await import('@oneagento/config');
     const { registerLlmSchema } = await import('../src/index.ts');
     const { llmFeature } = await import('../src/index.ts');
     const registry = new SchemaRegistry();
@@ -156,7 +156,7 @@ describe('window keys and settings', () => {
 
 describe('model references in config (#24)', () => {
   it('reports positions, fallbacks and providers that point at nothing', async () => {
-    const { SchemaRegistry, buildConfig, registerCoreSchema } = await import('@agento/config');
+    const { SchemaRegistry, buildConfig, registerCoreSchema } = await import('@oneagento/config');
     const { registerLlmSchema } = await import('../src/index.ts');
     const registry = new SchemaRegistry();
     registerCoreSchema(registry);
@@ -314,7 +314,7 @@ describe('window sources, discovery and learning (spec 05 §4.11)', () => {
 describe('llm.windows config (spec 05 §4.11)', () => {
   // TST-0397
   it('defaults to 32000 tokens with discovery on; a bad value warns and falls back to the default', async () => {
-    const { SchemaRegistry, buildConfig, registerCoreSchema } = await import('@agento/config');
+    const { SchemaRegistry, buildConfig, registerCoreSchema } = await import('@oneagento/config');
     const { llmFeature } = await import('../src/index.ts');
     const registry = new SchemaRegistry();
     registerCoreSchema(registry);

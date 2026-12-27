@@ -1,12 +1,12 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Clock, Session, SessionCommand } from '@agento/contracts';
-import { describeError } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
-import type { ConversationStore, Housekeeper, JobQueue, MediaStore, RetentionSettings } from '@agento/store';
+import type { Clock, Session, SessionCommand } from '@oneagento/contracts';
+import { describeError } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
+import type { ConversationStore, Housekeeper, JobQueue, MediaStore, RetentionSettings } from '@oneagento/store';
 
-export { HOUSEKEEPERS } from '@agento/store';
-export type { Housekeeper, RetentionSettings } from '@agento/store';
+export { HOUSEKEEPERS } from '@oneagento/store';
+export type { Housekeeper, RetentionSettings } from '@oneagento/store';
 
 export interface ErasureReport {
   sessions: number;

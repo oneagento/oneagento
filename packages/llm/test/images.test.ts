@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MemorySecretStore, SecretResolver } from '@agento/config';
-import { LlmError, systemClock } from '@agento/contracts';
-import { Registry } from '@agento/kernel';
+import { MemorySecretStore, SecretResolver } from '@oneagento/config';
+import { LlmError, systemClock } from '@oneagento/contracts';
+import { Registry } from '@oneagento/kernel';
 import { BUILTIN_PROVIDERS, Gateway, sniffImageType } from '../src/index.ts';
 import type { CallRecord, ProviderDescriptor } from '../src/index.ts';
 

@@ -3,12 +3,12 @@ import { Role, TaskState } from '@a2a-js/sdk';
 import type { Message, Part } from '@a2a-js/sdk';
 import { AgentEvent } from '@a2a-js/sdk/server';
 import type { AgentExecutor, ExecutionEventBus, RequestContext } from '@a2a-js/sdk/server';
-import { CONFIG } from '@agento/config';
-import type { EngineEvent, Principal, Session } from '@agento/contracts';
-import { ENGINE, HUB, INGRESS, IngressError } from '@agento/engine';
-import { silentLogger } from '@agento/kernel';
-import type { Logger, ServiceContainer } from '@agento/kernel';
-import { CONVERSATIONS } from '@agento/store';
+import { CONFIG } from '@oneagento/config';
+import type { EngineEvent, Principal, Session } from '@oneagento/contracts';
+import { ENGINE, HUB, INGRESS, IngressError } from '@oneagento/engine';
+import { silentLogger } from '@oneagento/kernel';
+import type { Logger, ServiceContainer } from '@oneagento/kernel';
+import { CONVERSATIONS } from '@oneagento/store';
 import { serverSettings } from './config.ts';
 
 /** Conversations started by A2A callers carry this surface; their context ids bind under it. */

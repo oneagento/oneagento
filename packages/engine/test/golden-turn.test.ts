@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import type { EngineEvent, Message } from '@agento/contracts';
-import { childTraceparent, silentLogger } from '@agento/kernel';
-import type { SpanAttributes, Tracer } from '@agento/kernel';
-import { toProviderPrompt } from '@agento/llm';
-import { ConversationStore, PendingCalls, migrate, openDb } from '@agento/store';
-import type { Db } from '@agento/store';
-import { FakeClock, FakeLlm, operator, testDsn } from '@agento/testkit';
+import type { EngineEvent, Message } from '@oneagento/contracts';
+import { childTraceparent, silentLogger } from '@oneagento/kernel';
+import type { SpanAttributes, Tracer } from '@oneagento/kernel';
+import { toProviderPrompt } from '@oneagento/llm';
+import { ConversationStore, PendingCalls, migrate, openDb } from '@oneagento/store';
+import type { Db } from '@oneagento/store';
+import { FakeClock, FakeLlm, operator, testDsn } from '@oneagento/testkit';
 import { AgentCatalog, ApprovalService, EventBus, EventSink, Ingress, SessionHub, ToolPipeline, ToolRegistry, defineTool } from '../src/index.ts';
 
 // Golden turns (spec 16 §3.04, test_golden_turn.py; spec 17 ISS-AC-01): whole turns through the

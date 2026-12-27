@@ -221,7 +221,7 @@ describe('older Python configs', () => {
     expect(conv.yaml).not.toContain(FAKE.telegram);
     // Sections the converter does not read are reported, not dropped silently.
     expect(conv.notes).toContainEqual({ level: 'warn', key: 'google_tools', text: expect.stringContaining('token_file') });
-    expect(conv.notes).toContainEqual({ level: 'info', key: 'ui', text: expect.stringContaining('@agento/tui') });
+    expect(conv.notes).toContainEqual({ level: 'info', key: 'ui', text: expect.stringContaining('@oneagento/tui') });
   });
 });
 

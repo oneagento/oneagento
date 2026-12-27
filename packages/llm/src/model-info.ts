@@ -1,7 +1,7 @@
-import type { SecretResolver } from '@agento/config';
-import type { Clock } from '@agento/contracts';
-import { describeError } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
+import type { SecretResolver } from '@oneagento/config';
+import type { Clock } from '@oneagento/contracts';
+import { describeError } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
 import type { ModelEntry, ProviderEntry } from './providers.ts';
 
 export type WindowSource = 'config' | 'learned' | 'discovered' | 'known' | 'default';

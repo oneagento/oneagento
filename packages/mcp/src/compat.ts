@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { CONFIG, SECRETS } from '@agento/config';
-import type { ConfigService, SecretResolver } from '@agento/config';
-import type { Principal } from '@agento/contracts';
-import { HttpProblem, impactV1, mapValues, notFound, registryOf, removeItem, toV1Secret, toV2Secret, upsertItem } from '@agento/server';
-import type { RouteModule } from '@agento/server';
+import { CONFIG, SECRETS } from '@oneagento/config';
+import type { ConfigService, SecretResolver } from '@oneagento/config';
+import type { Principal } from '@oneagento/contracts';
+import { HttpProblem, impactV1, mapValues, notFound, registryOf, removeItem, toV1Secret, toV2Secret, upsertItem } from '@oneagento/server';
+import type { RouteModule } from '@oneagento/server';
 import type { McpClientConfig } from './config.ts';
 import { MCP_CLIENTS } from './feature.ts';
 import { callbackUrl, signInProblem, trackSignIn } from './oauth-routes.ts';

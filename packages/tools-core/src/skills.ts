@@ -4,11 +4,11 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
-import type { AgentSpec, Message, ToolSelector } from '@agento/contracts';
-import { defineTool, failure } from '@agento/engine';
-import type { ToolDefinition, TurnStage } from '@agento/engine';
-import { describeError } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
+import type { AgentSpec, Message, ToolSelector } from '@oneagento/contracts';
+import { defineTool, failure } from '@oneagento/engine';
+import type { ToolDefinition, TurnStage } from '@oneagento/engine';
+import { describeError } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
 
 export interface Skill {
   name: string;

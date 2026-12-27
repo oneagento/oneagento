@@ -1,9 +1,9 @@
-import { LlmError, newId } from '@agento/contracts';
-import type { AgentSpec, Clock, ContentPart, LlmGateway, Message, ModelRef, Part, Principal, Session, ToolSchema, TrustLevel } from '@agento/contracts';
-import { describeError } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
-import { estimateTokens } from '@agento/llm';
-import type { ContextState, ConversationStore } from '@agento/store';
+import { LlmError, newId } from '@oneagento/contracts';
+import type { AgentSpec, Clock, ContentPart, LlmGateway, Message, ModelRef, Part, Principal, Session, ToolSchema, TrustLevel } from '@oneagento/contracts';
+import { describeError } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
+import { estimateTokens } from '@oneagento/llm';
+import type { ContextState, ConversationStore } from '@oneagento/store';
 import type { EventSink } from './events.ts';
 import type { TurnStage } from './stages.ts';
 

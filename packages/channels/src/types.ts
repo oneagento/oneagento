@@ -1,4 +1,4 @@
-import type { MediaKind } from '@agento/contracts';
+import type { MediaKind } from '@oneagento/contracts';
 
 /** What a chat platform can show; the renderer and the host follow it (architecture 08 §4). */
 export interface ChannelManifest {

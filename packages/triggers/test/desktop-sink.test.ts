@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Notification } from '@agento/store';
+import type { Notification } from '@oneagento/store';
 import { desktopCommand, desktopSink } from '../src/desktop-sink.ts';
 import type { DesktopCommand } from '../src/desktop-sink.ts';
 

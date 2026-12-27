@@ -6,7 +6,7 @@ export interface Token<T> {
 }
 
 /**
- * Tokens are keyed by name, so a plugin installed with its own copy of an `@agento/*` package
+ * Tokens are keyed by name, so a plugin installed with its own copy of an `@oneagento/*` package
  * still finds the host's services (ADR 0020). Names must be unique; a test checks they are.
  */
 export function token<T>(name: string): Token<T> {

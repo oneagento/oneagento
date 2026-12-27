@@ -1,13 +1,13 @@
-import { POSTURE_RULES } from '@agento/auth';
-import type { PostureRule } from '@agento/auth';
-import { botToken, openAsOwnerRule, runChannel } from '@agento/channels';
-import type { ChatChannelConfig } from '@agento/channels';
-import { CONFIG, SECRETS } from '@agento/config';
-import type { ConfigService, Feature, SecretResolver } from '@agento/config';
-import { describeError } from '@agento/kernel';
-import type { FixHint } from '@agento/kernel';
-import { NOTIFY_SINK_TYPES } from '@agento/triggers';
-import type { SinkFactory } from '@agento/triggers';
+import { POSTURE_RULES } from '@oneagento/auth';
+import type { PostureRule } from '@oneagento/auth';
+import { botToken, openAsOwnerRule, runChannel } from '@oneagento/channels';
+import type { ChatChannelConfig } from '@oneagento/channels';
+import { CONFIG, SECRETS } from '@oneagento/config';
+import type { ConfigService, Feature, SecretResolver } from '@oneagento/config';
+import { describeError } from '@oneagento/kernel';
+import type { FixHint } from '@oneagento/kernel';
+import { NOTIFY_SINK_TYPES } from '@oneagento/triggers';
+import type { SinkFactory } from '@oneagento/triggers';
 import { DiscordAdapter, sendText } from './adapter.ts';
 import { DiscordApi } from './api.ts';
 

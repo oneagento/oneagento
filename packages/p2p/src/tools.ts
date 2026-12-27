@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { defineTool } from '@agento/engine';
-import type { ToolDefinition } from '@agento/engine';
-import type { ConfigService } from '@agento/config';
+import { defineTool } from '@oneagento/engine';
+import type { ToolDefinition } from '@oneagento/engine';
+import type { ConfigService } from '@oneagento/config';
 import { publicUrl } from './config.ts';
 import type { PeerConversations } from './conversations.ts';
 import type { P2pNetwork } from './network.ts';

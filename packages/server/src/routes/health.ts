@@ -1,7 +1,7 @@
-import { hasScope } from '@agento/contracts';
-import { HUB } from '@agento/engine';
-import { CONFIG } from '@agento/config';
-import { DIAGNOSTICS, METRICS } from '@agento/kernel';
+import { hasScope } from '@oneagento/contracts';
+import { HUB } from '@oneagento/engine';
+import { CONFIG } from '@oneagento/config';
+import { DIAGNOSTICS, METRICS } from '@oneagento/kernel';
 import { AUTHENTICATED, notFound } from '../http.ts';
 import type { RouteModule } from '../http.ts';
 import { z } from 'zod';

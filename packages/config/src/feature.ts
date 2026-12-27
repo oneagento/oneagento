@@ -1,6 +1,6 @@
-import type { Clock } from '@agento/contracts';
-import { token } from '@agento/kernel';
-import type { AgentoPlugin } from '@agento/kernel';
+import type { Clock } from '@oneagento/contracts';
+import { token } from '@oneagento/kernel';
+import type { AgentoPlugin } from '@oneagento/kernel';
 import type { SchemaRegistry } from './schema.ts';
 import type { Redactor, SecretResolver } from './secrets.ts';
 import type { ConfigService } from './service.ts';

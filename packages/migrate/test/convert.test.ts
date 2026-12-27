@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Message } from '@agento/contracts';
+import { Message } from '@oneagento/contracts';
 import { convertMessages, isoToMs, pythonKeptStart, splitTurnContext } from '../src/index.ts';
 import type { PyArtifact, PyMessageRow, StoreFile } from '../src/index.ts';
 

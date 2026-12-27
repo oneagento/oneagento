@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { CredentialStore, Db } from '@agento/store';
+import type { CredentialStore, Db } from '@oneagento/store';
 
 export type ClientStatus = 'pending' | 'approved' | 'rejected' | 'revoked';
 

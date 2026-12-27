@@ -1,4 +1,4 @@
-import type { ConfigImpact, PatchResult } from '@agento/contracts';
+import type { ConfigImpact, PatchResult } from '@oneagento/contracts';
 import { buildConfig } from './loader.ts';
 import type { BuildResult, LayerName, LoadInput } from './loader.ts';
 import type { Actor, OverlayEntry, OverlayStore } from './overlay.ts';

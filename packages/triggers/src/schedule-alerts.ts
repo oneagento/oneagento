@@ -1,7 +1,7 @@
-import { describeError } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
-import type { EngineEvent } from '@agento/contracts';
-import type { AlertLevel } from '@agento/store';
+import { describeError } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
+import type { EngineEvent } from '@oneagento/contracts';
+import type { AlertLevel } from '@oneagento/store';
 
 export interface ScheduleAlertsDeps {
   subscribeAll(listener: (e: EngineEvent) => void): () => void;

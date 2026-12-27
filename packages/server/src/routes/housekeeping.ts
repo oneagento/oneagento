@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { HOUSEKEEPING } from '@agento/engine';
-import { SECURITY_EVENTS } from '@agento/store';
+import { HOUSEKEEPING } from '@oneagento/engine';
+import { SECURITY_EVENTS } from '@oneagento/store';
 import { HttpProblem } from '../http.ts';
 import type { RouteModule } from '../http.ts';
 

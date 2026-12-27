@@ -1,7 +1,7 @@
-import type { ContentPart, Message, Part } from '@agento/contracts';
-import type { ModelCallContext, TurnStage } from '@agento/engine';
-import type { Logger } from '@agento/kernel';
-import type { MediaStore } from '@agento/store';
+import type { ContentPart, Message, Part } from '@oneagento/contracts';
+import type { ModelCallContext, TurnStage } from '@oneagento/engine';
+import type { Logger } from '@oneagento/kernel';
+import type { MediaStore } from '@oneagento/store';
 import { transcribeAudio } from './speech.ts';
 import type { SpeechService } from './speech.ts';
 

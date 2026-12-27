@@ -4,11 +4,11 @@ import { isIP } from 'node:net';
 import type { LookupFunction } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
-import type { ConfigService } from '@agento/config';
-import type { Logger } from '@agento/kernel';
-import { ReplayCache, acceptMessage, checkSigned, requestMessage, safetyNumber } from '@agento/network';
-import type { AgentIdentity, TeamDirectory } from '@agento/network';
-import { EgressGuard } from '@agento/tools-core';
+import type { ConfigService } from '@oneagento/config';
+import type { Logger } from '@oneagento/kernel';
+import { ReplayCache, acceptMessage, checkSigned, requestMessage, safetyNumber } from '@oneagento/network';
+import type { AgentIdentity, TeamDirectory } from '@oneagento/network';
+import { EgressGuard } from '@oneagento/tools-core';
 import { allowHosts, p2pSettings, publicUrl } from './config.ts';
 import type { P2pSettings } from './config.ts';
 import { E2eChannel, E2eError, Ephemeral, e2eAcceptMessage, e2eRequestMessage, offerVerifies, parseOffer, sessionKeys } from './e2e.ts';
@@ -92,7 +92,7 @@ export interface P2pNetworkOptions {
   dialDelaysMs?: number[];
   /** Waits before each fresh handshake after a drop (D14). Default 1, 2, 4, 8, 16 s. */
   redialDelaysMs?: number[];
-  /** WebRTC, when the plugin `@agento/network-webrtc` provides it (ADR 0027). */
+  /** WebRTC, when the plugin `@oneagento/network-webrtc` provides it (ADR 0027). */
   rtc?: () => RtcProvider | undefined;
 }
 

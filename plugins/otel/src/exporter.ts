@@ -1,5 +1,5 @@
-import { childTraceparent, describeError } from '@agento/kernel';
-import type { SpanAttributes, Tracer } from '@agento/kernel';
+import { childTraceparent, describeError } from '@oneagento/kernel';
+import type { SpanAttributes, Tracer } from '@oneagento/kernel';
 
 export interface ExporterOptions {
   /** Base address of the collector; `/v1/traces` is added unless it is there already. */
@@ -116,7 +116,7 @@ export class OtlpExporter implements Tracer {
     const body = {
       resourceSpans: [{
         resource: { attributes: attributes({ 'service.name': this.o.serviceName }) },
-        scopeSpans: [{ scope: { name: '@agento/otel' }, spans }],
+        scopeSpans: [{ scope: { name: '@oneagento/otel' }, spans }],
       }],
     };
     try {

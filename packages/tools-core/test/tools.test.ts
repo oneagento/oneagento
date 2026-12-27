@@ -2,12 +2,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlink
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Session } from '@agento/contracts';
-import type { ToolCallPart } from '@agento/contracts';
-import { MemoryApprovalGate, ToolPipeline, ToolRegistry, computeToolView } from '@agento/engine';
-import { AgentSpec, systemClock } from '@agento/contracts';
-import { silentLogger } from '@agento/kernel';
-import { operator } from '@agento/testkit';
+import { Session } from '@oneagento/contracts';
+import type { ToolCallPart } from '@oneagento/contracts';
+import { MemoryApprovalGate, ToolPipeline, ToolRegistry, computeToolView } from '@oneagento/engine';
+import { AgentSpec, systemClock } from '@oneagento/contracts';
+import { silentLogger } from '@oneagento/kernel';
+import { operator } from '@oneagento/testkit';
 import {
   DEFAULT_AUTO_APPROVE, DEFAULT_DENY, Jail, JailError, ShellSessions, deniedBy, fileTools, isAutoApproved, isBlockingSleep, matchesRule, shellTools,
   ShellTasks, splitSegments, tokens, truncateMiddle,

@@ -1,12 +1,12 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { CONFIG, SECRETS, meta } from '@agento/config';
-import type { SchemaRegistry } from '@agento/config';
-import { hasScope } from '@agento/contracts';
-import { DIAGNOSTICS, token } from '@agento/kernel';
-import type { ServiceContainer } from '@agento/kernel';
-import { MEDIA, MediaQuotaError, MediaStore } from '@agento/store';
-import type { MediaItem } from '@agento/store';
+import { CONFIG, SECRETS, meta } from '@oneagento/config';
+import type { SchemaRegistry } from '@oneagento/config';
+import { hasScope } from '@oneagento/contracts';
+import { DIAGNOSTICS, token } from '@oneagento/kernel';
+import type { ServiceContainer } from '@oneagento/kernel';
+import { MEDIA, MediaQuotaError, MediaStore } from '@oneagento/store';
+import type { MediaItem } from '@oneagento/store';
 import { HttpProblem, notFound } from './http.ts';
 import { MediaView } from './schemas.ts';
 import type { HttpServer, RouteModule } from './http.ts';
@@ -131,7 +131,7 @@ export const mediaRoutes: RouteModule = (router, services) => {
       if (!Buffer.isBuffer(body) || body.length === 0) throw new HttpProblem(400, 'Bad Request', 'send the file as the request body (any content type except JSON)', { code: 'invalid' });
       if (body.length > config.get<number>('media.max_upload_mb') * 1024 * 1024) throw new HttpProblem(413, 'Payload Too Large', `files may be at most ${config.get<number>('media.max_upload_mb')} MB (media.max_upload_mb)`, { code: 'too_large' });
       const mime = (query.mime || String(req.headers['content-type'] ?? '')).split(';')[0]?.trim() || 'application/octet-stream';
-      const guessed = mime === 'application/octet-stream' ? (await import('@agento/store')).guessMime(query.filename) : mime;
+      const guessed = mime === 'application/octet-stream' ? (await import('@oneagento/store')).guessMime(query.filename) : mime;
       if (!typeAllowed(guessed, config.get<string[]>('media.upload_types'))) throw new HttpProblem(415, 'Unsupported Media Type', `files of type ${guessed} are not accepted (media.upload_types)`, { code: 'type_not_allowed' });
       const owner = hasScope(principal, 'sessions:all') ? session.ownerUserId : principal.userId;
       let item: MediaItem;

@@ -8,7 +8,7 @@ Date: 2026-12-03 · Status: **Accepted** (within the freedom granted in ADR 0001
    never ran. Here it does: `notifications.enabled` plus `sources[]` of type `webhook`,
    `file_watch` and `http_poll` (D-INBOUND). Other types register with `INBOUND_SOURCE_TYPES`;
    the social ones (twitter, reddit, discord, telegram, youtube, instagram) are reported as
-   "comes with @agento/triggers-social" until that package exists (it exists since P7-06,
+   "comes with @oneagento/triggers-social" until that package exists (it exists since P7-06,
    ADR 0025).
 2. **Webhooks live on the server, signed** (fixes D-1, D-2): `POST /api/v2/hooks/{name}` on the
    operator listener and the public one (`server.public`), instead of a separate unauthenticated

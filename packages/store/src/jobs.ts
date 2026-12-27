@@ -1,6 +1,6 @@
 import { sql } from 'kysely';
-import { newId } from '@agento/contracts';
-import type { Clock } from '@agento/contracts';
+import { newId } from '@oneagento/contracts';
+import type { Clock } from '@oneagento/contracts';
 import { dialectOf } from './driver.ts';
 import type { Db } from './driver.ts';
 import type { JobStatus } from './schema.ts';

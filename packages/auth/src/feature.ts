@@ -1,8 +1,8 @@
-import { CLOCK, CONFIG, SECRETS } from '@agento/config';
-import type { Feature, SecretResolver } from '@agento/config';
-import { DIAGNOSTICS, sharedLimiter, token } from '@agento/kernel';
-import type { ServiceContainer } from '@agento/kernel';
-import { CREDENTIALS, CredentialStore, DB, SECURITY_EVENTS, USERS } from '@agento/store';
+import { CLOCK, CONFIG, SECRETS } from '@oneagento/config';
+import type { Feature, SecretResolver } from '@oneagento/config';
+import { DIAGNOSTICS, sharedLimiter, token } from '@oneagento/kernel';
+import type { ServiceContainer } from '@oneagento/kernel';
+import { CREDENTIALS, CredentialStore, DB, SECURITY_EVENTS, USERS } from '@oneagento/store';
 import { ApiKeyStore } from './api-keys.ts';
 import { BUILTIN_AUTHENTICATORS } from './builtin.ts';
 import { chainOf, registerAuthSchema, rolesOf } from './config.ts';

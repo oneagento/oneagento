@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { MAX_SKEW_SECONDS, agentIdOf, sha256hex, verifySignature } from '@agento/network';
-import type { AgentIdentity } from '@agento/network';
+import { MAX_SKEW_SECONDS, agentIdOf, sha256hex, verifySignature } from '@oneagento/network';
+import type { AgentIdentity } from '@oneagento/network';
 
 /**
  * WebRTC connection codes (spec 14 NET-701/702, ADR 0027): `AGENTO1:` + base64url (with padding)

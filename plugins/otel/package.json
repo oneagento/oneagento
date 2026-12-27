@@ -1,5 +1,5 @@
 {
-  "name": "@agento/otel",
+  "name": "@oneagento/otel",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -14,11 +14,11 @@
     "dist"
   ],
   "dependencies": {
-    "@agento/config": "*",
-    "@agento/kernel": "*",
+    "@oneagento/config": "*",
+    "@oneagento/kernel": "*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@agento/testkit": "*"
+    "@oneagento/testkit": "*"
   }
 }

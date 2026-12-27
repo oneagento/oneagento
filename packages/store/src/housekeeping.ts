@@ -1,5 +1,5 @@
-import type { SessionKind } from '@agento/contracts';
-import { registryKind } from '@agento/kernel';
+import type { SessionKind } from '@oneagento/contracts';
+import { registryKind } from '@oneagento/kernel';
 
 /**
  * What a feature keeps for users and conversations, and how it cleans up (architecture 10 §6).

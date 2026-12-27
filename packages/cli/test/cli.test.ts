@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -156,7 +156,7 @@ describe('agento validate / doctor', () => {
     await main(['init', '--profile', 'personal'], io(dir));
     const t = io(dir);
     expect(await main(['validate'], t)).toBe(EXIT.ok);
-    expect(t.stdout.at(-1)).toBe('Valid.');
+    expect(t.stdout).toEqual(['Valid.', expect.stringContaining('`agento doctor` also checks keys')]);
     const d = io(dir);
     expect(await main(['doctor'], d)).toBe(EXIT.ok);
     expect(d.stdout.join('\n')).toContain('Ready. Something is left to set up (i).');
@@ -231,7 +231,7 @@ describe('agento memory (P4-02)', () => {
     // Something stored while no embedding model is configured: searchable by words only.
     const app = await createApp({ root: join(dir, '.agento'), mode: 'desktop', env: {}, listen: false, logSink: () => undefined });
     await app.check();
-    const { RAG } = await import('@agento/memory');
+    const { RAG } = await import('@oneagento/memory');
     await app.kernel.services.get(RAG).ingestText('notes', 'the database port is 5433');
     await app.stop();
 
@@ -439,6 +439,24 @@ describe('running instance (gate G1)', () => {
   });
 });
 
+it('doctor says when the settings changed after the agent started', async () => {
+  const dir = tmp();
+  await main(['init'], io(dir));
+  const paths = pathsFor(join(dir, '.agento'));
+  const doctor = async () => { const t = io(dir); await main(['doctor'], t); return t.stdout.join('\n'); };
+  const at = (seconds: number) => utimesSync(paths.configFile, new Date(), new Date(Date.now() + seconds * 1000));
+  at(60);
+  expect(await doctor()).not.toContain('changed after it started');
+  const release = acquireLock(paths);
+  try {
+    expect(await doctor()).toContain(`The agent is running (pid ${process.pid}), and agento.yaml changed after it started.`);
+    at(-60);
+    expect(await doctor()).not.toContain('changed after it started');
+  } finally {
+    release();
+  }
+});
+
 describe('models are optional (owner principle: never pick a backend)', () => {
   it('doctor reports the missing model with a fix, yet the instance is ready', async () => {
     const dir = tmp();
@@ -542,7 +560,7 @@ describe('agent identity and team commands', () => {
 
   it('team keygen refuses to overwrite; team sign signs a roster that verifies, keeping the file\'s order', async () => {
     const { parse } = await import('yaml');
-    const { verifyRoster } = await import('@agento/network');
+    const { verifyRoster } = await import('@oneagento/network');
     const dir = tmp();
     const keygen = io(dir);
     expect(await main(['team', 'keygen', 'admin.pem'], keygen)).toBe(EXIT.ok);
@@ -686,8 +704,8 @@ describe('startup failures, output and layout', () => {
     const app = await createApp({ root, mode: 'desktop', env: { AGENTO__SERVER__PORT: String(await freePort()) }, logSink: () => undefined, listen: false });
     await app.start();
     try {
-      const { WORKSPACE } = await import('@agento/tools-core');
-      const { AGENTS } = await import('@agento/engine');
+      const { WORKSPACE } = await import('@oneagento/tools-core');
+      const { AGENTS } = await import('@oneagento/engine');
       expect(app.kernel.services.get(WORKSPACE).jail()?.roots).toEqual([realpathSync(join(root, 'ws'))]);
       expect(existsSync(join(root, 'profiles', 'ws'))).toBe(false);
       expect(app.config.get('agents.catalog[helper].instruction')).toBe('Read ./notes.md first.');
@@ -772,7 +790,7 @@ describe('agento backup', () => {
 // ISS-072: every section of a full build, given the wrong shape, loads with issues and never throws.
 describe('config shapes', () => {
   it('every registered section given null, a list, a string, a number or an empty map still loads', async () => {
-    const { SchemaRegistry, buildConfig, registerCoreSchema } = await import('@agento/config');
+    const { SchemaRegistry, buildConfig, registerCoreSchema } = await import('@oneagento/config');
     const { defaultFeatures } = await import('../src/index.ts');
     const registry = new SchemaRegistry();
     registerCoreSchema(registry);

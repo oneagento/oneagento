@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { hasScope } from '@agento/contracts';
-import { token } from '@agento/kernel';
+import { hasScope } from '@oneagento/contracts';
+import { token } from '@oneagento/kernel';
 import { AUTHENTICATED, notFound } from './http.ts';
 import type { RouteModule } from './http.ts';
 

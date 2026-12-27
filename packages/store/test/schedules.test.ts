@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { JobQueue, SchedulesRepo, migrate, openDb } from '../src/index.ts';
 import type { Db, NewSchedule } from '../src/index.ts';
-import { testDsn } from '@agento/testkit';
+import { testDsn } from '@oneagento/testkit';
 
 let db: Db;
 let now = 1_000_000;

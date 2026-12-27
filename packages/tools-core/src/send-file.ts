@@ -2,9 +2,9 @@ import { existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { z } from 'zod';
-import { defineTool } from '@agento/engine';
-import type { ToolDefinition } from '@agento/engine';
-import { MediaStore } from '@agento/store';
+import { defineTool } from '@oneagento/engine';
+import type { ToolDefinition } from '@oneagento/engine';
+import { MediaStore } from '@oneagento/store';
 import { workspaceOpen } from './jail.ts';
 import type { ShellSessions } from './shell.ts';
 

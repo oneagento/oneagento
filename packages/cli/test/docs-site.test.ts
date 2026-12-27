@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { EVENT_DESCRIPTIONS } from '@agento/contracts';
+import { EVENT_DESCRIPTIONS } from '@oneagento/contracts';
 import { COMMANDS, OPTIONS } from '../src/help.ts';
 import { main } from '../src/index.ts';
 import { loadDataset } from '../src/eval/dataset.ts';

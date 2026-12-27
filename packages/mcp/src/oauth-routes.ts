@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { CONFIG } from '@agento/config';
-import { HttpProblem, notFound } from '@agento/server';
-import type { RouteContext, RouteModule } from '@agento/server';
+import { CONFIG } from '@oneagento/config';
+import { HttpProblem, notFound } from '@oneagento/server';
+import type { RouteContext, RouteModule } from '@oneagento/server';
 
 type FastifyReply = RouteContext['reply'];
 type FastifyRequest = RouteContext['req'];
@@ -10,8 +10,8 @@ import { MCP_CLIENTS } from './feature.ts';
 import { SignInError } from './manager.ts';
 import { flowView } from './oauth.ts';
 import type { OAuthFlow } from './oauth.ts';
-import type { ServiceContainer } from '@agento/kernel';
-import { OPERATIONS } from '@agento/server';
+import type { ServiceContainer } from '@oneagento/kernel';
+import { OPERATIONS } from '@oneagento/server';
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 

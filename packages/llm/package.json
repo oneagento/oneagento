@@ -1,5 +1,5 @@
 {
-  "name": "@agento/llm",
+  "name": "@oneagento/llm",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,10 +10,10 @@
     "dist"
   ],
   "dependencies": {
-    "@agento/config": "*",
-    "@agento/contracts": "*",
-    "@agento/kernel": "*",
-    "@agento/store": "*",
+    "@oneagento/config": "*",
+    "@oneagento/contracts": "*",
+    "@oneagento/kernel": "*",
+    "@oneagento/store": "*",
     "@ai-sdk/amazon-bedrock": "^5.0.169",
     "@ai-sdk/anthropic": "^4.0.106",
     "@ai-sdk/google": "^4.0.147",
@@ -22,6 +22,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@agento/testkit": "*"
+    "@oneagento/testkit": "*"
   }
 }

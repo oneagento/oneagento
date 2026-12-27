@@ -208,7 +208,7 @@ A survey of the current Python code (HEAD f1b176b) corrected the spec in several
 
 - A Python user keeps conversations, schedules, keys, paired devices (with the secret), memory
   and agent identity in one command, and can preview it all first.
-- Node has no runtime code for `lc_json`. The converter lives only in `@agento/migrate`, which
+- Node has no runtime code for `lc_json`. The converter lives only in `@oneagento/migrate`, which
   needs nothing beyond Node's built-in SQLite.
 - Some Python data has no Node equivalent and is dropped, listed in the report: per-message
   channel metadata, the session event buffer, compaction fact lists (the facts already went to

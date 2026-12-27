@@ -8,11 +8,11 @@ What `agento` can do in a terminal. `agento --help` prints the same list.
 |---|---|
 | `agento run` | Start the instance (default) |
 | `agento chat` | Talk to the agent in this terminal |
-| `agento tui` | The full-screen terminal app (optional @agento/tui); --connect URL --token T for another agent, --theme dark, light, terminal or mono |
+| `agento tui` | The full-screen terminal app (optional @oneagento/tui); --connect URL --token T for another agent, --theme dark, light, terminal or mono |
 | `agento task "<text>"` | Run one request and print the answer (exit code 1 if it failed) |
 | `agento init` | Create an instance folder with a starter agento.yaml |
 | `agento doctor` | Check configuration and report what is ready or degraded |
-| `agento validate` | Check agento.yaml; --strict also fails on warnings |
+| `agento validate` | Check agento.yaml; --strict also fails on warnings. Keys, plugins and prompt files: see doctor |
 | `agento eval [file or folder]` | Try the agent on test cases, in a throwaway copy (--model ID, --filter TEXT, --repeat N, --min-pass 0.8, --junit FILE, --json, --list) |
 | `agento security check` | Look for dangerous combinations of settings |
 | `agento backup <dir>` | Copy this instance (config, keys, secrets, SQLite database, media) into a new folder; run it with --home &lt;dir&gt;, restore by copying it back while stopped |
@@ -69,7 +69,7 @@ What `agento` can do in a terminal. `agento --help` prints the same list.
 | `agento p2p held` | Replies and task requests waiting for you |
 | `agento p2p send <held_id> [--always]` | Send a held reply (--always: no limit for that agent until restart) or allow a task request |
 | `agento p2p drop <held_id>` | Drop a held reply or task request |
-| `agento p2p invite` | Make a WebRTC connection code for another operator (plugin @agento/network-webrtc) |
+| `agento p2p invite` | Make a WebRTC connection code for another operator (plugin @oneagento/network-webrtc) |
 | `agento p2p answer <code>` | Answer another agent's WebRTC code; prints the answer code to send back |
 | `agento p2p complete <code>` | Finish your invite with the answer code; prints the safety number |
 | `agento p2p invites` | Your WebRTC invites still waiting for an answer |

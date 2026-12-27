@@ -14,7 +14,7 @@ function langDir(code: string): string {
   try {
     return join(dirname(require.resolve(`@tesseract.js-data/${code}/package.json`)), '4.0.0_best_int');
   } catch {
-    throw new Error(`OCR language '${code}' is not installed: add the npm package @tesseract.js-data/${code} next to @agento/tools-image (\`npm i @tesseract.js-data/${code}\` in the instance's plugins folder).`);
+    throw new Error(`OCR language '${code}' is not installed: add the npm package @tesseract.js-data/${code} next to @oneagento/tools-image (\`npm i @tesseract.js-data/${code}\` in the instance's plugins folder).`);
   }
 }
 

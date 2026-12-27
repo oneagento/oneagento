@@ -44,7 +44,7 @@ Secrets are `secret:NAME` references into `secrets.env`, with these quirks:
    - It previews by default; `--apply` writes.
    - Run it before `migrate import`. The importer reads `identity.default_user_id` and
      `heartbeat.archive_days` from Node's config.
-   - The converter is `@agento/migrate` (`src/config/`, layer 2, no runtime services). The CLI
+   - The converter is `@oneagento/migrate` (`src/config/`, layer 2, no runtime services). The CLI
      (`packages/cli/src/migrate-config.ts`) checks the result and writes it.
 2. **Input is what Python ran on.** The converter repeats Python's merge (above) in
    `pyconfig.ts`:

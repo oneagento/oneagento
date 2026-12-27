@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { KNOWLEDGE } from '@agento/memory';
+import { KNOWLEDGE } from '@oneagento/memory';
 import { HttpProblem, notFound } from '../http.ts';
 import type { RouteModule } from '../http.ts';
 import { OPERATIONS } from '../operations.ts';

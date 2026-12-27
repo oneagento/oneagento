@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { CONFIG, meta } from '@agento/config';
-import type { Feature } from '@agento/config';
-import { TOOLS } from '@agento/engine';
-import { LLM } from '@agento/llm';
-import { MEDIA } from '@agento/store';
-import { WORKSPACE } from '@agento/tools-core';
+import { CONFIG, meta } from '@oneagento/config';
+import type { Feature } from '@oneagento/config';
+import { TOOLS } from '@oneagento/engine';
+import { LLM } from '@oneagento/llm';
+import { MEDIA } from '@oneagento/store';
+import { WORKSPACE } from '@oneagento/tools-core';
 import { imageGenTools } from './tools.ts';
 import type { ImageGenSettings, ImageMaker } from './tools.ts';
 

@@ -1,6 +1,6 @@
 import type { z } from 'zod';
-import { describeError } from '@agento/kernel';
-import type { ChangeEvent, PolledSource, SourceContext, SourceDef } from '@agento/triggers';
+import { describeError } from '@oneagento/kernel';
+import type { ChangeEvent, PolledSource, SourceContext, SourceDef } from '@oneagento/triggers';
 
 /** One post, message or video; `id` is unique within the source. */
 export type SocialItem = { id: string } & Record<string, unknown>;

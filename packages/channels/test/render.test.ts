@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EngineEvent } from '@agento/contracts';
+import type { EngineEvent } from '@oneagento/contracts';
 import { render } from '../src/render.ts';
 
 describe('render: files in tool results', () => {

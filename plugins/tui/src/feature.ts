@@ -1,7 +1,7 @@
-import type { Feature } from '@agento/config';
+import type { Feature } from '@oneagento/config';
 
 /**
- * `agento plugin add @agento/tui` lists the package under `plugins:`; it adds nothing to the
+ * `agento plugin add @oneagento/tui` lists the package under `plugins:`; it adds nothing to the
  * running agent (the app is a client: `agento tui`), so doctor just says it is there.
  */
 export function tuiFeature(): Feature {

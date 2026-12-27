@@ -2,8 +2,8 @@
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DIAGNOSTICS } from '@agento/kernel';
-import { otelFeature } from '@agento/otel';
+import { DIAGNOSTICS } from '@oneagento/kernel';
+import { otelFeature } from '@oneagento/otel';
 import { boot, call } from './a2a-harness.ts';
 import type { Instance } from './a2a-harness.ts';
 
@@ -46,7 +46,7 @@ describe('GET /metrics', () => {
   });
 });
 
-describe('@agento/otel', () => {
+describe('@oneagento/otel', () => {
   it('sends one trace per turn with its model and tool calls, and no texts', async () => {
     const bodies: string[] = [];
     collector = createServer((req, res) => {

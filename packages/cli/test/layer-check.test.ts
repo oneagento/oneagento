@@ -13,13 +13,13 @@ function check(source: string, dependencies: Record<string, string> = {}, docker
   mkdirSync(join(root, 'tools/layer-check'), { recursive: true });
   cpSync(SCRIPT, join(root, 'tools/layer-check/layer-check.mjs'));
   mkdirSync(join(root, 'packages/store/src'), { recursive: true });
-  writeFileSync(join(root, 'packages/store/package.json'), JSON.stringify({ name: '@agento/store', dependencies }));
+  writeFileSync(join(root, 'packages/store/package.json'), JSON.stringify({ name: '@oneagento/store', dependencies }));
   writeFileSync(join(root, 'packages/store/src/index.ts'), source);
   if (dockerfile) {
     writeFileSync(join(root, 'Dockerfile'), dockerfile);
     for (const name of ['otel', 'tools-desktop']) {
       mkdirSync(join(root, 'plugins', name), { recursive: true });
-      writeFileSync(join(root, 'plugins', name, 'package.json'), JSON.stringify({ name: `@agento/${name}` }));
+      writeFileSync(join(root, 'plugins', name, 'package.json'), JSON.stringify({ name: `@oneagento/${name}` }));
     }
   }
   const r = spawnSync(process.execPath, [join(root, 'tools/layer-check/layer-check.mjs')], { encoding: 'utf8' });
@@ -32,9 +32,9 @@ it('refuses plan and issue ids in the sources', () => {
 });
 
 it('refuses a package from a higher layer, and an import that is not declared', () => {
-  expect(check('', { '@agento/contracts': '*' }).code).toBe(0);
-  expect(check('', { '@agento/engine': '*' }).err).toContain('store (layer 1) must not depend on engine (layer 3)');
-  expect(check("import { x } from '@agento/contracts';\n").err).toContain('which package.json does not declare');
+  expect(check('', { '@oneagento/contracts': '*' }).code).toBe(0);
+  expect(check('', { '@oneagento/engine': '*' }).err).toContain('store (layer 1) must not depend on engine (layer 3)');
+  expect(check("import { x } from '@oneagento/contracts';\n").err).toContain('which package.json does not declare');
 });
 
 // It works in the workspace, where every package sees the others' modules, and fails once installed from npm.

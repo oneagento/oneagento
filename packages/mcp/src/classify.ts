@@ -1,4 +1,4 @@
-import type { ContentPart, ToolMeta } from '@agento/contracts';
+import type { ContentPart, ToolMeta } from '@oneagento/contracts';
 import type { McpClientConfig } from './config.ts';
 import { applyPack } from './policy-packs.ts';
 import type { PolicyPack } from './policy-packs.ts';

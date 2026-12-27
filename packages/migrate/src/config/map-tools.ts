@@ -231,7 +231,7 @@ export function mapTools(ctx: ConvertCtx): void {
   const audio = ctx.get('audio_tools.enabled', true) !== false;
   const desktop: Dict = {};
   if (image) {
-    ctx.plugins.add('@agento/tools-image');
+    ctx.plugins.add('@oneagento/tools-image');
     for (const k of ['enable_save', 'enable_ocr']) copyIf(ctx, `image_tools.${k}`, `image_tools.${k}`);
     if (ctx.get('image_tools.enable_screenshot', true) !== false) desktop.enable_screenshot = true;
     const dir = str(ctx.get('image_tools.screenshot_dir', ''));
@@ -239,7 +239,7 @@ export function mapTools(ctx: ConvertCtx): void {
     if (rel && rel !== '.') desktop.screenshot_dir = rel;
   }
   if (audio) {
-    ctx.plugins.add('@agento/tools-audio');
+    ctx.plugins.add('@oneagento/tools-audio');
     for (const k of ['enable_transcribe', 'enable_tts', 'enable_save']) copyIf(ctx, `audio_tools.${k}`, `audio_tools.${k}`);
     for (const k of ['enable_record', 'enable_play', 'enable_speak']) if (ctx.get(`audio_tools.${k}`, true) !== false) desktop[k] = true;
     const dir = str(ctx.get('audio_tools.audio_dir', ''));
@@ -251,7 +251,7 @@ export function mapTools(ctx: ConvertCtx): void {
     ctx.note('action', 'audio_tools', 'Python used built-in speech libraries; Node needs models of kind transcription and speech (models: with kind: transcription / speech) before the audio tools appear');
   }
   if (Object.keys(desktop).length) {
-    ctx.plugins.add('@agento/tools-desktop');
+    ctx.plugins.add('@oneagento/tools-desktop');
     // Each turned-off feature is written; the rest keep Node's defaults (on).
     const out: Dict = {};
     for (const k of ['enable_screenshot', 'enable_record', 'enable_play', 'enable_speak']) out[k] = desktop[k] === true;
@@ -260,7 +260,7 @@ export function mapTools(ctx: ConvertCtx): void {
     ctx.set('desktop_tools', out);
   }
   if (ctx.get('image_gen_tools.enabled', false) === true) {
-    ctx.plugins.add('@agento/tools-imagegen');
+    ctx.plugins.add('@oneagento/tools-imagegen');
     for (const k of ['enable_save_to_disk', 'return_mode']) copyIf(ctx, `image_gen_tools.${k}`, `image_gen_tools.${k}`);
     copyIf(ctx, 'image_gen_tools.max_images_per_call', 'image_gen_tools.max_images_per_call', (v) => clamp(Math.trunc(num(v, 1)), 1, 10));
     const rel = ctx.has('image_gen_tools.output_dir') ? workspaceRelative(ctx, str(ctx.get('image_gen_tools.output_dir', ''))) : undefined;
@@ -268,7 +268,7 @@ export function mapTools(ctx: ConvertCtx): void {
     else if (ctx.has('image_gen_tools.output_dir')) ctx.note('info', 'image_gen_tools.output_dir', 'outside the workspace; Node keeps generated images in the workspace (generated_images)');
   }
   if (ctx.get('video_gen_tools.enabled', false) === true) {
-    ctx.plugins.add('@agento/tools-videogen');
+    ctx.plugins.add('@oneagento/tools-videogen');
     copyIf(ctx, 'video_gen_tools.enable_save_to_disk', 'video_gen_tools.enable_save_to_disk');
     copyIf(ctx, 'video_gen_tools.max_duration_seconds', 'video_gen_tools.max_duration_seconds', (v) => clamp(Math.trunc(num(v, 20)), 1, 600));
     copyIf(ctx, 'video_gen_tools.poll_timeout_seconds', 'video_gen_tools.poll_timeout_seconds', (v) => clamp(Math.trunc(num(v, 600)), 30, 86400));
@@ -280,5 +280,5 @@ export function mapTools(ctx: ConvertCtx): void {
   // Sub-agent limits (the per-agent switch is in map-agents).
   copyIf(ctx, 'sub_agents.default_timeout_s', 'sub_agents.default_timeout_s', (v) => clamp(num(v, 300), 10, 3600));
   copyIf(ctx, 'sub_agents.max_report_chars', 'sub_agents.max_report_chars', (v) => Math.max(500, Math.trunc(num(v, 8000))));
-  if (ctx.get('channels.cli.tui', false) === true) ctx.plugins.add('@agento/tui');
+  if (ctx.get('channels.cli.tui', false) === true) ctx.plugins.add('@oneagento/tui');
 }

@@ -1,8 +1,8 @@
-import { Principal as PrincipalSchema, minMemoryMode } from '@agento/contracts';
-import type { AgentSpec, Clock, ContentPart, LlmGateway, Principal, Session, SessionCommand, SessionState, TrustLevel, ToolSelector } from '@agento/contracts';
-import { describeError } from '@agento/kernel';
-import type { Logger, Metrics } from '@agento/kernel';
-import type { ConversationStore, InboxItem, PendingCalls, SessionLeases } from '@agento/store';
+import { Principal as PrincipalSchema, minMemoryMode } from '@oneagento/contracts';
+import type { AgentSpec, Clock, ContentPart, LlmGateway, Principal, Session, SessionCommand, SessionState, TrustLevel, ToolSelector } from '@oneagento/contracts';
+import { describeError } from '@oneagento/kernel';
+import type { Logger, Metrics } from '@oneagento/kernel';
+import type { ConversationStore, InboxItem, PendingCalls, SessionLeases } from '@oneagento/store';
 import type { AgentCatalog } from './agents.ts';
 import type { CompactResult, ContextManager } from './context.ts';
 import type { NamedStage } from './stages.ts';

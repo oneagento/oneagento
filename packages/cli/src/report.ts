@@ -1,4 +1,4 @@
-import type { DiagnosticsSnapshot } from '@agento/kernel';
+import type { DiagnosticsSnapshot } from '@oneagento/kernel';
 
 const ICON: Record<string, string> = { ok: '✓', notice: 'i', degraded: '!', failed: '✗', disabled: '-' };
 

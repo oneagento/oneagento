@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { Db } from '@agento/store';
+import type { Db } from '@oneagento/store';
 
 export interface ApiKey {
   keyId: string;

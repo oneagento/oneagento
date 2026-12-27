@@ -24,7 +24,7 @@ Two document kinds, versioned (spec 17 §7.4):
 apiVersion: agento/v1
 kind: Instance
 profile: [public_chatbot]          # composable, applied in order
-plugins: [ "@agento/channel-telegram" ]
+plugins: [ "@oneagento/channel-telegram" ]
 providers: [...]                   # LLM/embedding connections (§06)
 models: [...]
 positions: { agent: primary, summarizer: fast }

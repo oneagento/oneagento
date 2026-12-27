@@ -3,7 +3,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { hasScope } from '@agento/contracts';
+import { hasScope } from '@oneagento/contracts';
 import { createApp } from '../src/index.ts';
 import type { App } from '../src/index.ts';
 

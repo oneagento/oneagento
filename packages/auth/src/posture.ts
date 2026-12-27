@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { meta } from '@agento/config';
-import type { ConfigService, SchemaRegistry } from '@agento/config';
-import { registryKind } from '@agento/kernel';
-import type { Diagnostics, Logger, Registry } from '@agento/kernel';
+import { meta } from '@oneagento/config';
+import type { ConfigService, SchemaRegistry } from '@oneagento/config';
+import { registryKind } from '@oneagento/kernel';
+import type { Diagnostics, Logger, Registry } from '@oneagento/kernel';
 import { isLoopback } from './builtin.ts';
 import { mixedAlgorithms } from './jwt-algorithms.ts';
 import { chainOf, normaliseScopes, rolesOf } from './config.ts';

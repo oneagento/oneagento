@@ -1,5 +1,5 @@
 {
-  "name": "@agento/engine",
+  "name": "@oneagento/engine",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,16 +10,16 @@
     "dist"
   ],
   "dependencies": {
-    "@agento/auth": "*",
-    "@agento/config": "*",
-    "@agento/contracts": "*",
-    "@agento/kernel": "*",
-    "@agento/llm": "*",
-    "@agento/memory": "*",
-    "@agento/store": "*",
+    "@oneagento/auth": "*",
+    "@oneagento/config": "*",
+    "@oneagento/contracts": "*",
+    "@oneagento/kernel": "*",
+    "@oneagento/llm": "*",
+    "@oneagento/memory": "*",
+    "@oneagento/store": "*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@agento/testkit": "*"
+    "@oneagento/testkit": "*"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "name": "@agento/a2a",
+  "name": "@oneagento/a2a",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,18 +11,18 @@
   ],
   "dependencies": {
     "@a2a-js/sdk": "^1.3.0",
-    "@agento/auth": "*",
-    "@agento/config": "*",
-    "@agento/contracts": "*",
-    "@agento/engine": "*",
-    "@agento/kernel": "*",
-    "@agento/network": "*",
-    "@agento/server": "*",
-    "@agento/store": "*",
-    "@agento/tools-core": "*",
+    "@oneagento/auth": "*",
+    "@oneagento/config": "*",
+    "@oneagento/contracts": "*",
+    "@oneagento/engine": "*",
+    "@oneagento/kernel": "*",
+    "@oneagento/network": "*",
+    "@oneagento/server": "*",
+    "@oneagento/store": "*",
+    "@oneagento/tools-core": "*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@agento/testkit": "*"
+    "@oneagento/testkit": "*"
   }
 }

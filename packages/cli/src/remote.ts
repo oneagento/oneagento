@@ -1,6 +1,6 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { EngineEvent } from '@agento/contracts';
+import type { EngineEvent } from '@oneagento/contracts';
 import type { ChatAlert, ChatBackend } from './chat.ts';
 import type { InstancePaths } from './instance.ts';
 

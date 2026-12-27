@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { operator, testDsn } from '@agento/testkit';
-import { FakeClock } from '@agento/testkit';
+import { operator, testDsn } from '@oneagento/testkit';
+import { FakeClock } from '@oneagento/testkit';
 import { ConversationStore, SessionNotFoundError, UsersRepo, migrate, openDb } from '../src/index.ts';
 import type { Db } from '../src/index.ts';
 

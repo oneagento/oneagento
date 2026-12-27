@@ -1,8 +1,8 @@
-import { API_KEYS, AUTH } from '@agento/auth';
-import type { ApiKey } from '@agento/auth';
-import { CONFIG } from '@agento/config';
-import type { Principal } from '@agento/contracts';
-import type { ServiceContainer } from '@agento/kernel';
+import { API_KEYS, AUTH } from '@oneagento/auth';
+import type { ApiKey } from '@oneagento/auth';
+import { CONFIG } from '@oneagento/config';
+import type { Principal } from '@oneagento/contracts';
+import type { ServiceContainer } from '@oneagento/kernel';
 import { serverSettings } from './config.ts';
 import { A2A_OAUTH } from './services.ts';
 

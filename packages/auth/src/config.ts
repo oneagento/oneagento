@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { isValidTimezone, meta, secretRef } from '@agento/config';
-import type { ConfigService, SchemaRegistry } from '@agento/config';
+import { isValidTimezone, meta, secretRef } from '@oneagento/config';
+import type { ConfigService, SchemaRegistry } from '@oneagento/config';
 
 /**
  * Scope names. A held scope grants itself and anything under it (`config:write` grants

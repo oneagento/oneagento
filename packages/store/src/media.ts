@@ -1,6 +1,6 @@
 import { extname } from 'node:path';
-import { newId } from '@agento/contracts';
-import type { ContentPart } from '@agento/contracts';
+import { newId } from '@oneagento/contracts';
+import type { ContentPart } from '@oneagento/contracts';
 import type { BlobStore } from './blob.ts';
 import type { Db } from './driver.ts';
 import type { MediaTable } from './schema.ts';

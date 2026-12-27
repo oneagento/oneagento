@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { defineTool } from '@agento/engine';
-import type { ToolDefinition } from '@agento/engine';
-import { CodeError, RtcError, RtcUnavailable } from '@agento/p2p';
-import type { P2pNetwork } from '@agento/p2p';
+import { defineTool } from '@oneagento/engine';
+import type { ToolDefinition } from '@oneagento/engine';
+import { CodeError, RtcError, RtcUnavailable } from '@oneagento/p2p';
+import type { P2pNetwork } from '@oneagento/p2p';
 
 export interface WebRtcToolDeps {
   network: () => P2pNetwork;

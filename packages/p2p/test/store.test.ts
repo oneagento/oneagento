@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { migrate, openDb } from '@agento/store';
-import type { Db } from '@agento/store';
+import { migrate, openDb } from '@oneagento/store';
+import type { Db } from '@oneagento/store';
 import { P2pStore } from '../src/index.ts';
-import { testDsn } from '@agento/testkit';
+import { testDsn } from '@oneagento/testkit';
 
 let db: Db;
 let store: P2pStore;

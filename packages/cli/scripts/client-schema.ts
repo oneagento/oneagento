@@ -1,4 +1,4 @@
-// Types for @agento/client, generated from the API document with openapi-typescript.
+// Types for @oneagento/client, generated from the API document with openapi-typescript.
 import openapiTS, { astToString } from 'openapi-typescript';
 import { parse } from 'yaml';
 

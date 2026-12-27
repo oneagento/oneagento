@@ -1,5 +1,5 @@
-import { describeError } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
+import { describeError } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
 import type { DcUser, DiscordApi } from './api.ts';
 
 /** GUILDS, GUILD_MESSAGES, DIRECT_MESSAGES, MESSAGE_CONTENT (privileged: switched on in the developer portal). */

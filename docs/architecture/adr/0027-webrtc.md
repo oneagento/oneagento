@@ -14,12 +14,12 @@ needs a native module (decision D8). The owner moved it to Phase 7 on 2026-12-15
 
 ## Decisions
 
-1. **Plugin `@agento/network-webrtc`, on `node-datachannel`** (libdatachannel).
+1. **Plugin `@oneagento/network-webrtc`, on `node-datachannel`** (libdatachannel).
    - It ships prebuilt binaries as platform packages (macOS, Linux glibc and musl, Windows, Android; x64 and
      arm64). It has no install script and builds nothing.
    - The plugin provides `P2P_RTC`, a small interface (`RtcProvider` / `RtcConnection` / `RtcChannel`,
      `packages/p2p/src/rtc.ts`).
-   - `@agento/p2p` holds everything else: codes, handshake, peers, routes, CLI. So it is tested with an
+   - `@oneagento/p2p` holds everything else: codes, handshake, peers, routes, CLI. So it is tested with an
      in-memory WebRTC, and the plugin stays thin.
    - libdatachannel's threads keep the process alive until `cleanup()`. The plugin calls it when the last
      agent in the process stops (a count, since tests run several agents in one process).

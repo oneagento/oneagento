@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EmbedRequest, EmbeddingIdentity, LlmGateway } from '@agento/contracts';
-import { silentLogger } from '@agento/kernel';
-import { SqliteVectorStore, migrate, openDb } from '@agento/store';
-import type { Db } from '@agento/store';
-import { FakeClock, testDsn } from '@agento/testkit';
+import type { EmbedRequest, EmbeddingIdentity, LlmGateway } from '@oneagento/contracts';
+import { silentLogger } from '@oneagento/kernel';
+import { SqliteVectorStore, migrate, openDb } from '@oneagento/store';
+import type { Db } from '@oneagento/store';
+import { FakeClock, testDsn } from '@oneagento/testkit';
 import { EmbeddingMismatchError, RagEngine } from '../src/index.ts';
 import type { RagSettings } from '../src/index.ts';
 

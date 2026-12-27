@@ -1,5 +1,5 @@
 {
-  "name": "@agento/testkit",
+  "name": "@oneagento/testkit",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,8 +10,8 @@
     "dist"
   ],
   "dependencies": {
-    "@agento/contracts": "*",
-    "@agento/kernel": "*"
+    "@oneagento/contracts": "*",
+    "@oneagento/kernel": "*"
   },
   "devDependencies": {
     "vitest": "^5.1.0"

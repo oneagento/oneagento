@@ -1,5 +1,5 @@
-import { systemClock } from '@agento/contracts';
-import type { Clock } from '@agento/contracts';
+import { systemClock } from '@oneagento/contracts';
+import type { Clock } from '@oneagento/contracts';
 import { Diagnostics, describeError } from './diagnostics.ts';
 import type { ComponentReporter } from './diagnostics.ts';
 import { silentLogger } from './logger.ts';

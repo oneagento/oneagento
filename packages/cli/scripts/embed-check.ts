@@ -1,9 +1,9 @@
 // Checks embedding models live: node --env-file=.env packages/cli/scripts/embed-check.ts <provider-type> <KEY_ENV> <model>...
-import { MemorySecretStore, SecretResolver } from '@agento/config';
-import { systemClock } from '@agento/contracts';
-import { Registry } from '@agento/kernel';
-import { BUILTIN_PROVIDERS, Gateway } from '@agento/llm';
-import type { ProviderDescriptor } from '@agento/llm';
+import { MemorySecretStore, SecretResolver } from '@oneagento/config';
+import { systemClock } from '@oneagento/contracts';
+import { Registry } from '@oneagento/kernel';
+import { BUILTIN_PROVIDERS, Gateway } from '@oneagento/llm';
+import type { ProviderDescriptor } from '@oneagento/llm';
 
 const [type, keyEnv, ...names] = process.argv.slice(2);
 if (!type || !keyEnv || !names.length) throw new Error('usage: embed-check.ts <type> <KEY_ENV> <model>...');

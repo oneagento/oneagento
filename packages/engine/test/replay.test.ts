@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import type { EngineEvent } from '@agento/contracts';
-import { silentLogger } from '@agento/kernel';
-import { ConversationStore, PendingCalls, migrate, openDb } from '@agento/store';
-import type { Db, NewMessage } from '@agento/store';
-import { FakeClock, FakeLlm, operator, testDsn } from '@agento/testkit';
+import type { EngineEvent } from '@oneagento/contracts';
+import { silentLogger } from '@oneagento/kernel';
+import { ConversationStore, PendingCalls, migrate, openDb } from '@oneagento/store';
+import type { Db, NewMessage } from '@oneagento/store';
+import { FakeClock, FakeLlm, operator, testDsn } from '@oneagento/testkit';
 import { AgentCatalog, ApprovalService, EventBus, EventSink, Ingress, SessionHub, ToolPipeline, ToolRegistry, defineTool } from '../src/index.ts';
 
 /**

@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { hasScope } from '@agento/contracts';
-import type { Session } from '@agento/contracts';
-import { CONFIG } from '@agento/config';
-import { APPROVALS, CONTEXT, ENGINE, HUB, INGRESS } from '@agento/engine';
+import { hasScope } from '@oneagento/contracts';
+import type { Session } from '@oneagento/contracts';
+import { CONFIG } from '@oneagento/config';
+import { APPROVALS, CONTEXT, ENGINE, HUB, INGRESS } from '@oneagento/engine';
 import { sessionTools } from '../routes/tools.ts';
-import { CONVERSATIONS, MEDIA, PENDING_CALLS } from '@agento/store';
+import { CONVERSATIONS, MEDIA, PENDING_CALLS } from '@oneagento/store';
 import { MEDIA_LINKS } from '../media.ts';
 import { HttpProblem, notFound } from '../http.ts';
 import type { RouteModule } from '../http.ts';

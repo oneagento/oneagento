@@ -12,8 +12,8 @@ In the repository every package runs from its TypeScript sources. Node does not 
 - **`npm run release:build`** (`tools/release/build.mjs`) compiles `packages/*` and `plugins/*` with `tsc`, with type
   declarations, and writes each package with a manifest of its own into `dist/`. The manifests in the workspace stay as
   they are, so development still needs no build.
-- **One npm package for each workspace package**, not one bundle: plugins import `@agento/kernel`, `@agento/engine` and
-  others, and their authors need the types. `@agento/cli` is published as the command package. The testkit is not published.
+- **One npm package for each workspace package**, not one bundle: plugins import `@oneagento/kernel`, `@oneagento/engine` and
+  others, and their authors need the types. `@oneagento/cli` is published as the command package. The testkit is not published.
 - **All packages have one version and depend on each other by that exact version.** `agento plugin add` installs this
   project's own plugins in the version of the running release. After an upgrade, a plugin left behind is shown by
   `agento doctor`, and `agento plugin add` updates it.

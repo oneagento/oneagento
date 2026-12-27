@@ -2,12 +2,12 @@ import { existsSync, statSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { z } from 'zod';
-import { defineTool } from '@agento/engine';
-import type { ToolContext, ToolDefinition } from '@agento/engine';
-import { MediaStore } from '@agento/store';
-import type { MediaItem } from '@agento/store';
-import { IMAGE_TYPES, isUrl, linkAsks, readMediaInput } from '@agento/tools-core';
-import type { EgressGuard, Workspace } from '@agento/tools-core';
+import { defineTool } from '@oneagento/engine';
+import type { ToolContext, ToolDefinition } from '@oneagento/engine';
+import { MediaStore } from '@oneagento/store';
+import type { MediaItem } from '@oneagento/store';
+import { IMAGE_TYPES, isUrl, linkAsks, readMediaInput } from '@oneagento/tools-core';
+import type { EgressGuard, Workspace } from '@oneagento/tools-core';
 import type { Ocr } from './ocr.ts';
 
 export interface ImageToolOptions {

@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { CONFIG, REDACTOR, SECRETS, meta } from '@agento/config';
-import type { Feature } from '@agento/config';
-import { BUS_TRANSPORT, EVENT_BUS } from '@agento/engine';
-import { LOCKS, RATE_LIMITER, describeError } from '@agento/kernel';
+import { CONFIG, REDACTOR, SECRETS, meta } from '@oneagento/config';
+import type { Feature } from '@oneagento/config';
+import { BUS_TRANSPORT, EVENT_BUS } from '@oneagento/engine';
+import { LOCKS, RATE_LIMITER, describeError } from '@oneagento/kernel';
 import { RedisBusTransport, RedisLocks, RedisRateLimiter, redisClient, withTimeout } from './redis.ts';
 import type { RedisClient } from './redis.ts';
 

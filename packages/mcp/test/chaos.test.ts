@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ConfigService, MemoryOverlayStore, MemorySecretStore, SchemaRegistry, SecretResolver, registerCoreSchema } from '@agento/config';
-import { systemClock } from '@agento/contracts';
-import { ToolRegistry } from '@agento/engine';
-import type { ToolContext } from '@agento/engine';
-import { Diagnostics, silentLogger } from '@agento/kernel';
+import { ConfigService, MemoryOverlayStore, MemorySecretStore, SchemaRegistry, SecretResolver, registerCoreSchema } from '@oneagento/config';
+import { systemClock } from '@oneagento/contracts';
+import { ToolRegistry } from '@oneagento/engine';
+import type { ToolContext } from '@oneagento/engine';
+import { Diagnostics, silentLogger } from '@oneagento/kernel';
 import { McpClientManager, registerMcpSchema } from '../src/index.ts';
 
 const FIXTURE = fileURLToPath(new URL('./fixtures/chaos-server.ts', import.meta.url));

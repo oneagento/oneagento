@@ -1,4 +1,4 @@
-import type { ContentPart, Message, Part, Role, ToolCallPart } from '@agento/contracts';
+import type { ContentPart, Message, Part, Role, ToolCallPart } from '@oneagento/contracts';
 
 /**
  * Python AgentO message rows → Node messages (ADR 0028 decision 3). Pure: media found in tool

@@ -1,4 +1,4 @@
-import type { ConfigImpact } from '@agento/contracts';
+import type { ConfigImpact } from '@oneagento/contracts';
 import { HttpProblem } from '../http.ts';
 
 /** v1 named change effects differently; the apps show a "apply to live sessions" bar for the last two. */

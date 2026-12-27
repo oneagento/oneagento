@@ -1,6 +1,6 @@
-import { EVENT_VERSION, newId } from '@agento/contracts';
-import type { Clock, EngineEvent } from '@agento/contracts';
-import { token } from '@agento/kernel';
+import { EVENT_VERSION, newId } from '@oneagento/contracts';
+import type { Clock, EngineEvent } from '@oneagento/contracts';
+import { token } from '@oneagento/kernel';
 
 interface Endpoint {
   id: string;

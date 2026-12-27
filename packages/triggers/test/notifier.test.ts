@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FakeClock, testDsn } from '@agento/testkit';
-import { silentLogger } from '@agento/kernel';
-import { Principal } from '@agento/contracts';
-import type { SessionCommand } from '@agento/contracts';
-import { ConversationStore, JobQueue, NotificationsRepo, migrate, openDb } from '@agento/store';
-import type { Db } from '@agento/store';
+import { FakeClock, testDsn } from '@oneagento/testkit';
+import { silentLogger } from '@oneagento/kernel';
+import { Principal } from '@oneagento/contracts';
+import type { SessionCommand } from '@oneagento/contracts';
+import { ConversationStore, JobQueue, NotificationsRepo, migrate, openDb } from '@oneagento/store';
+import type { Db } from '@oneagento/store';
 import { DELIVER_JOB, Notifier, alertText, webhookSink } from '../src/notifier.ts';
 import { notifierSettings, v1Notification } from '../src/notifier-feature.ts';
 import type { NotifierSettings, NotifySink, SinkFactory } from '../src/notifier.ts';

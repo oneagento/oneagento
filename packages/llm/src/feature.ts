@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { CLOCK, CONFIG, REDACTOR, SECRETS, meta } from '@agento/config';
-import type { Feature } from '@agento/config';
-import { token } from '@agento/kernel';
-import { DB, HOUSEKEEPERS, MEDIA, ModelLimitsRepo } from '@agento/store';
+import { CLOCK, CONFIG, REDACTOR, SECRETS, meta } from '@oneagento/config';
+import type { Feature } from '@oneagento/config';
+import { token } from '@oneagento/kernel';
+import { DB, HOUSEKEEPERS, MEDIA, ModelLimitsRepo } from '@oneagento/store';
 import { eraseCaptures, pruneCaptures, writeCapture } from './capture.ts';
 import { ModelInfoService } from './model-info.ts';
 import { ModelCatalog } from './catalog.ts';

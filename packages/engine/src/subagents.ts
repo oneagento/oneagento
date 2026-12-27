@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { selectorAllows } from '@agento/contracts';
-import type { AgentSpec, Clock, ContentPart, EngineEvent, EventPayload, EventType, Session, SessionCommand } from '@agento/contracts';
-import { describeError } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
-import type { ConversationStore, PendingCalls } from '@agento/store';
+import { selectorAllows } from '@oneagento/contracts';
+import type { AgentSpec, Clock, ContentPart, EngineEvent, EventPayload, EventType, Session, SessionCommand } from '@oneagento/contracts';
+import { describeError } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
+import type { ConversationStore, PendingCalls } from '@oneagento/store';
 import { defineTool } from './tools.ts';
 import type { RegisteredTool, ToolContext, ToolDefinition, ToolOutput } from './tools.ts';
 

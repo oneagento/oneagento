@@ -8,14 +8,14 @@ Date: 2026-12-21 · Status: **Accepted** (steps 1–4 built)
   D-BUS keeps the bus in-process behind an interface, with a Redis plugin later.
 - **Architecture.**
   - 10 §1: one schema and per-dialect migrations where they differ (FTS5 vs tsvector).
-  - 13 §5: Postgres store, Redis bus + limiter + locks (`@agento/bus-redis`), and session leases
+  - 13 §5: Postgres store, Redis bus + limiter + locks (`@oneagento/bus-redis`), and session leases
     for actor ownership; v1 ships only the seams.
 - **Spec.** 09 notes the risk that FTS ranking and snippet syntax differ between SQLite and
   Postgres. 17 ISS-028 and ISS-115: in-memory security state, and single-process assumptions,
   are wrong under replicas.
 
 The store already used Kysely's async API everywhere. A survey found the SQLite-only SQL almost
-entirely in `@agento/store`:
+entirely in `@oneagento/store`:
 - two FTS5 migrations;
 - the vector store's word search and metadata filter (`json_extract`);
 - `INSERT OR REPLACE`;
@@ -177,7 +177,7 @@ The other runs:
 
 ## Step 3 — Shared events, rate limits and locks (built)
 
-1. **The seams (`@agento/kernel`, `@agento/engine`).**
+1. **The seams (`@oneagento/kernel`, `@oneagento/engine`).**
    - `RateLimiter`: `allow` and `blocked` (key, limit, now, window), now async. Every caller
      awaits it: messages, HTTP requests per address, visitor tokens, pairing attempts, and A2A
      registrations (one-hour window).
@@ -214,7 +214,7 @@ The other runs:
        lost. Postgres frees them when the backend goes.
    - Doctor and the startup report have a `coordination` line, e.g. `events and rate limits in
      this process; locks in Postgres`.
-4. **`@agento/bus-redis`** (optional plugin, `plugins/bus-redis`, client `@redis/client` 6).
+4. **`@oneagento/bus-redis`** (optional plugin, `plugins/bus-redis`, client `@redis/client` 6).
    - Settings:
      - `redis.url` may hold `${secret:…}`, and its password goes to the redactor;
      - `redis.prefix` starts every key and channel;
@@ -247,7 +247,7 @@ The other runs:
        missed (CI caught this race; it never showed locally).
    - Clocks: limit windows use each replica's clock, so replicas need NTP.
 5. **Tests.**
-   - Shared suites in `@agento/testkit`: `rateLimiterConformance` and `locksConformance`. They
+   - Shared suites in `@oneagento/testkit`: `rateLimiterConformance` and `locksConformance`. They
      run on memory, Postgres advisory locks and Redis.
    - Postgres: other schemas do not contend; a killed lock connection marks the lock lost, and
      another process gets it.
@@ -280,7 +280,7 @@ The other runs:
 
 1. **Leases** (migration `0027_session_leases`):
    - table `session_leases(session_id, owner, expires_at, cancel_at)`, with `SessionLeaseStore`
-     in `@agento/store` behind the `SessionLeases` interface;
+     in `@oneagento/store` behind the `SessionLeases` interface;
    - the engine uses it on Postgres, and none on SQLite (one process per instance folder);
    - `SESSION_LEASES` lets a plugin provide another;
    - the owner is the replica id `newReplicaId()`: host, pid and a random part.
@@ -321,7 +321,7 @@ The other runs:
      30 s + 15 s.
    - The actor's drain loop now also ends when the hub is stopping, so queued commands stay for
      the next start (as `stop()` always said).
-6. **Singletons** (`Singleton` in `@agento/kernel`, on `LOCKS`).
+6. **Singletons** (`Singleton` in `@oneagento/kernel`, on `LOCKS`).
    - The replica holding the named lock runs the work. The others are `standby` and try every
      10 s. A lost lock stops the work.
    - Locks that cannot be reached mean standby, with the reason in diagnostics: correctness over
@@ -343,7 +343,7 @@ The other runs:
 7. **Channel hosts listen to remote events.** The bot runs on one replica, and its
    conversations may run on any, so an answer produced elsewhere still reaches the chat. This is
    the one acting listener that is remote, and it is safe because it is a singleton.
-8. **`@agento/bus-redis` connects at first use.** Plugins that take a lock while starting (the
+8. **`@oneagento/bus-redis` connects at first use.** Plugins that take a lock while starting (the
    heartbeat, the bots) start before it. They used to get "The client is closed" and wait 10 s on
    standby. The app test caught this. Now a lock asked for first opens the connection
    (memoized, at most 3 s).

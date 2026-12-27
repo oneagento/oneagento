@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Feature } from '@agento/config';
+import type { Feature } from '@oneagento/config';
 
 /** A minimal plugin for the loader tests: one config section, one started service. */
 export function agentoFeature(context: { baseDir: string; mode: string }): Feature {

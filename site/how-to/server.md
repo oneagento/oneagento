@@ -107,7 +107,7 @@ server:
 | `/health` | Each part, with what is wrong and how to fix it |
 | `/metrics` | Numbers for Prometheus: answers, tokens, waiting messages (needs the admin token) |
 
-For traces of each answer, add the plugin `@agento/otel` (in Docker, it is in the full image). For JSON logs, set `logging.format: json`.
+For traces of each answer, add the plugin `@oneagento/otel` (in Docker, it is in the full image). For JSON logs, set `logging.format: json`.
 
 ## Use Postgres
 
@@ -133,7 +133,7 @@ the full image, and give each copy a `/data` of its own:
 storage:
   dsn: "postgres://agento:${secret:PG_PASSWORD}@db.internal:5432/agento"
   media_dir: /shared/media
-plugins: ["@agento/bus-redis"]
+plugins: ["@oneagento/bus-redis"]
 redis: { url: "redis://redis.internal:6379", prefix: my-agent }
 ```
 

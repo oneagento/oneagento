@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { ChannelWatcher, WatchedMessage } from '@agento/channels';
-import type { PolledSource, SourceContext, SourceDef } from '@agento/triggers';
+import type { ChannelWatcher, WatchedMessage } from '@oneagento/channels';
+import type { PolledSource, SourceContext, SourceDef } from '@oneagento/triggers';
 import { cut, settingsOf, socialSource } from './social.ts';
 
 /** Messages a source has not taken yet; beyond this the oldest are dropped (and logged). */

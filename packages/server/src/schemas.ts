@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ConfigImpact, EVENT_TYPES, MediaPart, PatchResult, MemoryMode, Message, PrincipalKind, Session, TrustLevel } from '@agento/contracts';
+import { ConfigImpact, EVENT_TYPES, MediaPart, PatchResult, MemoryMode, Message, PrincipalKind, Session, TrustLevel } from '@oneagento/contracts';
 
 // Answer shapes shared by several routes, for the API document (see openapi.ts). They list
 // the fields a client may rely on; an answer may carry more.
@@ -43,7 +43,7 @@ export const SessionView = Session.extend({ busy: z.boolean().optional().describ
 
 export const Messages = z.object({ messages: z.array(Message) });
 
-/** Every event has this envelope; `payload` depends on `type` (see `@agento/contracts` event.ts). */
+/** Every event has this envelope; `payload` depends on `type` (see `@oneagento/contracts` event.ts). */
 export const EventEnvelope = z.object({
   v: z.number().int(), id: z.string(), seq: z.number().int(), sessionId: z.string(), ts: z.number().int(), type: z.enum(EVENT_TYPES as [string, ...string[]]),
   turnId: z.string().optional(), payload: z.unknown(),

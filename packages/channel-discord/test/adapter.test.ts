@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { ChannelAction, ChannelInbound } from '@agento/channels';
-import { silentLogger } from '@agento/kernel';
+import type { ChannelAction, ChannelInbound } from '@oneagento/channels';
+import { silentLogger } from '@oneagento/kernel';
 import { DiscordAdapter, escapeMarkdown } from '../src/adapter.ts';
 import { DiscordApi } from '../src/api.ts';
 import { FakeDiscord, until } from './fake-discord.ts';

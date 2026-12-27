@@ -2,12 +2,12 @@ import { existsSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AgentSpec, Session, systemClock } from '@agento/contracts';
-import type { Principal, ToolCallPart } from '@agento/contracts';
-import { MemoryApprovalGate, ToolPipeline, ToolRegistry, computeToolView } from '@agento/engine';
-import { silentLogger } from '@agento/kernel';
-import { ConversationStore, LocalBlobStore, MediaStore, migrate, openDb } from '@agento/store';
-import { operator, testDsn, visitor } from '@agento/testkit';
+import { AgentSpec, Session, systemClock } from '@oneagento/contracts';
+import type { Principal, ToolCallPart } from '@oneagento/contracts';
+import { MemoryApprovalGate, ToolPipeline, ToolRegistry, computeToolView } from '@oneagento/engine';
+import { silentLogger } from '@oneagento/kernel';
+import { ConversationStore, LocalBlobStore, MediaStore, migrate, openDb } from '@oneagento/store';
+import { operator, testDsn, visitor } from '@oneagento/testkit';
 import { DEFAULT_AUTO_APPROVE, DEFAULT_DENY, Jail, ShellSessions, WorkspaceJails, fileTools, sendFileTool, shellTools, userFolder } from '../src/index.ts';
 
 // Spec 12 V04 / ISS-011: with workspace.per_user, each user other than the owner gets their own folder.

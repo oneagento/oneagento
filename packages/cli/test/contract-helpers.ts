@@ -33,7 +33,7 @@ function collect(dir: string, found: Set<string>): void {
 export async function routeMatchers(): Promise<(path: string) => boolean> {
   const app = await createApp({ root: join(mkdtempSync(join(tmpdir(), 'agento-contract-')), '.agento'), mode: 'desktop', env: {}, listen: true, logSink: () => undefined });
   await app.check();
-  const { HTTP_SERVER } = await import('@agento/server');
+  const { HTTP_SERVER } = await import('@oneagento/server');
   const http = app.kernel.services.get(HTTP_SERVER);
   http.build();
   const routes = http.routes.map((r) => new RegExp(`^${r.path.replace(/:[A-Za-z_]+/g, '[^/]+')}$`));

@@ -152,7 +152,7 @@ export function convertPythonConfig(rootDir: string): ConfigConversion {
     const info: Record<string, string> = {
       node: 'metadata only in Python; Node has no equivalent',
       chat_history: 'the legacy sessions.db is read by `agento migrate import`; nothing to configure',
-      ui: "Node's terminal app is the @agento/tui plugin (`agento tui`)",
+      ui: "Node's terminal app is the @oneagento/tui plugin (`agento tui`)",
     };
     if (key in info) ctx.note('info', key, info[key] ?? '');
     else ctx.note('warn', key, key === 'google_tools' ? 'Node has no Google tools yet; their token_file sign-in is not carried over' : 'not converted (unknown to this converter)');

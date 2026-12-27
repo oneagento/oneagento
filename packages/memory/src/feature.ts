@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { CLOCK, CONFIG, meta } from '@agento/config';
-import type { Feature } from '@agento/config';
-import { DIAGNOSTICS, registryKind, token } from '@agento/kernel';
-import type { ServiceContainer } from '@agento/kernel';
-import { LLM } from '@agento/llm';
-import { DB, HOUSEKEEPERS, SqliteVectorStore } from '@agento/store';
-import type { VectorStore } from '@agento/store';
+import { CLOCK, CONFIG, meta } from '@oneagento/config';
+import type { Feature } from '@oneagento/config';
+import { DIAGNOSTICS, registryKind, token } from '@oneagento/kernel';
+import type { ServiceContainer } from '@oneagento/kernel';
+import { LLM } from '@oneagento/llm';
+import { DB, HOUSEKEEPERS, SqliteVectorStore } from '@oneagento/store';
+import type { VectorStore } from '@oneagento/store';
 import { RagEngine } from './rag.ts';
 import { MEMORY_COLLECTION, MemoryService } from './service.ts';
 import { KB_CHUNKERS, KB_LOADERS, KnowledgeService, markdownChunker, plainChunker, resolveSource, textLoader } from './knowledge.ts';

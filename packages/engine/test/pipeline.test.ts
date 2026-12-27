@@ -1,10 +1,10 @@
 /** The one place tools are called: what its checks do at the edges (gaps found by the mutation tests). */
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { AgentSpec, Session } from '@agento/contracts';
-import type { ToolCallPart, TrustLevel } from '@agento/contracts';
-import { silentLogger } from '@agento/kernel';
-import { FakeClock, operator } from '@agento/testkit';
+import { AgentSpec, Session } from '@oneagento/contracts';
+import type { ToolCallPart, TrustLevel } from '@oneagento/contracts';
+import { silentLogger } from '@oneagento/kernel';
+import { FakeClock, operator } from '@oneagento/testkit';
 import { MemoryApprovalGate, ToolPipeline, ToolRegistry, computeToolView, defineTool } from '../src/index.ts';
 import type { ToolContext, ToolDefinition } from '../src/index.ts';
 

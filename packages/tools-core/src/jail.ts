@@ -2,9 +2,9 @@ import { existsSync, lstatSync, mkdirSync, readlinkSync, realpathSync } from 'no
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
-import { UNTRUSTED_BY_DEFAULT, namesTool } from '@agento/contracts';
-import type { PrincipalKind, TrustLevel } from '@agento/contracts';
-import type { ToolDefinition } from '@agento/engine';
+import { UNTRUSTED_BY_DEFAULT, namesTool } from '@oneagento/contracts';
+import type { PrincipalKind, TrustLevel } from '@oneagento/contracts';
+import type { ToolDefinition } from '@oneagento/engine';
 
 export class JailError extends Error {
   constructor(label: string, path: string, roots: string[]) {

@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { Criticality, ToolMode } from '@agento/contracts';
-import type { ToolMeta } from '@agento/contracts';
+import { Criticality, ToolMode } from '@oneagento/contracts';
+import type { ToolMeta } from '@oneagento/contracts';
 
 /**
  * One rule of a policy pack: tools whose name matches `match` (a glob, `*` = any run of

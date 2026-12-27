@@ -1,4 +1,4 @@
-import type { Actor, OverlayEntry, OverlayStore } from '@agento/config';
+import type { Actor, OverlayEntry, OverlayStore } from '@oneagento/config';
 import type { Db } from './driver.ts';
 
 export class UsersRepo {

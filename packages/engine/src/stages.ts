@@ -1,6 +1,6 @@
-import type { AgentSpec, Message, ModelRef, Principal, Session, ToolSchema, ToolSelector, TrustLevel } from '@agento/contracts';
-import { registryKind } from '@agento/kernel';
-import type { RegistryEntry } from '@agento/kernel';
+import type { AgentSpec, Message, ModelRef, Principal, Session, ToolSchema, ToolSelector, TrustLevel } from '@oneagento/contracts';
+import { registryKind } from '@oneagento/kernel';
+import type { RegistryEntry } from '@oneagento/kernel';
 
 /** What a stage knows about the model call about to be made. */
 export interface ModelCallContext {

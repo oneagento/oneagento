@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import type { Feature } from '@agento/config';
-import { P2P_RTC } from '@agento/p2p';
-import type { RtcChannel, RtcConnection, RtcProvider, RtcSettings } from '@agento/p2p';
+import type { Feature } from '@oneagento/config';
+import { P2P_RTC } from '@oneagento/p2p';
+import type { RtcChannel, RtcConnection, RtcProvider, RtcSettings } from '@oneagento/p2p';
 
 /**
  * An in-memory WebRTC for tests: offers and answers are SDP-shaped text naming the
@@ -159,7 +159,7 @@ export class FakeRtc implements RtcProvider {
     return c;
   }
 
-  /** A feature that gives the agent this provider, as `@agento/network-webrtc` does. */
+  /** A feature that gives the agent this provider, as `@oneagento/network-webrtc` does. */
   feature(): Feature {
     return { name: 'fake-rtc', plugin: { name: 'fake-rtc', requires: ['p2p'], setup: (ctx) => ctx.services.provide(P2P_RTC, () => this) } };
   }

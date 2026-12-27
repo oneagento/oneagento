@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { ConfigService, MemoryOverlayStore, MemorySecretStore, SchemaRegistry, SecretResolver, meta, registerCoreSchema } from '@agento/config';
-import { AgentSpec, Session, systemClock } from '@agento/contracts';
-import { ToolRegistry, computeToolView } from '@agento/engine';
-import type { ToolContext } from '@agento/engine';
-import { silentLogger } from '@agento/kernel';
-import { operator } from '@agento/testkit';
+import { ConfigService, MemoryOverlayStore, MemorySecretStore, SchemaRegistry, SecretResolver, meta, registerCoreSchema } from '@oneagento/config';
+import { AgentSpec, Session, systemClock } from '@oneagento/contracts';
+import { ToolRegistry, computeToolView } from '@oneagento/engine';
+import type { ToolContext } from '@oneagento/engine';
+import { silentLogger } from '@oneagento/kernel';
+import { operator } from '@oneagento/testkit';
 import { EgressError, EgressGuard } from '../src/egress.ts';
 import { registerSkillsSchema } from '../src/skills-feature.ts';
 import { selfConfigTools } from '../src/self-config.ts';
@@ -17,7 +17,7 @@ function setup(yaml = 'skills:\n  self_config_enabled: true\n') {
   const registry = new SchemaRegistry();
   registerCoreSchema(registry);
   registerSkillsSchema(registry);
-  // Just enough of the mcp section for these tools (the real one lives in @agento/mcp).
+  // Just enough of the mcp section for these tools (the real one lives in @oneagento/mcp).
   registry.section('mcp', z.object({
     clients: z.array(z.looseObject({ id: z.string(), headers: z.record(z.string(), z.string()).default({}).meta(meta({ secretKeys: true })), env: z.record(z.string(), z.string()).default({}).meta(meta({ secretKeys: true })) }))
       .default([]).meta(meta({ mutableBy: 'agent_with_approval' })),

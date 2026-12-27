@@ -1,9 +1,9 @@
-import { Principal as PrincipalSchema, minMemoryMode } from '@agento/contracts';
-import type { Clock, ContentPart, Principal, Session, SessionCommand } from '@agento/contracts';
-import { describeError, token } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
-import type { ConversationStore, JobQueue, RunAs, Schedule, ScheduleTarget, SchedulesRepo } from '@agento/store';
-import { isValidTimezone } from '@agento/config';
+import { Principal as PrincipalSchema, minMemoryMode } from '@oneagento/contracts';
+import type { Clock, ContentPart, Principal, Session, SessionCommand } from '@oneagento/contracts';
+import { describeError, token } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
+import type { ConversationStore, JobQueue, RunAs, Schedule, ScheduleTarget, SchedulesRepo } from '@oneagento/store';
+import { isValidTimezone } from '@oneagento/config';
 import { isoSeconds, localTime, nextFire, parseInstant, parseRule } from './rules.ts';
 import type { Rule } from './rules.ts';
 

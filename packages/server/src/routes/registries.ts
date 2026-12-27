@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { CONFIG } from '@agento/config';
-import type { ConfigService } from '@agento/config';
-import type { PatchResult, Principal } from '@agento/contracts';
-import { hasScope } from '@agento/contracts';
+import { CONFIG } from '@oneagento/config';
+import type { ConfigService } from '@oneagento/config';
+import type { PatchResult, Principal } from '@oneagento/contracts';
+import { hasScope } from '@oneagento/contracts';
 import { HttpProblem, notFound } from '../http.ts';
 import type { RouteModule } from '../http.ts';
 import { hideSecrets } from './admin.ts';
-import { CatalogError, MODEL_CATALOG, MODEL_INFO } from '@agento/llm';
+import { CatalogError, MODEL_CATALOG, MODEL_INFO } from '@oneagento/llm';
 import { CatalogQuery, filterCatalog } from '../compat/config-routes.ts';
 import { PatchResult as PatchResultSchema } from '../schemas.ts';
 

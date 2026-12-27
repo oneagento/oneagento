@@ -23,7 +23,7 @@ export function releaseSbom(sbom, { version, command, rename }) {
   const components = [];
   for (const c of sbom.components) {
     const name = nameOf(c);
-    if (name.startsWith('@agento/')) {
+    if (name.startsWith('@oneagento/')) {
       const published = rename(name);
       if (!published) {
         refs.set(c['bom-ref'], undefined);

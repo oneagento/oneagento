@@ -58,10 +58,10 @@ saw (`since`), and you get what you missed.
 
 ## With TypeScript
 
-`@agento/client` knows every path, parameter and answer:
+`@oneagento/client` knows every path, parameter and answer:
 
 ```ts
-import { createAgentoClient } from '@agento/client';
+import { createAgentoClient } from '@oneagento/client';
 
 const api = createAgentoClient({ baseUrl: 'http://127.0.0.1:14014', token: process.env.AGENTO_KEY });
 const { data, error } = await api.POST('/api/v2/messages', { body: { text: 'Hello', wait: true } });

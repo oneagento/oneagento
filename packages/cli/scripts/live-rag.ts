@@ -2,7 +2,7 @@
 //   node --env-file=.env packages/cli/scripts/live-rag.ts <instance folder>
 // Stores a few notes in a scratch collection, searches by meaning and by words, then removes it.
 import { createApp } from '../src/app.ts';
-import { RAG } from '@agento/memory';
+import { RAG } from '@oneagento/memory';
 
 const root = process.argv[2];
 if (!root) throw new Error('usage: live-rag.ts <instance folder>');

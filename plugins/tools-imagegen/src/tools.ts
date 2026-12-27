@@ -2,12 +2,12 @@ import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { ContentPart } from '@agento/contracts';
-import { defineTool } from '@agento/engine';
-import type { ToolContext, ToolDefinition } from '@agento/engine';
-import type { GeneratedImage, ImageGenRequest, ImageGenResult } from '@agento/llm';
-import { MediaStore } from '@agento/store';
-import type { Workspace } from '@agento/tools-core';
+import type { ContentPart } from '@oneagento/contracts';
+import { defineTool } from '@oneagento/engine';
+import type { ToolContext, ToolDefinition } from '@oneagento/engine';
+import type { GeneratedImage, ImageGenRequest, ImageGenResult } from '@oneagento/llm';
+import { MediaStore } from '@oneagento/store';
+import type { Workspace } from '@oneagento/tools-core';
 
 /** The part of the gateway the tool needs (tests pass a fake). */
 export interface ImageMaker {

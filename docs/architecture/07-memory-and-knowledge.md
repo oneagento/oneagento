@@ -69,7 +69,7 @@ Search returns citations `{kbId, source, chunkId, score, snippet}`.
 
 ## 6. Local embeddings (optional package)
 
-`@agento/memory-local-embeddings`: transformers.js (`Xenova/all-MiniLM-L6-v2` default) in a
+`@oneagento/memory-local-embeddings`: transformers.js (`Xenova/all-MiniLM-L6-v2` default) in a
 worker thread. Not in the slim image. A parity test compares vectors with the Python
 default before existing collections are declared compatible; otherwise reindex.
 

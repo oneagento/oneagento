@@ -10,7 +10,7 @@ The decisions the design starts from. Changes are recorded here or in a later AD
 | N2 | Own ReAct loop over an own `LlmGateway`; Vercel AI SDK underneath; no LangChain/LangGraph |
 | N3 | Layered config: YAML (+profiles, agent packs, env) is the baseline; runtime overlay is a stored delta with baseline-drift reset; `locks` |
 | N4 | One database; Kysely; SQLite default; Postgres dialect in Phase 8 |
-| N8 | npm package `agento`, scope `@agento/*`; images `agento`, `agento-full` |
+| N8 | npm package `agento`, scope `@oneagento/*`; images `agento`, `agento-full` |
 | N9 | One-time Python data importer in Phase 8; `/api/v2` plus a v1 compatibility shim |
 | N11 | Logical multi-user (userId on every row); `tenantId` reserved for later |
 

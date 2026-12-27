@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { systemClock } from '@agento/contracts';
-import type { Logger } from '@agento/kernel';
+import { systemClock } from '@oneagento/contracts';
+import type { Logger } from '@oneagento/kernel';
 
 type LogRecordFields = Record<string, unknown>;
-import { silentLogger } from '@agento/kernel';
-import type { SourceContext, SourceDef } from '@agento/triggers';
+import { silentLogger } from '@oneagento/kernel';
+import type { SourceContext, SourceDef } from '@oneagento/triggers';
 import { MAX_BUFFERED, MAX_SEEN, Offline, RateLimited, WatchHub, instagramSource, redditSource, socialSource, twitterSource, watchSource, youtubeSource } from '../src/index.ts';
 import type { SocialItem } from '../src/index.ts';
 

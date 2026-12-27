@@ -1,4 +1,4 @@
-import type { EngineEvent } from '@agento/contracts';
+import type { EngineEvent } from '@oneagento/contracts';
 
 export type Decision = 'approve_once' | 'approve_session' | 'deny';
 

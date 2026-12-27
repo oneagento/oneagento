@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { fileSink } from '@agento/kernel';
+import { fileSink } from '@oneagento/kernel';
 import { createApp } from './app.ts';
 import { InstanceLockedError, pathsFor, readIfExists } from './instance.ts';
 import type { RunMode } from './instance.ts';
@@ -13,16 +13,16 @@ export interface TuiIo {
   env: Record<string, string | undefined>;
 }
 
-/** The part of `@agento/tui` this command uses. */
+/** The part of `@oneagento/tui` this command uses. */
 export interface TuiModule {
   runTui(options: { baseUrl: string; token: string; info: { version: string; instance?: string; where: string }; theme?: string }): Promise<void>;
   THEME_NAMES?: readonly string[];
 }
 
-export const TUI_PACKAGE = '@agento/tui';
+export const TUI_PACKAGE = '@oneagento/tui';
 export const TUI_MISSING = `the terminal app is the optional package ${TUI_PACKAGE}: install it with \`agento plugin add ${TUI_PACKAGE}\` (or \`npm i -g ${TUI_PACKAGE}\`). \`agento chat\` works without it.`;
 
-/** Loads `@agento/tui` from this build or the instance's plugin folder (ADR 0020 resolution). */
+/** Loads `@oneagento/tui` from this build or the instance's plugin folder (ADR 0020 resolution). */
 export async function loadTui(root: string): Promise<TuiModule | undefined> {
   const url = resolvePlugin(TUI_PACKAGE, root);
   if (!url) return undefined;

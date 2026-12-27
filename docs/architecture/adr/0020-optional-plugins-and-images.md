@@ -20,7 +20,7 @@ Before this ADR:
 
 ### Plugins (P7-00, added to the plan: the gate needs it before any plugin)
 
-1. **Optional plugins live in `plugins/`**, as workspace packages named `@agento/*`.
+1. **Optional plugins live in `plugins/`**, as workspace packages named `@oneagento/*`.
    - No core package may depend on one; the layer check enforces this and the import rules.
    - The slim Dockerfile must not mention them, and the layer check enforces that too.
    - A plugin may use any core package except the CLI and testkit.
@@ -54,7 +54,7 @@ Before this ADR:
    add command, not as a typo. Removing a plugin keeps its settings.
 
 6. **Service tokens are keyed by name** (`Symbol.for('agento.service:<name>')`). A plugin
-   installed with its own copy of an `@agento/*` package then still finds the host's services.
+   installed with its own copy of an `@oneagento/*` package then still finds the host's services.
    A test checks that token names are unique. Shipping plugins outside the workspace
    (peerDependencies, versions) is part of the Phase 8 release work.
 
@@ -82,7 +82,7 @@ Before this ADR:
 11. **`MediaPart.deliver: false`** marks an image as meant for the model only. Chats do not send
     it to the person (read_image of a file they already have).
 
-### The image tools (`@agento/tools-image`, spec 07 §4.3)
+### The image tools (`@oneagento/tools-image`, spec 07 §4.3)
 
 12. **Tools:** `read_image`, `save_image`, `extract_text`. `screenshot` belongs to the desktop
     plugin (P7-05).

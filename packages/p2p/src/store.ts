@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Db } from '@agento/store';
+import type { Db } from '@oneagento/store';
 
 /** Pending handshakes keep only a hash of the client secret, and look it up by hash (spec 09 D12). */
 export const secretHash = (secret: string): string => createHash('sha256').update(secret).digest('hex');

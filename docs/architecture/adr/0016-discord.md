@@ -13,7 +13,7 @@ that decides (who speaks, which conversation, commands, rendering) in the shared
 
 ## Decisions
 
-1. **No discord.js.** `@agento/channel-discord` talks to Discord directly:
+1. **No discord.js.** `@oneagento/channel-discord` talks to Discord directly:
    - **Gateway** (`gateway.ts`) over the runtime's own `WebSocket` (Node 24): hello,
      heartbeats with jitter, identify, resume after a drop, reconnect when asked (op 7),
      invalid session (op 9), backoff up to 30 s.
@@ -34,7 +34,7 @@ that decides (who speaks, which conversation, commands, rendering) in the shared
      that drops connections, asks for reconnects, ignores heartbeats and refuses intents.
 2. **Shared runner.** Starting, stopping, restarting on a token change, the
    `<type>_open_as_owner` posture rule and diagnostics moved from the Telegram feature into
-   `runChannel` / `openAsOwnerRule` / `botToken` in `@agento/channels`. Both bots use them,
+   `runChannel` / `openAsOwnerRule` / `botToken` in `@oneagento/channels`. Both bots use them,
    so they cannot drift apart.
 3. **Config** `channels.discord` (live, operator only): `enabled`, `bot_token` (secret
    reference; else `DISCORD_BOT_TOKEN`), `owner_ids` (Python's name: user or channel ids;

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { AgentSpec } from '@agento/contracts';
-import type { EngineEvent, Session, SessionCommand } from '@agento/contracts';
-import { silentLogger } from '@agento/kernel';
-import { ConversationStore, PendingCalls, migrate, openDb } from '@agento/store';
-import type { Db } from '@agento/store';
-import { FakeClock, operator, testDsn } from '@agento/testkit';
+import { AgentSpec } from '@oneagento/contracts';
+import type { EngineEvent, Session, SessionCommand } from '@oneagento/contracts';
+import { silentLogger } from '@oneagento/kernel';
+import { ConversationStore, PendingCalls, migrate, openDb } from '@oneagento/store';
+import type { Db } from '@oneagento/store';
+import { FakeClock, operator, testDsn } from '@oneagento/testkit';
 import { NEVER_GRANT, SubAgents, ToolRegistry, defineTool, subAgentTools } from '../src/index.ts';
 import type { RegisteredTool, ToolContext } from '../src/index.ts';
 

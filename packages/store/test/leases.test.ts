@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { testDsn } from '@agento/testkit';
+import { testDsn } from '@oneagento/testkit';
 import { ConversationStore, SessionLeaseStore, migrate, openDb } from '../src/index.ts';
 import type { Db } from '../src/index.ts';
 

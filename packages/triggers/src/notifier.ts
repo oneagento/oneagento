@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { defineTool, failure } from '@agento/engine';
-import type { ToolDefinition } from '@agento/engine';
-import { hasScope } from '@agento/contracts';
-import type { Clock, Principal, SessionCommand } from '@agento/contracts';
-import { describeError, registryKind } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
-import type { AlertLevel, ConversationStore, JobQueue, Notification, NotificationsRepo } from '@agento/store';
+import { defineTool, failure } from '@oneagento/engine';
+import type { ToolDefinition } from '@oneagento/engine';
+import { hasScope } from '@oneagento/contracts';
+import type { Clock, Principal, SessionCommand } from '@oneagento/contracts';
+import { describeError, registryKind } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
+import type { AlertLevel, ConversationStore, JobQueue, Notification, NotificationsRepo } from '@oneagento/store';
 import { isoSeconds } from './rules.ts';
 
 export const DELIVER_JOB = 'notify.deliver';

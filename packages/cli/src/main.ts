@@ -1,11 +1,11 @@
-import { SchemaRegistry, referenceYaml } from '@agento/config';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { SchemaRegistry, referenceYaml } from '@oneagento/config';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { secretName } from '@agento/config';
-import { jsonSink } from '@agento/kernel';
-import { RESTART } from '@agento/server';
-import type { Actor } from '@agento/config';
+import { secretName } from '@oneagento/config';
+import { jsonSink } from '@oneagento/kernel';
+import { RESTART } from '@oneagento/server';
+import type { Actor } from '@oneagento/config';
 import { showIdentity, teamKeygen, teamSign } from './team.ts';
 import { DEFAULT_INIT_PROFILE, RUN_CHANNEL_FLAGS, builtinProfiles, createApp, formatIssue } from './app.ts';
 import type { RunChannel } from './app.ts';
@@ -16,7 +16,7 @@ import type { RunMode } from './instance.ts';
 import { printTaskReply, runChat, runTask } from './chat.ts';
 import { api, baseUrl, readServerInfo, remoteBackend } from './remote.ts';
 import { formatReport } from './report.ts';
-import { OPTIONAL_PLUGINS, editPluginList, installPlugin, loadPlugins, outdatedPlugin, pluginDir, resolvePlugin, runNpm, uninstallPlugin } from './plugins.ts';
+import { OPTIONAL_PLUGINS, editPluginList, installPlugin, loadPlugins, outdatedPlugin, pluginDir, pluginName, resolvePlugin, runNpm, uninstallPlugin } from './plugins.ts';
 import { tuiCommand } from './tui.ts';
 import { EXIT, defaultIo, readSecret, untilProcessSignal, usage, withApp, withLines } from './cli-io.ts';
 import type { Io } from './cli-io.ts';
@@ -90,7 +90,7 @@ async function importMcp(root: string, mode: RunMode, io: Io, file: string | und
     }
   }
   return withApp(root, mode, io, async (app) => {
-    const [{ importClients }, { AUTH }] = await Promise.all([import('@agento/mcp'), import('@agento/auth')]);
+    const [{ importClients }, { AUTH }] = await Promise.all([import('@oneagento/mcp'), import('@oneagento/auth')]);
     return report(importClients(app.config, app.kernel.services.get(AUTH).console(), payload, workers ? 'worker' : 'mcp', app.secrets), 'this instance (it connects on the next start)');
   });
 }
@@ -99,7 +99,7 @@ async function importMcp(root: string, mode: RunMode, io: Io, file: string | und
 async function memoryCommand(root: string, mode: RunMode, io: Io, sub: string | undefined, opts: { collections: string[]; all: boolean; json: boolean }): Promise<number> {
   if (sub !== 'status' && sub !== 'reindex') return usage(io, 'memory status | memory reindex [--collection NAME]... [--all]');
   return withApp(root, mode, io, async (app) => {
-    const { RAG } = await import('@agento/memory');
+    const { RAG } = await import('@oneagento/memory');
     if (!app.kernel.services.has(RAG)) {
       io.err('agento: memory is not available (the database could not be opened); run `agento doctor`');
       return EXIT.fatal;
@@ -149,7 +149,7 @@ async function memoryCommand(root: string, mode: RunMode, io: Io, sub: string | 
 /** `agento plugin …` (ADR 0020): edits `plugins:` in agento.yaml and the instance's plugin folder. */
 export async function pluginCommand(root: string, mode: RunMode, io: Io, sub: string | undefined, rest: string[], json: boolean, npm: NpmRunner = runNpm): Promise<number> {
   const help = 'plugin list | plugin add <name|path> | plugin remove <name>';
-  const [arg] = rest;
+  const arg = rest[0] && pluginName(rest[0]);
   const paths = pathsFor(root);
   if (sub === 'list') {
     return withApp(root, mode, io, (app) => {
@@ -351,14 +351,19 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
       return withApp(root, mode, io, (app) => {
         const snapshot = app.kernel.diagnostics.snapshot();
         if (flags.json) io.out(JSON.stringify(snapshot, null, 2));
-        else io.out(`Instance: ${app.paths.root}\nMode: ${mode}\n${formatReport(snapshot, { verbose: true })}`);
+        else {
+          io.out(`Instance: ${app.paths.root}\nMode: ${mode}\n${formatReport(snapshot, { verbose: true })}`);
+          // This process read the file just now; an agent that runs already may still use what was in it before.
+          const pid = lockHolder(app.paths);
+          if (pid && existsSync(app.paths.configFile) && statSync(app.paths.configFile).mtimeMs > statSync(app.paths.lockFile).mtimeMs) io.out(`The agent is running (pid ${pid}), and agento.yaml changed after it started. Restart it to use the changes, unless you reloaded it since.`);
+        }
         return snapshot.ready && !app.config.issues().some((i) => i.severity === 'error') ? EXIT.ok : EXIT.usage;
       });
 
     case 'mcp': {
       if (sub === 'import') return importMcp(root, mode, io, rest[0], flags.workers === true);
       if (sub !== 'serve-stdio') return usage(io, 'mcp serve-stdio|import <file>');
-      const { relayStdio, serveStdio } = await import('@agento/mcp');
+      const { relayStdio, serveStdio } = await import('@oneagento/mcp');
       const paths = pathsFor(root);
       // stdout carries the MCP protocol here, so nothing else may be printed to it.
       const running = readServerInfo(paths);
@@ -373,7 +378,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
           io.err('agento: the agent could not start; run `agento doctor`');
           return EXIT.fatal;
         }
-        const { AUTH } = await import('@agento/auth');
+        const { AUTH } = await import('@oneagento/auth');
         await serveStdio(app.kernel.services, app.kernel.services.get(AUTH).console(), VERSION);
         return EXIT.ok;
       } catch (err) {
@@ -407,7 +412,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     case 'security':
       if (sub !== 'check') return usage(io, 'security check');
       return withApp(root, mode, io, async (app) => {
-        const { POSTURE } = await import('@agento/auth');
+        const { POSTURE } = await import('@oneagento/auth');
         const posture = app.kernel.services.get(POSTURE);
         const findings = posture.check();
         const accepted = new Set(posture.accepted());
@@ -432,6 +437,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
         else {
           for (const i of issues) io.out(`${i.severity === 'error' ? '✗' : '!'} ${formatIssue(i, { fix: true })}`);
           io.out(failed ? `Invalid: ${errors} error(s), ${issues.length - errors} warning(s).` : issues.length ? `Valid, with ${issues.length} warning(s).` : 'Valid.');
+          if (!failed) io.out('This is about the file. `agento doctor` also checks keys, plugins and prompt files.');
         }
         return failed ? EXIT.usage : EXIT.ok;
       });

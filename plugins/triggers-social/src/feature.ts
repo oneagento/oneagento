@@ -1,7 +1,7 @@
-import { CONFIG, SECRETS } from '@agento/config';
-import type { ConfigService, Feature } from '@agento/config';
-import { CHANNEL_WATCHERS } from '@agento/channels';
-import { INBOUND_SOURCE_TYPES, sourceDefs } from '@agento/triggers';
+import { CONFIG, SECRETS } from '@oneagento/config';
+import type { ConfigService, Feature } from '@oneagento/config';
+import { CHANNEL_WATCHERS } from '@oneagento/channels';
+import { INBOUND_SOURCE_TYPES, sourceDefs } from '@oneagento/triggers';
 import { instagramSource, redditSource, twitterSource, youtubeSource } from './sources.ts';
 import { WatchHub, watchSource } from './watch.ts';
 

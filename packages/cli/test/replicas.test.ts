@@ -2,18 +2,18 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { authFeature } from '@agento/auth';
-import { discordFeature } from '@agento/channel-discord';
-import { channelsFeature } from '@agento/channels';
-import { CLOCK, SECRETS } from '@agento/config';
-import type { Feature } from '@agento/config';
-import { ENGINE, HUB, engineFeature } from '@agento/engine';
-import { LLM, MODEL_CATALOG, ModelCatalog, registerLlmSchema } from '@agento/llm';
-import type { Gateway } from '@agento/llm';
-import { serverFeature } from '@agento/server';
-import { CONVERSATIONS } from '@agento/store';
-import { FakeLlm, operator, testDsn, testingPostgres } from '@agento/testkit';
-import { heartbeatFeature, triggersFeature } from '@agento/triggers';
+import { authFeature } from '@oneagento/auth';
+import { discordFeature } from '@oneagento/channel-discord';
+import { channelsFeature } from '@oneagento/channels';
+import { CLOCK, SECRETS } from '@oneagento/config';
+import type { Feature } from '@oneagento/config';
+import { ENGINE, HUB, engineFeature } from '@oneagento/engine';
+import { LLM, MODEL_CATALOG, ModelCatalog, registerLlmSchema } from '@oneagento/llm';
+import type { Gateway } from '@oneagento/llm';
+import { serverFeature } from '@oneagento/server';
+import { CONVERSATIONS } from '@oneagento/store';
+import { FakeLlm, operator, testDsn, testingPostgres } from '@oneagento/testkit';
+import { heartbeatFeature, triggersFeature } from '@oneagento/triggers';
 import { createApp } from '../src/index.ts';
 import type { App } from '../src/index.ts';
 import { FakeDiscord, until } from '../../channel-discord/test/fake-discord.ts';
@@ -76,7 +76,7 @@ describe.skipIf(!testingPostgres())('replicas on one Postgres (P8-03 step 4)', (
         'channels:\n  discord:\n    enabled: true\n    owner_ids: [100]\n    api_root: https://discord.test/api/v10',
         // On, but quiet all day: the check-ins never call the model here.
         'heartbeat:\n  enabled: true\n  quiet_hours: ["00:00-23:59"]',
-        ...(REDIS ? [`plugins: ["@agento/bus-redis"]\nredis:\n  url: "${REDIS}"\n  prefix: ${prefix}`] : []),
+        ...(REDIS ? [`plugins: ["@oneagento/bus-redis"]\nredis:\n  url: "${REDIS}"\n  prefix: ${prefix}`] : []),
       ].join('\n');
       const a = await replica(yaml, dc, new FakeLlm([{ text: 'answered by a' }]));
       const b = await replica(yaml, dc, new FakeLlm([{ text: 'answered by b' }, { text: 'b again' }]));

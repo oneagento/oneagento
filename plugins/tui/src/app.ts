@@ -2,7 +2,7 @@ import type { EventEmitter } from 'node:events';
 import { createElement as h, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Box, Text, useApp, useInput, useStdin, useWindowSize } from 'ink';
-import type { EngineEvent, Message, Session } from '@agento/contracts';
+import type { EngineEvent, Message, Session } from '@oneagento/contracts';
 import type { TuiClient } from './client.ts';
 import { menuFor, runSlash } from './commands.ts';
 import type { Controller, MenuEntry, ModalKind, PendingApproval } from './commands.ts';

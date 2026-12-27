@@ -1,8 +1,8 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { AgentIdentity } from '@agento/network';
-import { migrate, openDb } from '@agento/store';
-import { testDsn } from '@agento/testkit';
+import { AgentIdentity } from '@oneagento/network';
+import { migrate, openDb } from '@oneagento/store';
+import { testDsn } from '@oneagento/testkit';
 import {
   E2eChannel, E2eError, Ephemeral, PeerUrlError, SELF_CONNECT_CODE_MESSAGE, SELF_CONNECT_ID_MESSAGE, SELF_CONNECT_URL_MESSAGE, checkPeerUrl,
   e2eAcceptMessage, e2eRequestMessage, offerVerifies, parseOffer, sameEndpoint, sameHost, sessionKeys,

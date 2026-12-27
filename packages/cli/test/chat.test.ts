@@ -3,17 +3,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import type { Feature } from '@agento/config';
-import { EVENT_BUS, TOOLS, defineTool, engineFeature } from '@agento/engine';
-import type { AgentoPlugin } from '@agento/kernel';
-import { LLM, registerLlmSchema } from '@agento/llm';
-import type { Gateway } from '@agento/llm';
-import { CONVERSATIONS, MEDIA, MediaStore } from '@agento/store';
-import { FakeLlm } from '@agento/testkit';
-import type { ScriptStep } from '@agento/testkit';
-import { authFeature } from '@agento/auth';
-import { serverFeature } from '@agento/server';
-import { NOTIFICATIONS, NOTIFIER, notifierFeature, triggersFeature } from '@agento/triggers';
+import type { Feature } from '@oneagento/config';
+import { EVENT_BUS, TOOLS, defineTool, engineFeature } from '@oneagento/engine';
+import type { AgentoPlugin } from '@oneagento/kernel';
+import { LLM, registerLlmSchema } from '@oneagento/llm';
+import type { Gateway } from '@oneagento/llm';
+import { CONVERSATIONS, MEDIA, MediaStore } from '@oneagento/store';
+import { FakeLlm } from '@oneagento/testkit';
+import type { ScriptStep } from '@oneagento/testkit';
+import { authFeature } from '@oneagento/auth';
+import { serverFeature } from '@oneagento/server';
+import { NOTIFICATIONS, NOTIFIER, notifierFeature, triggersFeature } from '@oneagento/triggers';
 import { createApp, runChat, runTask } from '../src/index.ts';
 
 const ran: string[] = [];
@@ -222,7 +222,7 @@ describe('session logs, expiry and cleanup in the running app', () => {
     ran.length = 0;
     const llm = new FakeLlm([{ toolCalls: [{ name: 'run_command', args: { command: 'deploy --token hunter2-secret-token' } }] }, { text: 'Nobody approved, so I stopped.' }]);
     const dir = mkdtempSync(join(tmpdir(), 'agento-log-'));
-    const { FakeClock } = await import('@agento/testkit');
+    const { FakeClock } = await import('@oneagento/testkit');
     const clock = new FakeClock(Date.UTC(2026, 0, 1));
     const app = await createApp({
       root: join(dir, '.agento'), mode: 'desktop', env: { MY_TOKEN: 'hunter2-secret-token', AGENTO__ENGINE__APPROVAL_TTL_MINUTES: '1', AGENTO__PROVIDERS: '[{"id":"p","type":"openai","api_key":"${secret:MY_TOKEN}"}]' }, listen: false, logSink: () => undefined, clock,
@@ -230,7 +230,7 @@ describe('session logs, expiry and cleanup in the running app', () => {
     });
     await app.start();
     try {
-      const { ENGINE, HUB, APPROVALS } = await import('@agento/engine');
+      const { ENGINE, HUB, APPROVALS } = await import('@oneagento/engine');
       const { localOperator } = await import('../src/index.ts');
       const engine = app.kernel.services.get(ENGINE);
       const hub = app.kernel.services.get(HUB);

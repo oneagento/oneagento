@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { ToolSelector } from '@agento/contracts';
-import type { Session } from '@agento/contracts';
-import { AGENTS, HUB, TOOLS, computeToolView } from '@agento/engine';
-import type { ServiceContainer } from '@agento/kernel';
-import { CONVERSATIONS } from '@agento/store';
+import { ToolSelector } from '@oneagento/contracts';
+import type { Session } from '@oneagento/contracts';
+import { AGENTS, HUB, TOOLS, computeToolView } from '@oneagento/engine';
+import type { ServiceContainer } from '@oneagento/kernel';
+import { CONVERSATIONS } from '@oneagento/store';
 import type { RouteModule } from '../http.ts';
 import { SessionTool, ToolInfo } from '../schemas.ts';
 

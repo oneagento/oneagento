@@ -49,12 +49,12 @@ safety numbers. Used by P2P handshakes, A2A tokens, dynamic client registration,
 
 ## 5. P2P network (plugin, if D8 keeps it)
 
-`@agento/network-p2p`: handshake over the public listener (request/accept with Ed25519
+`@oneagento/network-p2p`: handshake over the public listener (request/accept with Ed25519
 signatures, signed team rosters), WebSocket peer channel, frame protocol with an explicit
 `v` field (accepts Python v1 frames), per-peer threads, untrusted-by-default peer turns,
-auto-reply limit configurable. WebRTC transport in the optional plugin `@agento/network-webrtc`
-(`node-datachannel`), which provides `P2P_RTC` to `@agento/p2p`; connection codes, signalled
-offers and pasted invites are in `@agento/p2p` (ADR 0027). Reachability providers as plugins: ngrok (`@ngrok/ngrok`), Cloudflare
+auto-reply limit configurable. WebRTC transport in the optional plugin `@oneagento/network-webrtc`
+(`node-datachannel`), which provides `P2P_RTC` to `@oneagento/p2p`; connection codes, signalled
+offers and pasted invites are in `@oneagento/p2p` (ADR 0027). Reachability providers as plugins: ngrok (`@ngrok/ngrok`), Cloudflare
 Tunnel, Tailscale Funnel, static public URL.
 
 ## 6. Unified "remote agent" view

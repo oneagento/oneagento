@@ -1,9 +1,9 @@
 import { createPrivateKey } from 'node:crypto';
 import { isAbsolute, resolve } from 'node:path';
-import { AgentIdentity } from '@agento/network';
-import { BLOBS, DB } from '@agento/store';
-import { importPython } from '@agento/migrate';
-import type { ImportReport, ImportTarget } from '@agento/migrate';
+import { AgentIdentity } from '@oneagento/network';
+import { BLOBS, DB } from '@oneagento/store';
+import { importPython } from '@oneagento/migrate';
+import type { ImportReport, ImportTarget } from '@oneagento/migrate';
 import type { App } from './app.ts';
 import { InstanceLockedError, acquireLock, pathsFor } from './instance.ts';
 import type { RunMode } from './instance.ts';
@@ -106,7 +106,7 @@ export async function migrateCommand(root: string, io: MigrateIo, sub: string | 
 }
 
 async function defaultAgent(app: App): Promise<string> {
-  const { AGENTS } = await import('@agento/engine');
+  const { AGENTS } = await import('@oneagento/engine');
   return app.kernel.services.has(AGENTS) ? app.kernel.services.get(AGENTS).defaultId : 'assistant';
 }
 
@@ -119,7 +119,7 @@ function workspaceDir(app: App, root: string): string | undefined {
 /** Memory records go through the Node memory store, embedded with this instance's model; `py_id` keeps a second run from adding them again. */
 async function memoryWriter(app: App): Promise<Pick<ImportTarget, 'saveMemory'>> {
   if (app.config.get('memory.enabled') === false) return {};
-  const { RAG, MEMORY_COLLECTION } = await import('@agento/memory');
+  const { RAG, MEMORY_COLLECTION } = await import('@oneagento/memory');
   if (!app.kernel.services.has(RAG)) return {};
   const rag = app.kernel.services.get(RAG);
   return {

@@ -1,5 +1,5 @@
-import { httpContext } from '@agento/auth';
-import type { ServiceContainer } from '@agento/kernel';
+import { httpContext } from '@oneagento/auth';
+import type { ServiceContainer } from '@oneagento/kernel';
 import type { RouteContext } from './http.ts';
 import { LIVE_CONNECTIONS } from './live.ts';
 

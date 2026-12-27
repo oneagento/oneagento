@@ -1,7 +1,7 @@
 /** Deferred loading (`tools.deferred`): what is always shown, what is listed, and what `load_tools` does. */
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import type { Message } from '@agento/contracts';
+import type { Message } from '@oneagento/contracts';
 import { ToolRegistry, catalogBlock, collectExposure, coreSet, defineTool, describeLoad, exposeTools } from '../src/index.ts';
 import type { LoadRequest, ToolDefinition } from '../src/index.ts';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FakeClock } from '@agento/testkit';
+import { FakeClock } from '@oneagento/testkit';
 import { Diagnostics, Kernel, ServiceContainer, Supervisor, createLogger, memoryLogger, orderPlugins, registryKind, silentLogger, token } from '../src/index.ts';
 import type { AgentoPlugin, ManagedService } from '../src/index.ts';
 

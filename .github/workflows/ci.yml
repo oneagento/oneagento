@@ -90,7 +90,7 @@ jobs:
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
-      # The scale seams: @agento/bus-redis runs its tests against this.
+      # The scale seams: @oneagento/bus-redis runs its tests against this.
       redis:
         image: redis:7-alpine
         ports: ['6379:6379']

@@ -111,5 +111,5 @@ interface ChannelManifest {
   instance lock, else operate on the store directly (spec 01 Q6). Single-instance lock on the
   data dir.
 - **CLI channel**: plain line mode with streaming, approvals prompt, slash commands.
-- **TUI** (P7-07, ADR 0026; optional `@agento/tui`, Ink): a client of the same WS/API (`agento tui [--connect URL]`),
+- **TUI** (P7-07, ADR 0026; optional `@oneagento/tui`, Ink): a client of the same WS/API (`agento tui [--connect URL]`),
   never a separate runtime (spec 01 note 6).

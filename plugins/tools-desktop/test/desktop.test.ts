@@ -3,13 +3,13 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AgentSpec, Session, systemClock } from '@agento/contracts';
-import type { ContentPart, ToolCallPart, TrustLevel } from '@agento/contracts';
-import { MemoryApprovalGate, ToolPipeline, ToolRegistry, computeToolView } from '@agento/engine';
-import { silentLogger } from '@agento/kernel';
-import { ConversationStore, LocalBlobStore, MediaStore, migrate, openDb } from '@agento/store';
-import { operator, testDsn } from '@agento/testkit';
-import { EgressGuard, Jail } from '@agento/tools-core';
+import { AgentSpec, Session, systemClock } from '@oneagento/contracts';
+import type { ContentPart, ToolCallPart, TrustLevel } from '@oneagento/contracts';
+import { MemoryApprovalGate, ToolPipeline, ToolRegistry, computeToolView } from '@oneagento/engine';
+import { silentLogger } from '@oneagento/kernel';
+import { ConversationStore, LocalBlobStore, MediaStore, migrate, openDb } from '@oneagento/store';
+import { operator, testDsn } from '@oneagento/testkit';
+import { EgressGuard, Jail } from '@oneagento/tools-core';
 import { desktopTools, osBackend, wavSeconds, which } from '../src/index.ts';
 import type { DesktopBackend, DesktopSettings, SpeechModel } from '../src/index.ts';
 

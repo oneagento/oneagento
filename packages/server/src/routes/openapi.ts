@@ -1,4 +1,4 @@
-import { CONFIG } from '@agento/config';
+import { CONFIG } from '@oneagento/config';
 import { API_DESCRIPTION, openApiDocument } from '../openapi.ts';
 import { notFound } from '../http.ts';
 import type { RouteModule } from '../http.ts';

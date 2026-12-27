@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { hasScope } from '@agento/contracts';
-import { defineTool, failure } from '@agento/engine';
-import type { ToolContext, ToolDefinition, ToolOutput } from '@agento/engine';
-import type { RunAs, Schedule } from '@agento/store';
+import { hasScope } from '@oneagento/contracts';
+import { defineTool, failure } from '@oneagento/engine';
+import type { ToolContext, ToolDefinition, ToolOutput } from '@oneagento/engine';
+import type { RunAs, Schedule } from '@oneagento/store';
 import { isoSeconds, localTime } from './rules.ts';
 import { ScheduleError } from './scheduler.ts';
 import type { Scheduler } from './scheduler.ts';

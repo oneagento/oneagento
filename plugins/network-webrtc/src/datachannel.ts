@@ -1,4 +1,4 @@
-import type { RtcChannel, RtcConnection } from '@agento/p2p';
+import type { RtcChannel, RtcConnection } from '@oneagento/p2p';
 
 /** The part of node-datachannel this plugin uses (its own types are larger). */
 export interface NdcDataChannel {
@@ -42,7 +42,7 @@ const GATHER_TIMEOUT_MS = 10_000;
 
 const text = (msg: string | Buffer | ArrayBuffer): string => (typeof msg === 'string' ? msg : Buffer.from(msg as ArrayBuffer).toString('utf8'));
 
-/** A node-datachannel data channel as `@agento/p2p` wants it; one native callback, many listeners. */
+/** A node-datachannel data channel as `@oneagento/p2p` wants it; one native callback, many listeners. */
 class Channel implements RtcChannel {
   private readonly dc: NdcDataChannel;
   private readonly messageFns: ((text: string) => void)[] = [];

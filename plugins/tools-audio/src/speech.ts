@@ -1,6 +1,6 @@
-import type { SpeechFormat } from '@agento/llm';
-import { AUDIO_EXTENSIONS, normalAudioMime } from '@agento/llm';
-import { toSpeechWav } from '@agento/tools-core';
+import type { SpeechFormat } from '@oneagento/llm';
+import { AUDIO_EXTENSIONS, normalAudioMime } from '@oneagento/llm';
+import { toSpeechWav } from '@oneagento/tools-core';
 
 /** The part of the gateway the audio tools need (tests pass a fake). */
 export interface SpeechService {

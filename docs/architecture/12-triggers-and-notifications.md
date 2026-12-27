@@ -43,7 +43,7 @@ Shipped default `enabled: false`. Sessions use `ephemeral_archive` policy with r
 
 Webhook (HMAC-verified, mounted on the public listener), file watch (chokidar), HTTP poll —
 in `triggers` core. Social sources (Discord, Telegram notify, Reddit, Twitter, YouTube,
-Instagram) in `@agento/triggers-social`, sharing chat clients per token. All inbound
+Instagram) in `@oneagento/triggers-social`, sharing chat clients per token. All inbound
 content is `data` parts with provenance, `trust: untrusted`, restricted tool scope (fixes the
 prompt-injection chain, spec 15 note 3). (Python's inbound package was dead code — this is a
 rebuild, decision D-INBOUND.)

@@ -65,7 +65,7 @@ that way (`kind: image`, `positions.image_gen`).
    - `n` above `max_images_per_call` is refused before any request.
    - The SDK path splits `n` into calls of the model's own size; Gemini makes one image per call.
 
-6. **`generate_image` is in an optional plugin, `@agento/tools-imagegen`.**
+6. **`generate_image` is in an optional plugin, `@oneagento/tools-imagegen`.**
    - It is offered only while an image model is configured. This is checked live through the
      tool's `when`, so adding a model at runtime makes the tool appear (TST-0669/0670).
      `agento doctor` says what to add when there is none.

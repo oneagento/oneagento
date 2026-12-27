@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ConfigImpact } from '@agento/contracts';
+import type { ConfigImpact } from '@oneagento/contracts';
 import { UNSAFE_KEY, parsePath } from './paths.ts';
 
 export type MutableBy = 'none' | 'operator' | 'agent_with_approval' | 'agent';

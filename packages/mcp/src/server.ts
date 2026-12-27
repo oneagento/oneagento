@@ -1,12 +1,12 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { CONFIG } from '@agento/config';
-import { hasScope, textOf } from '@agento/contracts';
-import type { EngineEvent, Principal, Session } from '@agento/contracts';
-import { AGENTS, ENGINE, HUB, INGRESS, TOOLS, computeToolView } from '@agento/engine';
-import type { Reply } from '@agento/engine';
-import type { ServiceContainer } from '@agento/kernel';
-import { CONVERSATIONS } from '@agento/store';
+import { CONFIG } from '@oneagento/config';
+import { hasScope, textOf } from '@oneagento/contracts';
+import type { EngineEvent, Principal, Session } from '@oneagento/contracts';
+import { AGENTS, ENGINE, HUB, INGRESS, TOOLS, computeToolView } from '@oneagento/engine';
+import type { Reply } from '@oneagento/engine';
+import type { ServiceContainer } from '@oneagento/kernel';
+import { CONVERSATIONS } from '@oneagento/store';
 import type { McpClientConfig } from './config.ts';
 
 /** Bindings made by MCP callers live under this surface name. */

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { OAuthClientProvider, OAuthDiscoveryState } from '@modelcontextprotocol/sdk/client/auth.js';
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js';
-import type { CredentialStore } from '@agento/store';
+import type { CredentialStore } from '@oneagento/store';
 
 /** Credential kind under which MCP OAuth records are kept, one per client id. */
 export const OAUTH_KIND = 'mcp_oauth';

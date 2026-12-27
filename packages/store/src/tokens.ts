@@ -1,4 +1,4 @@
-import { token } from '@agento/kernel';
+import { token } from '@oneagento/kernel';
 import type { BlobStore } from './blob.ts';
 import type { ConversationStore } from './conversation.ts';
 import type { CredentialStore } from './credentials.ts';

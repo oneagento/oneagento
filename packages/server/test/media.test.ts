@@ -1,8 +1,8 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { CONFIG, EnvSecretStore, MemorySecretStore, SECRETS, SecretResolver } from '@agento/config';
-import type { ConfigService, SecretStore } from '@agento/config';
-import { DIAGNOSTICS, Diagnostics, ServiceContainer } from '@agento/kernel';
+import { CONFIG, EnvSecretStore, MemorySecretStore, SECRETS, SecretResolver } from '@oneagento/config';
+import type { ConfigService, SecretStore } from '@oneagento/config';
+import { DIAGNOSTICS, Diagnostics, ServiceContainer } from '@oneagento/kernel';
 import { MEDIA_LINK_SECRET, MediaLinks } from '../src/media.ts';
 
 const NOW = 1_800_000_000_000;

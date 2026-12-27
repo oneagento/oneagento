@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigService, MemoryOverlayStore, SchemaRegistry, registerCoreSchema } from '@agento/config';
+import { ConfigService, MemoryOverlayStore, SchemaRegistry, registerCoreSchema } from '@oneagento/config';
 import { registerChannelsSchema } from '../src/feature.ts';
 
 function config(yaml = ''): ConfigService {

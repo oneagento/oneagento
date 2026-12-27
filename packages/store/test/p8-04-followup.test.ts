@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { testDsn } from '@agento/testkit';
-import { ConversationStore, PendingCalls, migrate, openDb } from '@agento/store';
-import type { Db } from '@agento/store';
-import { Principal } from '@agento/contracts';
+import { testDsn } from '@oneagento/testkit';
+import { ConversationStore, PendingCalls, migrate, openDb } from '@oneagento/store';
+import type { Db } from '@oneagento/store';
+import { Principal } from '@oneagento/contracts';
 
 const DAY = 86_400_000;
 

@@ -2,9 +2,9 @@ import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm, stat, write
 import { constants, existsSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { z } from 'zod';
-import { TOOL_ALIASES } from '@agento/contracts';
-import { defineTool } from '@agento/engine';
-import type { ToolContext, ToolDefinition } from '@agento/engine';
+import { TOOL_ALIASES } from '@oneagento/contracts';
+import { defineTool } from '@oneagento/engine';
+import type { ToolContext, ToolDefinition } from '@oneagento/engine';
 import { workspaceOpen } from './jail.ts';
 import type { Jail } from './jail.ts';
 import { PatternMatcher } from './pattern.ts';

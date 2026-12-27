@@ -1,4 +1,4 @@
-import { token } from '@agento/kernel';
+import { token } from '@oneagento/kernel';
 import type { A2aClientStore } from './clients.ts';
 import type { A2aOAuth } from './oauth.ts';
 

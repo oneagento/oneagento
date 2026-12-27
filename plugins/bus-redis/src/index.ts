@@ -1,4 +1,4 @@
-import type { Feature } from '@agento/config';
+import type { Feature } from '@oneagento/config';
 import { busRedisFeature } from './feature.ts';
 
 export * from './feature.ts';

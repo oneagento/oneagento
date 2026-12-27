@@ -25,10 +25,10 @@ root. `agento init` creates the layout; `run` in server mode creates missing pie
 
 ## 2. npm distribution
 
-- Package `agento` (bin `agento`), scope `@agento/*` for plugins (names reserved in Phase 0 —
+- Package `agento` (bin `agento`), scope `@oneagento/*` for plugins (names reserved in Phase 0 —
   N8). `engines.node >=22`.
 - `npx agento init && npx agento` for a first run; `npm i -g agento` for daily use.
-- Optional plugins: `agento plugin add @agento/network-webrtc` etc. Missing plugin referenced
+- Optional plugins: `agento plugin add @oneagento/network-webrtc` etc. Missing plugin referenced
   by config → diagnostic with this command.
 - Optional single-executable build (Node SEA) for the core distribution (stretch).
 
@@ -51,13 +51,13 @@ root. `agento init` creates the layout; `run` in server mode creates missing pie
 - pino JSON logs (UTC, correlation ids: request, session, turn), pretty in desktop mode;
   `logging:` config parsed (levels per subsystem, file rotation, retention).
 - `/health/live`, `/health/ready`, `/health` (Diagnostics detail), `/metrics` (Prometheus, for
-  `diagnostics:read`) and OpenTelemetry export through `@agento/otel` (GenAI semantic conventions for
+  `diagnostics:read`) and OpenTelemetry export through `@oneagento/otel` (GenAI semantic conventions for
   model/tool spans). Targets and alert rules: [16](16-service-targets.md); ADR 0032.
 - Debug capture (`agent.debug`) writes redacted request/response dumps; off by default.
 
 ## 5. Scale-out
 
-Built in P8-03 (ADR 0030): Postgres store, Redis bus + limiter + locks (`@agento/bus-redis`),
+Built in P8-03 (ADR 0030): Postgres store, Redis bus + limiter + locks (`@oneagento/bus-redis`),
 session leases for actor ownership, and singletons (heartbeat, housekeeping, polled sources, chat
 bots) on the locks. Several replicas need one Postgres and, for live events across them, Redis.
 Some state is still per replica. S3 blobs are still to come; until then,

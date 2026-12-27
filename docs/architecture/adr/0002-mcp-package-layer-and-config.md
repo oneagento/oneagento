@@ -11,7 +11,7 @@ extension point (client status now; the `/mcp` endpoint in P3-09 also needs `ENG
 
 ## Decisions
 
-1. **`@agento/mcp` is a layer-4 feature package**, beside `tools-core` and `server`. It may
+1. **`@oneagento/mcp` is a layer-4 feature package**, beside `tools-core` and `server`. It may
    depend on `server` (listed in `tools/layer-check` as an allowed same-layer edge); `server`
    must never depend on `mcp`. The engine stays unaware of MCP: it only sees tools.
 2. **One list for MCP servers and worker agents: `mcp.clients[]`**, with `kind: mcp | worker`.

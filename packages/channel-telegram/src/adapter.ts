@@ -1,8 +1,8 @@
-import { answerWithin, chunkText, escapeHtml, markdownToHtml } from '@agento/channels';
-import type { ChannelAction, ChannelAdapter, ChannelHandlers, ChannelInbound, ChannelManifest, DeliveryTarget, InboundFile, RenderIntent } from '@agento/channels';
-import { describeError } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
-import { kindOf } from '@agento/store';
+import { answerWithin, chunkText, escapeHtml, markdownToHtml } from '@oneagento/channels';
+import type { ChannelAction, ChannelAdapter, ChannelHandlers, ChannelInbound, ChannelManifest, DeliveryTarget, InboundFile, RenderIntent } from '@oneagento/channels';
+import { describeError } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
+import { kindOf } from '@oneagento/store';
 import { TelegramError } from './api.ts';
 import type { TelegramApi, TgFileRef, TgMessage, TgUpdate, TgUser } from './api.ts';
 

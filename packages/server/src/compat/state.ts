@@ -1,7 +1,7 @@
-import { CONFIG } from '@agento/config';
-import type { Principal, Session } from '@agento/contracts';
-import { AGENTS, TOOLS, computeToolView } from '@agento/engine';
-import type { ServiceContainer } from '@agento/kernel';
+import { CONFIG } from '@oneagento/config';
+import type { Principal, Session } from '@oneagento/contracts';
+import { AGENTS, TOOLS, computeToolView } from '@oneagento/engine';
+import type { ServiceContainer } from '@oneagento/kernel';
 
 /** Web-app conversations are bound to the tab's channel id under this surface. */
 export const WEB_SURFACE = 'web';

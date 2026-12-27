@@ -6,8 +6,8 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { describeError } from '@agento/kernel';
-import type { FixHint, Logger, ManagedService } from '@agento/kernel';
+import { describeError } from '@oneagento/kernel';
+import type { FixHint, Logger, ManagedService } from '@oneagento/kernel';
 import type { ToolAnnotations } from './classify.ts';
 import type { McpClientConfig } from './config.ts';
 import type { StoredOAuthProvider } from './oauth.ts';

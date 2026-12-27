@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { LOGS } from '@agento/kernel';
-import type { LogRecord } from '@agento/kernel';
+import { LOGS } from '@oneagento/kernel';
+import type { LogRecord } from '@oneagento/kernel';
 import { HttpProblem, notFound } from '../http.ts';
 import type { RouteModule } from '../http.ts';
 import { LogFile, LogRecord as LogRecordSchema } from '../schemas.ts';

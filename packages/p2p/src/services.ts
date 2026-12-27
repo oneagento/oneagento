@@ -1,4 +1,4 @@
-import { token } from '@agento/kernel';
+import { token } from '@oneagento/kernel';
 import type { PeerConversations } from './conversations.ts';
 import type { P2pNetwork } from './network.ts';
 import type { P2pStore } from './store.ts';

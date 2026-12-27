@@ -1,9 +1,9 @@
-import { chainOf, channelConfigured, postureBlocking } from '@agento/auth';
-import type { PostureRule } from '@agento/auth';
-import { CONFIG, SECRETS } from '@agento/config';
-import type { ConfigService, SecretResolver } from '@agento/config';
-import { LOCKS, Singleton, describeError } from '@agento/kernel';
-import type { FixHint, PluginContext } from '@agento/kernel';
+import { chainOf, channelConfigured, postureBlocking } from '@oneagento/auth';
+import type { PostureRule } from '@oneagento/auth';
+import { CONFIG, SECRETS } from '@oneagento/config';
+import type { ConfigService, SecretResolver } from '@oneagento/config';
+import { LOCKS, Singleton, describeError } from '@oneagento/kernel';
+import type { FixHint, PluginContext } from '@oneagento/kernel';
 import { CommandRouter } from './commands.ts';
 import { channelSettings, hostDeps } from './feature.ts';
 import type { ChatChannelConfig } from './feature.ts';

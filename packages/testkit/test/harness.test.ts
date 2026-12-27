@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LlmError, toolCallsOf } from '@agento/contracts';
-import type { Message } from '@agento/contracts';
+import { LlmError, toolCallsOf } from '@oneagento/contracts';
+import type { Message } from '@oneagento/contracts';
 import { FakeClock, FakeLlm, assistantMessage, toolMessage, userMessage } from '../src/index.ts';
 
 /** Smallest possible agent loop: proves the harness can drive a multi-step conversation. */
@@ -81,7 +81,7 @@ describe('clocks and cancellation', () => {
     const controller = new AbortController();
     controller.abort(new Error('stop'));
     await expect(new FakeClock(0).sleep(1000, controller.signal)).rejects.toThrow('stop');
-    const { systemClock } = await import('@agento/contracts');
+    const { systemClock } = await import('@oneagento/contracts');
     await expect(systemClock.sleep(60_000, controller.signal)).rejects.toThrow('stop');
   });
 });

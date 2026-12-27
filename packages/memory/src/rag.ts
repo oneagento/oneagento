@@ -1,7 +1,7 @@
-import type { Clock, EmbedResult, EmbeddingIdentity, LlmGateway, ModelRef } from '@agento/contracts';
-import { describeError } from '@agento/kernel';
-import type { Logger } from '@agento/kernel';
-import type { CollectionStamp, Meta, StoredRecord, VectorStore, Where } from '@agento/store';
+import type { Clock, EmbedResult, EmbeddingIdentity, LlmGateway, ModelRef } from '@oneagento/contracts';
+import { describeError } from '@oneagento/kernel';
+import type { Logger } from '@oneagento/kernel';
+import type { CollectionStamp, Meta, StoredRecord, VectorStore, Where } from '@oneagento/store';
 import { chunkText } from './chunker.ts';
 import type { Chunk } from './chunker.ts';
 import { chunkId } from './ids.ts';

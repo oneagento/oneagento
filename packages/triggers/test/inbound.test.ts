@@ -3,12 +3,12 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeClock, testDsn } from '@agento/testkit';
-import { silentLogger } from '@agento/kernel';
-import { Principal } from '@agento/contracts';
-import type { SessionCommand } from '@agento/contracts';
-import { ConversationStore, InboundStateStore, migrate, openDb } from '@agento/store';
-import type { Db } from '@agento/store';
+import { FakeClock, testDsn } from '@oneagento/testkit';
+import { silentLogger } from '@oneagento/kernel';
+import { Principal } from '@oneagento/contracts';
+import type { SessionCommand } from '@oneagento/contracts';
+import { ConversationStore, InboundStateStore, migrate, openDb } from '@oneagento/store';
+import type { Db } from '@oneagento/store';
 import { Inbound, SourceRunner, diffValues, fileWatchSource, httpPollSource, signatureValid, webhookEvent } from '../src/inbound.ts';
 import type { SourceContext, SourceDef } from '../src/inbound.ts';
 
