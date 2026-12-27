@@ -32,6 +32,8 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 - `skills/oneagento-config`: a skill for Claude Code that sets up, changes and repairs the configuration of your agent. It
   brings ten ready-made agents, for example for Telegram, company policies, a website, research and uptime. See
   `skills/README.md`.
+- `agento eval` ends after a case runs out of time while a helper agent works; before, it stayed open. The
+  report says which tools were called until then.
 
 ### What it can do
 

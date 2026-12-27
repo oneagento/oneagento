@@ -36,7 +36,7 @@ const short = (v: unknown) => { const t = typeof v === 'string' ? v : JSON.strin
 export function score(c: EvalCase, t: Trajectory, read: (path: string) => string | undefined, judged?: Judgement): string[] {
   const e = c.expect;
   const out: string[] = [];
-  if (t.status === 'timeout') out.push(`it was not done after ${c.timeout_s} s`);
+  if (t.status === 'timeout') out.push(`it was not done after ${c.timeout_s} s${t.tools.length ? ` (called so far: ${t.tools.map((u) => u.name).join(', ')})` : ''}`);
   else if (e.status !== 'any' && t.status !== e.status) out.push(`it ended with '${t.status}', expected '${e.status}': ${t.status === 'error' ? t.answer.slice(0, 600) : short(t.answer)}`);
   const used = (w: { name: string; args: object }) => `${w.name}${Object.keys(w.args).length ? ` with ${short(w.args)}` : ''}`;
   for (const w of e.tools.called) if (!t.tools.some((u) => u.name === w.name && sameArgs(w.args, u.args))) out.push(`${used(w)} was not called (called: ${t.tools.map((u) => u.name).join(', ') || 'nothing'})`);

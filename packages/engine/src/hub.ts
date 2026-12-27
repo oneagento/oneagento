@@ -911,6 +911,11 @@ export class SessionHub {
     return { crashedTurns, resumedSessions: resumed, staleCommands: stale };
   }
 
+  /** Stopping or stopped: nothing runs here any more. */
+  get stopped(): boolean {
+    return this.stopping;
+  }
+
   /** Cancels running turns and waits for sessions to settle. Queued commands stay stored for the next start. */
   async stop(): Promise<void> {
     this.stopping = true;

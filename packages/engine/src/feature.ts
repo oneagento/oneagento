@@ -162,12 +162,13 @@ export class Engine {
       // Suspended only on sub-agents: their reports resume the turn, so wait for that (up to an hour).
       const deadline = Date.now() + 3_600_000;
       for (;;) {
-        const last = seen.findLast(isEnd);
-        if (!(last?.type === 'turn.completed' && last.payload.suspended && this.waitingOnAgents && (await this.waitingOnAgents(sessionId)) && Date.now() < deadline)) break;
         const count = seen.length;
+        const last = seen.findLast(isEnd);
+        // Once the engine stops, no report arrives any more: the turn goes on at the next start, for nobody who waits here.
+        if (this.hub.stopped || !(last?.type === 'turn.completed' && last.payload.suspended && this.waitingOnAgents && (await this.waitingOnAgents(sessionId)) && Date.now() < deadline)) break;
         await new Promise<void>((resolve) => {
           const check = setInterval(() => {
-            if (seen.slice(count).some(isEnd) || Date.now() >= deadline) {
+            if (seen.slice(count).some(isEnd) || this.hub.stopped || Date.now() >= deadline) {
               clearInterval(check);
               resolve();
             }

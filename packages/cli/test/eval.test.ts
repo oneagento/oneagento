@@ -1,4 +1,5 @@
 /** The eval harness itself, with a scripted model: what passes, and that what should fail does (P8-05 part 4, ISS-046). */
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,7 +10,7 @@ import type { ChatRequest } from '@agento/contracts';
 import { engineFeature } from '@agento/engine';
 import { memoryFeature } from '@agento/memory';
 import { toolsCoreFeature } from '@agento/tools-core';
-import { FakeLlm } from '@agento/testkit';
+import { FakeLlm, FaultModelServer } from '@agento/testkit';
 import type { ScriptStep } from '@agento/testkit';
 import { createApp, main } from '../src/index.ts';
 import type { App } from '../src/index.ts';
@@ -195,6 +196,27 @@ describe('agento eval', () => {
     expect(await go('b')).toBe(1);
     expect(out.join('\n')).toMatch(/\? b +0\/0 [\s\S]*never judged: b\.$/);
   });
+
+  it('ends when a case runs out of time while a helper agent works, and says how far it came', async () => {
+    const model = new FaultModelServer((q) => (JSON.stringify(q.messages).includes('exactly one task') ? { do: 'hang' } : { do: 'answer', toolCalls: [{ name: 'spawn_agent', args: { task: 'look', agent: 'helper' } }] }));
+    const url = await model.listen();
+    const root = join(tmp(), '.agento');
+    mkdirSync(root);
+    writeFileSync(join(root, 'agento.yaml'), `providers: [{id: p, type: openai-compatible, base_url: "${url}", api_key: k}]\nmodels: [{id: m, provider: p, model: x}]\npositions: {agent: m}\nagents: {catalog: [{id: assistant, sub_agents: {allowed: true, specs: [helper]}}, {id: helper, description: Helps, instruction: Help.}]}\n`);
+    // The program itself: whatever still runs after the report keeps it from ending.
+    const bin = fileURLToPath(new URL('../bin/agento.mjs', import.meta.url));
+    const child = spawn(process.execPath, [bin, 'eval', dataset('cases: [{id: slow, messages: [go], timeout_s: 3, expect: {tools: {called: [spawn_agent]}}}]'), '--home', root], { env: { PATH: process.env.PATH ?? '' } });
+    let out = '';
+    for (const stream of [child.stdout, child.stderr]) stream.on('data', (d) => void (out += String(d)));
+    const ended = await new Promise<number | string | null>((resolve) => {
+      const give = setTimeout(() => child.kill('SIGKILL'), 45_000);
+      child.on('exit', (code, signal) => { clearTimeout(give); resolve(signal ?? code); });
+    });
+    await model.close();
+    expect(out).toContain('it was not done after 3 s (called so far: spawn_agent)');
+    expect(out).not.toContain('spawn_agent was not called');
+    expect(ended).toBe(1);
+  }, 60_000);
 
   it('writes JSON and JUnit, uses the cases of the instance, and explains wrong input', async () => {
     const report = join(tmp(), 'r.xml');

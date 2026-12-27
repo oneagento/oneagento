@@ -84,8 +84,11 @@ export async function runCase(subject: Subject, c: EvalCase, run: number, opts: 
     await s.tryGet(KNOWLEDGE)?.syncAll();
     s.get(EVENT_BUS).subscribeAll((e) => void events.push(e));
     const { status, answer, reason, sessions } = await converse(app, c);
+    const conversations = s.get(CONVERSATIONS);
+    // Out of time: the conversation it was still busy with belongs to the report too.
+    if (status === 'timeout') for (const id of new Set(events.map((e) => e.sessionId))) if (!sessions.includes(id) && !(await conversations.getSession(id))?.parentId) sessions.push(id);
     const messages: Message[] = [];
-    for (const id of sessions) messages.push(...(await s.get(CONVERSATIONS).loadMessages(id)));
+    for (const id of sessions) messages.push(...(await conversations.loadMessages(id)));
     const trajectory: Trajectory = { status, answer, ...(reason ? { reason } : {}), ...digest(messages, events), ms: Date.now() - started };
     if (c.expect.status === 'ok' && providerFailed(trajectory)) return { id: c.id, run, passed: false, unjudged: true, problems: [`the provider failed (${reason}): ${answer.slice(0, 600)}`], trajectory };
     let judged: Judgement | undefined;
