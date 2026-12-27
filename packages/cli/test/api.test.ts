@@ -306,10 +306,10 @@ describe('escalation (#11)', () => {
   it('switches to the escalate_to agent from the next turn, without approval when the target is capped at mid', async () => {
     await boot(CATALOG, [{ toolCalls: [{ name: 'escalate_tier', args: { reason: 'need more' } }] }, { text: 'staged' }, { text: 'now as helper' }]);
     const sid = (await call('POST', '/api/v2/messages', { body: { text: 'help', wait: true } })).json.sessionId as string;
-    expect(offered(0)).toEqual(['escalate_tier', 'get_current_time']);
+    expect(offered(0)).toEqual(['about_myself', 'escalate_tier', 'get_current_time']);
     expect(JSON.stringify((await call('GET', `/api/v2/sessions/${sid}/messages`)).json)).toContain("Escalation to 'helper' is staged");
     // The switch happens after this turn, not in it.
-    expect(offered(1)).toEqual(['escalate_tier', 'get_current_time']);
+    expect(offered(1)).toEqual(['about_myself', 'escalate_tier', 'get_current_time']);
     await call('POST', `/api/v2/sessions/${sid}/messages`, { body: { text: 'again', wait: true } });
     expect((await call('GET', `/api/v2/sessions/${sid}`)).json.agent).toBe('helper');
     const events = (await call('GET', `/api/v2/sessions/${sid}/events`)).json.events as { type: string; payload: Record<string, unknown> }[];
@@ -321,7 +321,7 @@ describe('escalation (#11)', () => {
     await boot('agents:\n  default: reader\n  catalog:\n    - {id: reader, tools: {names: [escalate_tier]}, escalate_to: helper}\n    - {id: helper, tools: {max_criticality: mid}}\n', [{ toolCalls: [{ name: 'escalate_tier', args: {} }] }, { text: 'staged' }, { text: 'now as helper' }]);
     const sid = (await call('POST', '/api/v2/messages', { body: { text: 'help', wait: true } })).json.sessionId as string;
     await call('POST', `/api/v2/sessions/${sid}/messages`, { body: { text: 'again', wait: true } });
-    expect([offered(0), offered(1), offered(2)]).toEqual([['escalate_tier'], ['escalate_tier'], ['get_current_time']]);
+    expect([offered(0), offered(1), offered(2)]).toEqual([['escalate_tier'], ['escalate_tier'], ['about_myself', 'get_current_time']]);
   });
 
   // TST-0182
@@ -3535,10 +3535,10 @@ describe('g3 engine and tools fixes (P8-04)', () => {
     const first = (await call('POST', '/api/v2/messages', { body: { text: 'what time is it?', wait: true } })).json;
     expect(first.status).toBe('ok');
     const names = (i: number) => (llm.requests[i]?.tools ?? []).map((t) => t.name).sort();
-    expect(names(0)).toEqual(['deploy', 'get_current_time', 'load_skill']);
+    expect(names(0)).toEqual(['about_myself', 'deploy', 'get_current_time', 'load_skill']);
     expect(names(1)).toEqual(['get_current_time', 'load_skill']);
     await call('POST', `/api/v2/sessions/${first.sessionId}/messages`, { body: { text: 'something else', wait: true } });
-    expect(names(2)).toEqual(['deploy', 'get_current_time', 'load_skill']);
+    expect(names(2)).toEqual(['about_myself', 'deploy', 'get_current_time', 'load_skill']);
   });
 });
 

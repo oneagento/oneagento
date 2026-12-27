@@ -1,6 +1,6 @@
 import { CLOCK, CONFIG } from '@oneagento/config';
 import { AUTH } from '@oneagento/auth';
-import { ENGINE, EVENT_BUS, HUB, INGRESS, PROMPT_SECTIONS, TOOLS } from '@oneagento/engine';
+import { ABILITIES, ENGINE, EVENT_BUS, HUB, INGRESS, PROMPT_SECTIONS, TOOLS } from '@oneagento/engine';
 import { NOTIFIER } from '@oneagento/triggers';
 import type { Feature } from '@oneagento/config';
 import { POSTURE_RULES } from '@oneagento/auth';
@@ -67,6 +67,11 @@ export function p2pFeature(options: Pick<P2pNetworkOptions, 'dialDelaysMs' | 're
           eraseSession: async (sessionId) => (s.has(DB) ? s.get(P2P_STORE).forgetSession(sessionId) : 0),
         });
         ctx.register(POSTURE_RULES, 'p2p', p2pPosture);
+        ctx.register(ABILITIES, 'p2p', {
+          title: 'Direct links to other agents (P2P)', about: 'an encrypted conversation with an agent of someone you know, without a service in between.',
+          state: () => ({ on: p2pSettings(s.get(CONFIG)).enabled }),
+          setup: 'set network.p2p.enabled: true and network.p2p.public_url; the guide "Connect agents to each other" has the steps.',
+        });
         ctx.register(PROMPT_SECTIONS, 'p2p', { surface: P2P_SURFACE, text: P2P_PROMPT });
         // The peer socket, on the operator listener and the public one; checked before upgrading.
         ctx.register(WS_UPGRADES, 'p2p', {

@@ -91,7 +91,7 @@ describe('agento task', () => {
       expect(out).toEqual(['It is morning.']);
       const toolResult = llm.requests[1]?.messages.at(-1)?.parts[0];
       expect(toolResult?.type === 'tool_result' && toolResult.content[0]?.type === 'text' && toolResult.content[0].text).toMatch(/^Local : .*\nUTC {3}: \d{4}-/);
-      expect(llm.requests[0]?.tools?.map((t) => t.name)).toEqual(['get_current_time', 'run_command']);
+      expect(llm.requests[0]?.tools?.map((t) => t.name)).toEqual(['about_myself', 'get_current_time', 'run_command']);
     } finally {
       await app.stop();
     }

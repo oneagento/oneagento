@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { CONFIG, meta } from '@oneagento/config';
 import type { Feature, SchemaRegistry } from '@oneagento/config';
 import { hasScope } from '@oneagento/contracts';
-import { AGENTS, TOOLS, TURN_STAGES } from '@oneagento/engine';
+import { ABILITIES, AGENTS, TOOLS, TURN_STAGES } from '@oneagento/engine';
 import { token } from '@oneagento/kernel';
 import type { ServiceContainer } from '@oneagento/kernel';
 import { HTTP_ROUTES, HttpProblem } from '@oneagento/server';
@@ -92,6 +92,16 @@ export function skillsFeature(options: { baseDir?: string } = {}): Feature {
             return { enabled: k.enabled, dirs: k.skills_dirs, alwaysInject: k.always_inject, promptTrigger: k.prompt_skill_trigger };
           },
         }));
+        ctx.register(ABILITIES, 'skills', {
+          title: 'Skills', about: 'written instructions for a kind of work, which you load when they fit.',
+          state: () => { const names = s.tryGet(SKILLS)?.all().map((x) => x.name) ?? []; return { on: names.length > 0, ...(names.length ? { detail: `Installed: ${names.join(', ')}.` } : {}) }; },
+          setup: 'put a folder skills/<name>/SKILL.md, with name and description at its top, next to the settings file. No restart is needed.',
+        });
+        ctx.register(ABILITIES, 'self-config', {
+          title: 'Changing your own settings', about: 'you switch models, turn tools on or add MCP servers when the owner asks, and ask for a yes each time.',
+          state: ({ session }) => ({ on: s.get(CONFIG).get<boolean>('skills.self_config_enabled') || selfConfigSessions.has(session.id) }),
+          setup: 'set skills.self_config_enabled: true. Text from outside could then try to talk you into a change, which is why it is off.',
+        });
         ctx.register(TURN_STAGES, 'skills', skillsStage(() => s.tryGet(SKILLS)));
         ctx.register(HTTP_ROUTES, 'skills-compat-v1', (router, c) => {
           if (c.get(CONFIG).get<boolean>('server.compat_v1') === false) return;

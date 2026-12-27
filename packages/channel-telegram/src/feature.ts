@@ -130,6 +130,7 @@ export function telegramFeature(options: { fetch?: typeof fetch; offForRun?: str
           ...(options.offForRun ? { offForRun: options.offForRun } : {}),
           ...(options.stopBudgetMs ? { stopBudgetMs: options.stopBudgetMs } : {}),
           ...(options.startRetry ? { startRetry: options.startRetry } : {}),
+          setup: '1. Make a bot with @BotFather in Telegram. 2. Store its token: `agento secrets set TELEGRAM_BOT_TOKEN`. 3. Set channels.telegram: { enabled: true, unknown_chat_reply: hint }. 4. Start `agento run` and write to the bot: it answers with the id of the chat. 5. Put that id into channels.telegram.allowed_chat_ids and restart. Everyone on that list speaks as the owner.',
           token: telegramToken,
           tokenFix: TOKEN_FIX,
           restartKey: (c) => [c.api_root, c.mode, c.mode === 'webhook' ? webhookUrl(s.get(CONFIG), c) : ''].join('\n'),

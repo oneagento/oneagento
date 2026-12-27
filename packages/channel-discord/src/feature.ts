@@ -77,6 +77,7 @@ export function discordFeature(options: { fetch?: typeof fetch; backoffMs?: () =
           ...IDENTITY,
           ...(options.offForRun ? { offForRun: options.offForRun } : {}),
           ...(options.startRetry ? { startRetry: options.startRetry } : {}),
+          setup: '1. Make an application with a bot in the Discord developer portal, and turn on its Message Content Intent. 2. Store its token: `agento secrets set DISCORD_BOT_TOKEN`. 3. Set channels.discord: { enabled: true, owner_ids: ["<your Discord user id>"] }. 4. Start `agento run`. Everyone on that list speaks as the owner.',
           token: discordToken,
           tokenFix: TOKEN_FIX,
           restartKey: (c) => c.api_root,

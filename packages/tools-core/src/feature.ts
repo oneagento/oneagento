@@ -6,7 +6,8 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { CONFIG, meta } from '@oneagento/config';
 import type { Feature } from '@oneagento/config';
-import { AGENTS, EVENT_BUS, TOOLS } from '@oneagento/engine';
+import { ABILITIES, AGENTS, EVENT_BUS, TOOLS } from '@oneagento/engine';
+import { knowledgeAbility, memoryAbility } from './abilities.ts';
 import { POSTURE_RULES } from '@oneagento/auth';
 import { hostAccessRule } from './posture.ts';
 import { describeError, token } from '@oneagento/kernel';
@@ -127,6 +128,19 @@ export function toolsCoreFeature(options: ToolsCoreOptions): Feature {
       setup(ctx) {
         let shared: { jail: Jail; sessions: ShellSessions } | undefined;
         ctx.services.provideValue(WORKSPACE, { jail: (who) => shared?.sessions.jail(who), cwd: (id, who) => shared?.sessions.current(id, who).cwd });
+        ctx.register(ABILITIES, 'memory', memoryAbility(ctx.services));
+        ctx.register(ABILITIES, 'knowledge', knowledgeAbility(ctx.services));
+        const setting = (path: string) => ctx.services.get(CONFIG).get<boolean | undefined>(path) !== false;
+        ctx.register(ABILITIES, 'files', {
+          title: 'Files', about: 'you read, write, search and organise files in the workspace.', tools: ['read_file', 'write_file'],
+          state: () => ({ on: setting('file_ops_tools.enabled'), detail: `Folders: ${shared?.jail.roots.join(', ') || 'no limit'}.` }),
+          setup: 'set file_ops_tools.enabled: true; workspace.roots lists the folders.',
+        });
+        ctx.register(ABILITIES, 'commands', {
+          title: 'Commands', about: 'you run programs and scripts on this computer; commands that do more than look ask the owner first.', tools: ['run_command'],
+          state: () => ({ on: setting('command_tools.enabled') }),
+          setup: 'set command_tools.enabled: true.',
+        });
         ctx.register(POSTURE_RULES, 'tools-core-host-access', hostAccessRule(() => ctx.services.tryGet(AGENTS)));
         ctx.onStart(() => {
           const config = ctx.services.get(CONFIG);

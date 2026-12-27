@@ -33,7 +33,7 @@ import { heartbeatFeature, inboundFeature, notifierFeature, triggersFeature } fr
 import { acquireLock, ensureAdminToken, ensureLayout, pathsFor, readIfExists } from './instance.ts';
 import type { InstancePaths, RunMode } from './instance.ts';
 import { writeServerInfo } from './remote.ts';
-import { OPTIONAL_PLUGINS, loadPlugins, pluginSpecs } from './plugins.ts';
+import { OPTIONAL_PLUGINS, loadPlugins, optionalPluginAbilities, pluginSpecs } from './plugins.ts';
 import type { LoadedPlugin } from './plugins.ts';
 
 export const PATHS = token<InstancePaths>('paths');
@@ -178,6 +178,8 @@ export async function createApp(opts: AppOptions): Promise<App> {
       Object.assign(p, { status: 'invalid', error: `its settings could not be registered: ${describeError(err)}` });
     }
   }
+
+  features.push(optionalPluginAbilities(plugins));
 
   // Boot keys (storage, logging, server) come from the file side only.
   const bootConfig = buildConfig(registry, sources()).config;

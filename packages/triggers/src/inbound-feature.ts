@@ -3,7 +3,7 @@ import { CLOCK, CONFIG, SECRETS, meta } from '@oneagento/config';
 import type { ConfigService, Feature, SchemaRegistry } from '@oneagento/config';
 import { AUTH } from '@oneagento/auth';
 import { Principal as PrincipalSchema, hasScope } from '@oneagento/contracts';
-import { AGENTS, HUB } from '@oneagento/engine';
+import { ABILITIES, AGENTS, HUB } from '@oneagento/engine';
 import { LOCKS, Singleton, token } from '@oneagento/kernel';
 import type { ServiceContainer } from '@oneagento/kernel';
 import { HTTP_ROUTES, HttpProblem } from '@oneagento/server';
@@ -164,6 +164,15 @@ export function inboundFeature(options: { baseDir?: string; fetch?: typeof fetch
             else ctx.diagnostics.ok('running');
           },
         }));
+        ctx.register(ABILITIES, 'inbound', {
+          title: 'Events from other systems', about: 'something elsewhere starts you: a signed webhook (GitHub and others), a file that changes, or a web address that is looked at regularly.',
+          state: () => {
+            const n = s.get(CONFIG).get<{ enabled: boolean }>('notifications');
+            const names = n.enabled ? sourceDefs(s.get(CONFIG)).map((d) => `${d.name} (${d.type})`) : [];
+            return { on: names.length > 0, ...(names.length ? { detail: `Sources: ${names.join(', ')}.` } : {}) };
+          },
+          setup: 'set notifications: { enabled: true, sources: [{ name: github, type: webhook, secret: "${secret:HOOK_SECRET}", instructions: <what to do> }] }; other types are file_watch and http_poll.',
+        });
         ctx.register(HTTP_ROUTES, 'inbound', webhookRoutes);
         ctx.register(HTTP_ROUTES, 'inbound-compat-v1', (router, c) => {
           if (c.get(CONFIG).get<boolean>('server.compat_v1') === false) return;

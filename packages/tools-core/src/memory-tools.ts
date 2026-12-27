@@ -80,7 +80,7 @@ export function memoryTools(memory: () => MemoryService | undefined, store: () =
     }) as ToolDefinition,
     defineTool({
       name: 'history_search',
-      description: 'Search the words of this user\'s past conversations (exact wording, unlike memory_search). Returns matching messages with when and in which conversation they were said.',
+      description: 'Search the words of this user\'s past conversations (exact wording, unlike memory_search). They are all stored, so this also finds what was never saved as a fact. Returns matching messages with when and in which conversation they were said.',
       input: z.object({ query: z.string().min(1), limit: z.number().int().min(1).max(50).default(10) }),
       meta: { group: 'memory', modes: ['r'], criticality: 'low', permission: 'auto', idempotent: true },
       execute: async ({ query, limit }, ctx) => {

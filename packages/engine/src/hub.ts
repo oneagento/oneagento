@@ -38,6 +38,7 @@ export interface HubDeps {
   /** Deferred tool loading (`tools.deferred`); off when absent. */
   deferred?: () => DeferredSettings;
   capabilities?: TurnDeps['capabilities'];
+  abilities?: TurnDeps['abilities'];
   timezone?: TurnDeps['timezone'];
   onInstruction?: TurnDeps['onInstruction'];
   promptSections?: TurnDeps['promptSections'];
@@ -305,8 +306,8 @@ class SessionActor {
   }
 
   private turnDeps(): TurnDeps {
-    const { llm, store, events, registry, pipeline, pending, clock, logger, capabilities, timezone, onInstruction, promptSections, context, recall, tracer } = this.deps;
-    return { llm, store, events, registry, pipeline, pending, clock, logger, capabilities, timezone, onInstruction, promptSections, context, recall, tracer, stages: () => this.stages(), inject: this.inject };
+    const { llm, store, events, registry, pipeline, pending, clock, logger, capabilities, abilities, timezone, onInstruction, promptSections, context, recall, tracer } = this.deps;
+    return { llm, store, events, registry, pipeline, pending, clock, logger, capabilities, abilities, timezone, onInstruction, promptSections, context, recall, tracer, stages: () => this.stages(), inject: this.inject };
   }
 
   private stages(): readonly NamedStage[] {

@@ -2,6 +2,7 @@ import { chainOf, channelConfigured, postureBlocking } from '@oneagento/auth';
 import type { PostureRule } from '@oneagento/auth';
 import { CONFIG, SECRETS } from '@oneagento/config';
 import type { ConfigService, SecretResolver } from '@oneagento/config';
+import { ABILITIES } from '@oneagento/engine';
 import { LOCKS, Singleton, describeError } from '@oneagento/kernel';
 import type { FixHint, PluginContext } from '@oneagento/kernel';
 import { CommandRouter } from './commands.ts';
@@ -26,6 +27,8 @@ export interface ChannelRunnerSpec<C extends RunnableChannelConfig, A extends Ch
   /** For log lines: "Telegram bot". */
   title: string;
   settings(config: ConfigService): C;
+  /** How the owner sets the bot up, step by step (the agent tells it when asked). */
+  setup: string;
   /** Ids the channel's own list allows (chats or senders; `all` = anyone). */
   allowed(c: C): string[];
   /** Where the list lives, for the fix hint. */
@@ -93,6 +96,14 @@ export function runChannel<C extends RunnableChannelConfig, A extends ChannelAda
   const isBlocked = () => postureBlocking(s, spec.type, { rule: ownRule }).length > 0;
   // CLI-151/152: a missing token skips the bot with a warning; everything else starts normally.
   const noToken = (problem: string | undefined) => ctx.diagnostics.degraded(`${problem ?? 'no bot token'}: the ${spec.title} is skipped; everything else starts normally`, { fix: spec.tokenFix });
+  ctx.register(ABILITIES, spec.type, {
+    title: spec.title, about: 'people you allow talk to the agent there, with buttons for approvals, and alerts can go there.', setup: spec.setup,
+    state: ({ session }) => {
+      const on = spec.settings(s.get(CONFIG)).enabled;
+      if (!on || session.surface === spec.type) return { on };
+      return { on, detail: spec.offForRun ? `It is set up, but kept off in this run (${spec.offForRun}).` : 'It answers while `agento run` is running.' };
+    },
+  });
   if (spec.offForRun) {
     const reason = `off for this run (${spec.offForRun})`;
     ctx.onStart(() => {

@@ -5,7 +5,7 @@ import { CLOCK, CONFIG, SECRETS } from '@oneagento/config';
 import type { Feature } from '@oneagento/config';
 import { POSTURE_RULES, postureBlocking, rolesOf } from '@oneagento/auth';
 import type { PostureRule } from '@oneagento/auth';
-import { EVENT_BUS, TOOLS } from '@oneagento/engine';
+import { ABILITIES, EVENT_BUS, TOOLS } from '@oneagento/engine';
 import { sharedLimiter, token } from '@oneagento/kernel';
 import { IDENTITY } from '@oneagento/network';
 import { HTTP_ROUTES, PUBLIC_ADDRESSES } from '@oneagento/server';
@@ -71,6 +71,14 @@ export function a2aFeature(options: { version: string; baseDir: string }): Featu
           if (s.has(A2A_OAUTH)) await Promise.allSettled([...s.get(A2A_OAUTH).background]);
         });
         ctx.register(POSTURE_RULES, 'a2a', a2aPosture);
+        ctx.register(ABILITIES, 'a2a', {
+          title: 'Other agents over the network (A2A)', about: 'you ask agents of other people or teams for something, and they can ask you.',
+          state: () => {
+            const [client, server] = [clientSettings(s.get(CONFIG)).enabled, serverSettings(s.get(CONFIG)).enabled];
+            return { on: client || server, ...(client !== server ? { detail: client ? 'You can ask others; they cannot ask you (a2a.server.enabled is false).' : 'Others can ask you; you cannot ask them (a2a.client.enabled is false).' } : {}) };
+          },
+          setup: 'a2a.client.enabled: true to ask others, a2a.server.enabled: true to be asked; the guide "Connect agents to each other" has the steps.',
+        });
         ctx.register(HTTP_ROUTES, 'a2a', a2aRoutes(() => s.get(A2A_HANDLER), options.version));
         ctx.register(HTTP_ROUTES, 'a2a-oauth', oauthRoutes());
         // Other agents reach the card and /a2a at this address, through a tunnel or proxy.

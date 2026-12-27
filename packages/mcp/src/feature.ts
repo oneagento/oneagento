@@ -5,7 +5,7 @@ import { EVENT_VERSION, newId } from '@oneagento/contracts';
 import type { EngineEvent } from '@oneagento/contracts';
 import { CREDENTIALS, DB, MEDIA } from '@oneagento/store';
 import type { Feature } from '@oneagento/config';
-import { EVENT_BUS, TOOLS } from '@oneagento/engine';
+import { ABILITIES, EVENT_BUS, TOOLS } from '@oneagento/engine';
 import { DIAGNOSTICS, token } from '@oneagento/kernel';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { HTTP_ROUTES, HTTP_SERVER, HttpProblem, notFound } from '@oneagento/server';
@@ -142,6 +142,14 @@ export function mcpFeature(options: McpFeatureOptions): Feature {
       requires: ['engine', 'auth'],
       setup(ctx) {
         ctx.register(POSTURE_RULES, 'mcp', mcpPosture);
+        ctx.register(ABILITIES, 'mcp', {
+          title: 'Tools from other programs, such as calendars, mail or issue trackers (MCP servers)', about: 'calendars, mail, issue trackers, databases, browsers and thousands more, each as a small server.',
+          state: () => {
+            const on = (s.get(CONFIG).get<McpClientConfig[] | undefined>('mcp.clients') ?? []).filter((c) => c.enabled !== false);
+            return { on: on.length > 0, ...(on.length ? { detail: `Set up: ${on.map((c) => c.id).join(', ')}.` } : {}) };
+          },
+          setup: 'add the server under mcp.clients, for example { id: files, command: npx, args: ["-y", "<package>@<version>"] } or { id: tracker, transport: http, url: https://… }. A server runs with the rights of the agent, so take only one you trust.',
+        });
         ctx.register(HTTP_ROUTES, 'mcp', mcpRoutes);
         ctx.register(HTTP_ROUTES, 'mcp-endpoint', mcpEndpoint);
         ctx.register(HTTP_ROUTES, 'mcp-oauth', oauthRoutes);

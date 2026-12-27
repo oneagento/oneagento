@@ -13,6 +13,8 @@ import type { NamedStage } from './stages.ts';
 import { removedKeyNote } from './pasted-keys.ts';
 import type { PipelineOutcome, ToolPipeline } from './pipeline.ts';
 import { LOAD_TOOLS, catalogBlock, collectExposure } from './exposure.ts';
+import { ABOUT_MYSELF } from './abilities.ts';
+import type { AbilityView } from './abilities.ts';
 import { capabilitiesBlock, instructionProblem, participantsBlock, renderTurnContext } from './prompt.ts';
 import { computeToolView } from './tools.ts';
 import type { ToolRegistry } from './tools.ts';
@@ -31,6 +33,8 @@ export interface TurnDeps {
   logger: Logger;
   /** Facts about this instance for the capabilities block: where file tools reach, which workers are configured. */
   capabilities?: () => { fileRoots?: string[]; workersConfigured?: string[] };
+  /** What the agent is told about its own abilities (`abilitiesInBrief`), in conversations with a person. */
+  abilities?: (view: AbilityView) => Promise<string[]>;
   /** The timezone of the person the agent works for. Without it the model is told UTC only. */
   timezone?: () => string;
   /** What an agent's instruction gets wrong about this instance (tools nobody installed), or undefined when it is right. */
@@ -279,9 +283,10 @@ export async function runTurn(deps: TurnDeps, given: TurnInput): Promise<TurnOut
     const usable = view().permitted;
     // An agent that cannot load tools is shown all of its tools (computeToolView), so there is nothing to list.
     const loadable = usable.has(LOAD_TOOLS) ? exposure : undefined;
+    const abilities = session.kind === 'chat' && usable.has(ABOUT_MYSELF) ? await deps.abilities?.({ session, principal: input.principal, spec }) : undefined;
     const capabilities = capabilitiesBlock({
       instruction, permitted: usable,
-      exposure: loadable, registry: deps.registry, ...(deps.capabilities?.() ?? {}),
+      exposure: loadable, registry: deps.registry, ...(deps.capabilities?.() ?? {}), ...(abilities ? { abilities } : {}),
     });
     if (exposure && input.deferred) {
       // Tools loaded in earlier turns go again unless the history still refers to them; the rest are listed to load.

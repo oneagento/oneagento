@@ -5,6 +5,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse, parseDocument, stringify } from 'yaml';
 import type { Feature } from '@oneagento/config';
+import { ABILITIES } from '@oneagento/engine';
 import type { RunMode } from './instance.ts';
 import { VERSION } from './version.ts';
 
@@ -25,17 +26,17 @@ export interface PluginModule {
 }
 
 /** The optional plugins this project ships, with the config sections each owns. */
-export const OPTIONAL_PLUGINS: readonly { name: string; sections: readonly string[]; summary: string }[] = [
-  { name: '@oneagento/tools-image', sections: ['image_tools'], summary: 'read and save images, and read the text in them (OCR)' },
-  { name: '@oneagento/tools-imagegen', sections: ['image_gen_tools'], summary: 'make images from a description with a model of kind image (costs money per image)' },
-  { name: '@oneagento/tools-videogen', sections: ['video_gen_tools'], summary: 'make, continue, edit and upscale videos with a model of kind video, as background jobs (costs money per video; continue_video uses ffmpeg)' },
-  { name: '@oneagento/tools-audio', sections: ['audio_tools'], summary: 'speech to text and text to speech with models of kind transcription and speech; voice messages people send are transcribed for the agent (costs a little per minute; ffmpeg converts formats)' },
-  { name: '@oneagento/tools-desktop', sections: ['desktop_tools'], summary: 'screenshot, record and play audio, and speak out loud on this computer (desktop mode only, never in a server image; screenshot and recording ask each time)' },
-  { name: '@oneagento/triggers-social', sections: [], summary: 'inbound sources (notifications.sources) for Reddit, YouTube, X, Instagram and Facebook pages, and Telegram or Discord chats read through the agent\'s own bot' },
-  { name: '@oneagento/network-webrtc', sections: ['webrtc'], summary: 'direct WebRTC links between agents (P2P over a data channel, through NAT with STUN/TURN), in the handshake and by connection codes people paste (node-datachannel, a native module with prebuilt binaries)' },
-  { name: '@oneagento/bus-redis', sections: ['redis'], summary: 'replicas of one instance share events, rate limits and locks through Redis (needs a Redis server; with Postgres as the database)' },
-  { name: '@oneagento/otel', sections: ['otel'], summary: 'send a trace of every turn, with its model and tool calls, to an OpenTelemetry collector (no texts)' },
-  { name: '@oneagento/tui', sections: [], summary: 'the full-screen terminal app: `agento tui` (Ink; a client of the running agent, adds nothing to it)' },
+export const OPTIONAL_PLUGINS: readonly { name: string; /** What it adds, in a few words. */ title: string; technical?: boolean; sections: readonly string[]; summary: string }[] = [
+  { name: '@oneagento/tools-image', title: 'Pictures: read and save', sections: ['image_tools'], summary: 'read and save images, and read the text in them (OCR)' },
+  { name: '@oneagento/tools-imagegen', title: 'Pictures: make new ones', sections: ['image_gen_tools'], summary: 'make images from a description with a model of kind image (costs money per image)' },
+  { name: '@oneagento/tools-videogen', title: 'Videos', sections: ['video_gen_tools'], summary: 'make, continue, edit and upscale videos with a model of kind video, as background jobs (costs money per video; continue_video uses ffmpeg)' },
+  { name: '@oneagento/tools-audio', title: 'Voice: speech to text and back', sections: ['audio_tools'], summary: 'speech to text and text to speech with models of kind transcription and speech; voice messages people send are transcribed for the agent (costs a little per minute; ffmpeg converts formats)' },
+  { name: '@oneagento/tools-desktop', title: 'Screen, microphone and speaker', sections: ['desktop_tools'], summary: 'screenshot, record and play audio, and speak out loud on this computer (desktop mode only, never in a server image; screenshot and recording ask each time)' },
+  { name: '@oneagento/triggers-social', title: 'Social media as a source', sections: [], summary: 'inbound sources (notifications.sources) for Reddit, YouTube, X, Instagram and Facebook pages, and Telegram or Discord chats read through the agent\'s own bot' },
+  { name: '@oneagento/network-webrtc', title: 'Direct links through home networks (WebRTC)', technical: true, sections: ['webrtc'], summary: 'direct WebRTC links between agents (P2P over a data channel, through NAT with STUN/TURN), in the handshake and by connection codes people paste (node-datachannel, a native module with prebuilt binaries)' },
+  { name: '@oneagento/bus-redis', title: 'Several copies of this agent at once (Redis)', technical: true, sections: ['redis'], summary: 'replicas of one instance share events, rate limits and locks through Redis (needs a Redis server; with Postgres as the database)' },
+  { name: '@oneagento/otel', title: 'Traces for monitoring (OpenTelemetry)', technical: true, sections: ['otel'], summary: 'send a trace of every turn, with its model and tool calls, to an OpenTelemetry collector (no texts)' },
+  { name: '@oneagento/tui', title: 'Full-screen terminal app', technical: true, sections: [], summary: 'the full-screen terminal app: `agento tui` (Ink; a client of the running agent, adds nothing to it)' },
 ];
 
 /**
@@ -45,6 +46,27 @@ export const OPTIONAL_PLUGINS: readonly { name: string; sections: readonly strin
 export function pluginName(name: string): string {
   const now = name.replace(/^@agento\//, '@oneagento/');
   return OPTIONAL_PLUGINS.some((o) => o.name === now) ? now : name;
+}
+
+/** Lets the agent tell which optional parts exist, whether each is on, and how to add it. */
+export function optionalPluginAbilities(plugins: readonly LoadedPlugin[]): Feature {
+  return {
+    name: 'optional-plugins',
+    plugin: {
+      name: 'optional-plugins',
+      setup(ctx) {
+        for (const o of OPTIONAL_PLUGINS) {
+          const found = plugins.find((p) => p.spec.name === o.name);
+          const loaded = found?.status === 'loaded' ? found.feature.name : undefined;
+          ctx.register(ABILITIES, o.name, {
+            title: o.title, ...(o.technical ? { technical: true } : {}), about: `${o.summary}.`, component: `plugin:${loaded ?? o.name}`,
+            state: () => ({ on: found !== undefined }),
+            setup: `stop the agent, then \`agento plugin add ${o.name}\`.`,
+          });
+        }
+      },
+    },
+  };
 }
 
 export interface PluginSpec {

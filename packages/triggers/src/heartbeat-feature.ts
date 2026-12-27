@@ -4,7 +4,7 @@ import type { Feature, SchemaRegistry } from '@oneagento/config';
 import { AUTH } from '@oneagento/auth';
 import { Principal as PrincipalSchema } from '@oneagento/contracts';
 import type { AgentSpecInput, Principal } from '@oneagento/contracts';
-import { AGENTS, HUB, TOOLS } from '@oneagento/engine';
+import { ABILITIES, AGENTS, HUB, TOOLS } from '@oneagento/engine';
 import { LOCKS, Singleton, token } from '@oneagento/kernel';
 import { HttpProblem } from '@oneagento/server';
 import type { RouteModule, Router } from '@oneagento/server';
@@ -184,6 +184,11 @@ export function heartbeatFeature(): Feature {
         });
         ctx.register(HOUSEKEEPERS, 'heartbeat-notes', {
           eraseUser: async (userId) => (s.has(DB) ? s.get(HEARTBEAT_REPO).deleteNotesForUser(userId) : 0),
+        });
+        ctx.register(ABILITIES, 'heartbeat', {
+          title: 'Regular check-ins', about: 'you wake up by yourself every so often, look at what you were told to watch, and alert the owner if something needs it.',
+          state: () => { const h = s.get(CONFIG).get<HeartbeatConfig>('heartbeat'); return { on: h.enabled, ...(h.enabled ? { detail: `Every ${Math.round(h.interval_seconds / 60)} minutes.` } : {}) }; },
+          setup: 'set heartbeat: { enabled: true, interval_seconds: 1800, prompt: <what to look at> }. Every check-in uses the model, which may cost money.',
         });
         ctx.register(HTTP_ROUTES, 'heartbeat', heartbeatRoutes);
         ctx.register(HTTP_ROUTES, 'heartbeat-compat-v1', (router, c) => {

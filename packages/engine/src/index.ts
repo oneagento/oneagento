@@ -1,4 +1,5 @@
 export * from './tools.ts';
+export * from './abilities.ts';
 export * from './pipeline.ts';
 export * from './events.ts';
 export * from './loop.ts';

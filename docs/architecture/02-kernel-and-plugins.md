@@ -52,6 +52,10 @@ kinds — the owning package exports `registryKind<T>('llm-provider')` and plugi
 `ctx.register(KIND, name, value)`. New extension points need no kernel change. The list
 above is the set of kinds the core packages will define.
 
+**Abilities:** a plugin that gives the agent something people can ask for also registers
+`ABILITIES` (`ability`, from `@oneagento/engine`): a title, what it does, whether it is on, and how
+the owner turns it on. The agent answers questions about itself from these (ADR 0039).
+
 Rules:
 - `setup()` only registers. All I/O happens in `onStart`, after config is resolved and the
   store is migrated. This makes registration order irrelevant and failures attributable.

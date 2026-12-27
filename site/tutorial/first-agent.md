@@ -118,7 +118,17 @@ Leave with `/exit`, start `agento chat` again, and ask in this new conversation:
 Given your peanut allergy, I'd pack a snack of rice crackers and dried mango pieces. …
 ```
 
-## 7. Keep it running
+## 7. Ask it what else it can do
+
+```text
+> Can I write to you on Telegram?
+  → about_myself {}
+Not yet: the Telegram bot is switched off. To turn it on, create a bot with @BotFather, …
+```
+
+The agent looks at its own setup and tells you what is on, what is off, and the steps to turn something on.
+
+## 8. Keep it running
 
 ```bash
 agento run

@@ -1,4 +1,5 @@
 import { wallClock } from '@oneagento/config';
+import { ABOUT_MYSELF } from './abilities.ts';
 import type { RegisteredTool, ToolRegistry } from './tools.ts';
 
 /**
@@ -74,6 +75,8 @@ export function capabilitiesBlock(c: {
   registry: ToolRegistry;
   fileRoots?: string[];
   workersConfigured?: string[];
+  /** `abilitiesInBrief`: used where the agent may look at its own setup. */
+  abilities?: string[];
 }): string {
   const permitted = [...c.permitted.values()];
   const names = permitted.map((t) => t.name).sort();
@@ -98,6 +101,7 @@ export function capabilitiesBlock(c: {
   if (permitted.some((t) => t.meta.group === 'file_ops') && c.fileRoots?.length) {
     lines.push(c.fileRoots.length === 1 ? `File tools can only reach: ${c.fileRoots[0]}. Use paths inside it.` : `File tools can only reach: ${c.fileRoots.join(', ')}. Use paths inside one of them.`);
   }
+  if (c.permitted.has(ABOUT_MYSELF)) lines.push(...(c.abilities ?? []), `For questions about what you can do or how you work, ${ABOUT_MYSELF} has the full answer.`);
   lines.push('Where the instructions above disagree with this list, this list is correct.');
   return lines.join('\n');
 }

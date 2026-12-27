@@ -32,6 +32,10 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 - `skills/oneagento-config`: a skill for Claude Code that sets up, changes and repairs the configuration of your agent. It
   brings ten ready-made agents, for example for Telegram, company policies, a website, research and uptime. See
   `skills/README.md`.
+- The agent knows what it can do. Ask it whether you can write to it on Telegram, whether it can read your calendar or how its
+  memory works: it answers from its own setup (the new tool `about_myself`), says what is on, off or broken, and gives you the
+  steps to turn something on. Before, it guessed. Visitors of a public chatbot are not told what is set up. Plugins can
+  describe their own abilities.
 - `agento eval` ends after a case runs out of time while a helper agent works; before, it stayed open. The
   report says which tools were called until then.
 - All packages have one name everywhere: `@oneagento/…`, in the documentation, on npm and in the container images. `plugins:`

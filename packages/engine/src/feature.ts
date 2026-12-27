@@ -22,6 +22,7 @@ import { HOUSEKEEPERS } from '@oneagento/store';
 import type { RetentionSettings } from '@oneagento/store';
 import { ApprovalService } from './approvals.ts';
 import { ContextManager } from './context.ts';
+import { ABILITIES, abilitiesInBrief, aboutMyselfTool } from './abilities.ts';
 import { PROMPT_SECTIONS, TURN_STAGES, orderStages, promptSectionsFor } from './stages.ts';
 import type { CompactionSettings } from './context.ts';
 import { EventBus, EventSink } from './events.ts';
@@ -389,9 +390,26 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
         });
         const stages = ctx.registry(TURN_STAGES);
         const promptSectionRegistry = ctx.registry(PROMPT_SECTIONS);
+        const abilities = ctx.registry(ABILITIES);
+        ctx.register(ABILITIES, 'sub-agents', {
+          title: 'Helper agents', about: 'you hand parts of a task to other agents and use their reports.', tools: ['spawn_agent', 'assign_agent'],
+          state: ({ spec }) => ({ on: spec.subAgents.allowed, ...(spec.subAgents.allowed && spec.subAgents.specs?.length ? { detail: `You may start: ${spec.subAgents.specs.join(', ')}.` } : {}) }),
+          setup: 'under agents.catalog, give the agent sub_agents: { allowed: true, specs: [<ids of other agents in the catalog>] }.',
+        });
         s.provide(TOOLS, () => {
           const registry = new ToolRegistry();
           registry.add(currentTimeTool(() => ownerTimezone(s.get(CONFIG))));
+          registry.add(aboutMyselfTool({
+            abilities: () => abilities.entries(),
+            components: () => s.tryGet(DIAGNOSTICS)?.snapshot().components ?? [],
+            specOf: (id) => s.get(AGENTS).get(id),
+            modelOf: (spec) => {
+              const llm = s.tryGet(LLM) as Partial<{ modelIdFor(position: string): string | undefined }> | undefined;
+              const id = spec.model.id ?? llm?.modelIdFor?.(spec.model.position ?? 'agent');
+              return (s.get(CONFIG).get<{ id: string; model?: string }[] | undefined>('models') ?? []).find((m) => m.id === id)?.model ?? id;
+            },
+            ...(options.baseDir ? { settingsFile: join(options.baseDir, 'agento.yaml') } : {}),
+          }));
           registry.add(escalateTool(() => s.get(AGENTS), () => s.get(HUB)), { source: 'builtin:session' });
           for (const t of subAgentTools(() => s.tryGet(SUBAGENTS))) registry.add(t, { source: 'builtin:subagents', priority: 20 });
           return registry;
@@ -499,6 +517,7 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
             midTurn: () => config.get<'queue' | 'inject'>('engine.mid_turn'),
             maxTokensPerSession: () => config.get<number>('engine.max_tokens_per_session'),
             timezone: () => ownerTimezone(c.get(CONFIG)),
+            abilities: (view) => abilitiesInBrief(abilities.entries(), view),
             capabilities: () => ({
               fileRoots: (config.get<string[] | undefined>('workspace.roots') ?? []).map((r) => (options.baseDir && !isAbsolute(r) ? resolve(options.baseDir, r) : r)),
               workersConfigured: (config.get<{ id: string; kind?: string; enabled?: boolean }[] | undefined>('mcp.clients') ?? []).filter((m) => m.kind === 'worker' && m.enabled !== false).map((m) => m.id),

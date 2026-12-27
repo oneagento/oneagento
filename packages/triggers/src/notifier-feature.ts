@@ -5,7 +5,7 @@ import { hasScope } from '@oneagento/contracts';
 import type { Principal } from '@oneagento/contracts';
 import { EVENT_VERSION, newId } from '@oneagento/contracts';
 import type { EngineEvent } from '@oneagento/contracts';
-import { AGENTS, EVENT_BUS, HUB, TOOLS } from '@oneagento/engine';
+import { ABILITIES, AGENTS, EVENT_BUS, HUB, TOOLS } from '@oneagento/engine';
 import { token } from '@oneagento/kernel';
 import type { ServiceContainer } from '@oneagento/kernel';
 import { Cursor, HTTP_ROUTES, HttpProblem, NextCursor, decodeCursor, openEventStream, page } from '@oneagento/server';
@@ -232,6 +232,15 @@ export function notifierFeature(options: { fetch?: typeof fetch; desktop?: Deskt
           // Unlinks, removes nothing (spec 09 D4); the erasure report counts the alerts unlinked.
           eraseSession: async (sessionId) => (s.has(DB) ? s.get(NOTIFICATIONS).forgetSession(sessionId) : 0),
           sweep: async (now, r) => (s.has(DB) && r.notificationsDays > 0 ? s.get(NOTIFICATIONS).deleteBefore(now - r.notificationsDays * 86_400_000) : 0),
+        });
+        ctx.register(ABILITIES, 'alerts', {
+          title: 'Alerts', about: 'you reach the owner when no chat is open: on the desktop, in Telegram or Discord, or at any web address such as a phone push service.', tools: ['notify_user'],
+          state: () => {
+            const { enabled, routes } = notifierSettings(s.get(CONFIG));
+            const used = [...new Set(ALERT_LEVELS.flatMap((l) => routes[l]))];
+            return enabled && used.length ? { on: true, detail: `They go to: ${used.join(', ')}.` } : { on: false, detail: 'Alerts are stored, and shown when a chat is opened, but they are not sent anywhere.' };
+          },
+          setup: 'set notify_router: { enabled: true, routes: { info: [desktop], warning: [desktop], critical: [desktop] } }; the places are desktop, telegram (with telegram_chat_id), discord (with discord_channel_id) and those under sinks.',
         });
         ctx.register(HTTP_ROUTES, 'notifications', notificationRoutes);
         ctx.register(HTTP_ROUTES, 'notifications-compat-v1', (router, c) => {

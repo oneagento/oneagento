@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { CLOCK, CONFIG, isValidTimezone, meta, ownerTimezone } from '@oneagento/config';
 import type { Feature, SchemaRegistry } from '@oneagento/config';
 import { AUTH } from '@oneagento/auth';
-import { HUB, INGRESS, TOOLS } from '@oneagento/engine';
+import { ABILITIES, HUB, INGRESS, TOOLS } from '@oneagento/engine';
 import { describeError } from '@oneagento/kernel';
 import { CONVERSATIONS, DB, HOUSEKEEPERS, JOBS, SchedulesRepo } from '@oneagento/store';
 import type { RunAs } from '@oneagento/store';
@@ -114,6 +114,11 @@ export function triggersFeature(options: { endsWithCaller?: boolean } = {}): Fea
         ctx.register(HOUSEKEEPERS, 'schedules', {
           eraseUser: async (userId) => (s.has(DB) ? new SchedulesRepo(s.get(DB)).deleteForUser(userId) : 0),
           sweep: async (now, r) => (s.has(DB) && r.schedulesDays > 0 ? new SchedulesRepo(s.get(DB)).deleteFinishedBefore(now - r.schedulesDays * 86_400_000) : 0),
+        });
+        ctx.register(ABILITIES, 'schedules', {
+          title: 'Reminders and schedules', about: 'a task or reminder once at a time, or again and again (every hour, daily, weekly, cron).', tools: ['schedule_task'],
+          state: () => ({ on: ctx.services.get(CONFIG).get<boolean>('scheduler.enabled'), detail: 'They run only while the agent runs: `agento run` keeps it going after a chat is closed. One that was missed runs at the next start.' }),
+          setup: 'set scheduler.enabled: true.',
         });
         ctx.register(HTTP_ROUTES, 'scheduler', schedulerRoutes);
         ctx.register(HTTP_ROUTES, 'scheduler-compat-v1', (router, c) => {
