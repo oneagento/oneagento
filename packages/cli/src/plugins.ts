@@ -5,7 +5,6 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse, parseDocument, stringify } from 'yaml';
 import type { Feature } from '@oneagento/config';
-import { ABILITIES } from '@oneagento/engine';
 import type { RunMode } from './instance.ts';
 import { VERSION } from './version.ts';
 
@@ -46,27 +45,6 @@ export const OPTIONAL_PLUGINS: readonly { name: string; /** What it adds, in a f
 export function pluginName(name: string): string {
   const now = name.replace(/^@agento\//, '@oneagento/');
   return OPTIONAL_PLUGINS.some((o) => o.name === now) ? now : name;
-}
-
-/** Lets the agent tell which optional parts exist, whether each is on, and how to add it. */
-export function optionalPluginAbilities(plugins: readonly LoadedPlugin[]): Feature {
-  return {
-    name: 'optional-plugins',
-    plugin: {
-      name: 'optional-plugins',
-      setup(ctx) {
-        for (const o of OPTIONAL_PLUGINS) {
-          const found = plugins.find((p) => p.spec.name === o.name);
-          const loaded = found?.status === 'loaded' ? found.feature.name : undefined;
-          ctx.register(ABILITIES, o.name, {
-            title: o.title, ...(o.technical ? { technical: true } : {}), about: `${o.summary}.`, component: `plugin:${loaded ?? o.name}`,
-            state: () => ({ on: found !== undefined }),
-            setup: `stop the agent, then \`agento plugin add ${o.name}\`.`,
-          });
-        }
-      },
-    },
-  };
 }
 
 export interface PluginSpec {

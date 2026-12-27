@@ -1,7 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { createServer, request } from 'node:http';
-import type { Server } from 'node:http';
+import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -27,6 +26,7 @@ import { FakeLlm } from '@oneagento/testkit';
 import type { ScriptStep } from '@oneagento/testkit';
 import { createApp, resolvePlugin } from '../src/index.ts';
 import type { App } from '../src/index.ts';
+import { freePorts } from './ports.ts';
 
 const ran: string[] = [];
 const offline = (async () => new Response('offline', { status: 503 })) as typeof fetch;
@@ -61,16 +61,7 @@ const deployPlugin: AgentoPlugin = {
  * Free ports, reserved together so none repeats. Config refuses `port: 0` (min 1) and falls
  * back to the default 14014, which another test file or a running instance may hold (#45).
  */
-async function reservePorts(n: number): Promise<number[]> {
-  const servers = await Promise.all(Array.from({ length: n }, () => new Promise<Server>((resolve) => {
-    const s = createServer();
-    s.listen(0, '127.0.0.1', () => resolve(s));
-  })));
-  const ports = servers.map((s) => (s.address() as { port: number }).port);
-  await Promise.all(servers.map((s) => new Promise((r) => s.close(r))));
-  return ports;
-}
-const PORTS = await reservePorts(60);
+const PORTS = await freePorts(60);
 let nextPort = 0;
 const freePort = (): number => PORTS[nextPort++ % PORTS.length] as number;
 

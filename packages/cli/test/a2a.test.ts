@@ -1,6 +1,4 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -21,6 +19,7 @@ import type { ScriptStep } from '@oneagento/testkit';
 import { toolsCoreFeature } from '@oneagento/tools-core';
 import { createApp } from '../src/index.ts';
 import type { App } from '../src/index.ts';
+import { freePorts } from './ports.ts';
 
 const fakeLlmFeature = (llm: FakeLlm): Feature => ({
   name: 'llm', schema: registerLlmSchema,
@@ -52,15 +51,6 @@ const toolsPlugin: AgentoPlugin = {
   },
 };
 
-async function freePorts(n: number): Promise<number[]> {
-  const servers = await Promise.all(Array.from({ length: n }, () => new Promise<Server>((resolve) => {
-    const s = createServer();
-    s.listen(0, '127.0.0.1', () => resolve(s));
-  })));
-  const ports = servers.map((s) => (s.address() as { port: number }).port);
-  await Promise.all(servers.map((s) => new Promise((r) => s.close(r))));
-  return ports;
-}
 const PORTS = await freePorts(40);
 let nextPort = 0;
 const freePort = (): number => PORTS[nextPort++ % PORTS.length] as number;

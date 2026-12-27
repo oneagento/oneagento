@@ -445,10 +445,12 @@ describe('agento plugin add|remove|list', () => {
         const before = resolvePlugin(name, root);
         installPlugin(name, root, npm);
         console.log(before === undefined, resolvePlugin(name, root)?.endsWith(name + '/dist/index.js'));
-      }`;
+      }
+      // The short commands load this file: without the database, for which Node 22 prints a warning.
+      console.log(process.moduleLoadList.some((m) => m.endsWith(' sqlite')));`;
     const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
     expect(r.stderr).toBe('');
-    expect(r.stdout.trim().split('\n')).toEqual(['true true', 'true true']);
+    expect(r.stdout.trim().split('\n')).toEqual(['true true', 'true true', 'false']);
   });
 
   it("installs this project's own plugins in the version of this release, and spots one left behind by an upgrade", () => {

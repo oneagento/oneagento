@@ -33,7 +33,8 @@ import { heartbeatFeature, inboundFeature, notifierFeature, triggersFeature } fr
 import { acquireLock, ensureAdminToken, ensureLayout, pathsFor, readIfExists } from './instance.ts';
 import type { InstancePaths, RunMode } from './instance.ts';
 import { writeServerInfo } from './remote.ts';
-import { OPTIONAL_PLUGINS, loadPlugins, optionalPluginAbilities, pluginSpecs } from './plugins.ts';
+import { OPTIONAL_PLUGINS, loadPlugins, pluginSpecs } from './plugins.ts';
+import { optionalPluginAbilities } from './plugin-abilities.ts';
 import type { LoadedPlugin } from './plugins.ts';
 
 export const PATHS = token<InstancePaths>('paths');
