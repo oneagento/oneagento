@@ -307,7 +307,7 @@ function distance(a: string, b: string): number {
   return row[b.length] as number;
 }
 
-function closest(key: string, candidates: string[]): string | undefined {
+export function closest(key: string, candidates: string[]): string | undefined {
   let best: string | undefined;
   let bestD = Infinity;
   for (const c of candidates) {

@@ -13,26 +13,23 @@ npm install -g oneagento@next
 
 The package is called `oneagento`, the command `agento`. `@next` asks for the newest trial version.
 
-## 2. Make an instance
-
-An **instance** is one agent with its settings, memory and files, all in one folder.
+## 2. Set it up
 
 ```bash
 mkdir ~/pip && cd ~/pip
-agento init
+agento setup --here
 ```
 
-That creates `~/pip/.agento`. Commands find it as long as you are in `~/pip` or below.
+It asks where your models come from (press Enter for OpenRouter), for your key, which is not shown while you type, and for a
+model. The free ones come first. Then it tries the model, and saves your choices only when it has answered. Say no to the
+browser, Telegram and the chat for now.
 
-## 3. Give it a model
+You now have an **instance**: one agent with its settings, memory and files, all in the folder `~/pip/.agento`. Commands find
+it as long as you are in `~/pip` or below. Without `--here`, the agent lives in your user folder and is found from everywhere.
 
-Store your key. The command asks for it and does not show it. It goes into a file that only you can read, not into the settings:
+## 3. Look at what it wrote
 
-```bash
-agento secrets set OPENROUTER_API_KEY
-```
-
-Add this to the end of `.agento/agento.yaml`:
+Open `.agento/agento.yaml`. At the end it says something like this:
 
 ```yaml [agento.yaml]
 providers:
@@ -44,7 +41,8 @@ positions:
 ```
 
 A **provider** is where models come from, a **model** is one you want to use, and a **position** is the job
-you give it. `agent` is the model that talks to you.
+you give it. `agent` is the model that talks to you. Your key is not here: it is in `secrets.env`, a file that only you can
+read. If you took the backup models, they are here too, and `fallback` names them.
 
 Check it:
 
@@ -55,8 +53,7 @@ agento doctor
 You should see `All systems ready.` If not, each problem comes with a line that says how to fix it.
 
 ::: tip The model is gone?
-Free models come and go. Pick another one that is free and supports tools on
-[openrouter.ai/models](https://openrouter.ai/models) and put its name in `model:`.
+Free models come and go. Run `agento setup` again and choose another one.
 :::
 
 ## 4. Talk to it

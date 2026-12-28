@@ -128,7 +128,7 @@ export function llmFeature(options: LlmFeatureOptions = {}): Feature {
             // One problem is the summary itself; a detail would only repeat it.
             ctx.diagnostics[fresh ? 'notice' : 'degraded'](problems.length === 1 ? `${problems[0]?.path}: ${problems[0]?.message}` : `${problems.length} model configuration problems`, {
               ...(problems.length > 1 ? { detail: problems.map((p) => `${p.path}: ${p.message}`).join('\n') } : {}),
-              fix: { kind: 'config', path: 'models', hint: 'register a provider and a model in agento.yaml (providers:, models:, positions:)' },
+              fix: { kind: 'config', path: 'models', hint: 'run `agento setup`, or register a provider and a model in agento.yaml (providers:, models:, positions:)' },
             });
           }
         };

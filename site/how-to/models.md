@@ -1,5 +1,8 @@
 # Choose models
 
+`agento setup` lists the models of your provider, tries the one you choose and writes the settings. Run it again to change to
+another model. The rest of this page is for doing it by hand, or for more than one model.
+
 Three lists work together: `providers` say where models come from, `models` name the ones you use, and
 `positions` give them jobs.
 
@@ -32,6 +35,9 @@ service that speaks the OpenAI protocol works with `type: openai-compatible` and
 
 Install [Ollama](https://ollama.com), pull a model that supports tools, and use `type: ollama` as above. No key is
 needed. The agent sends tool descriptions with every message, so a small model with a small window may struggle.
+
+Ollama cuts long prompts off without saying so. Give it room for at least 16K tokens: the context length in the settings of
+its app, or `OLLAMA_CONTEXT_LENGTH=16384` where you start it.
 
 ## Keep answering when a provider fails
 

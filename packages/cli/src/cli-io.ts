@@ -71,6 +71,64 @@ export async function readSecret(io: Io, prompt: string): Promise<string> {
   }
 }
 
+/** Asks one question after the other. */
+export interface Prompter {
+  /** What was typed, trimmed; undefined when the person stopped (Ctrl+C, end of input). `hidden`: not shown while typed. */
+  ask(question: string, opts?: { hidden?: boolean }): Promise<string | undefined>;
+}
+
+/** Whether there is someone to answer questions. */
+export const interactive = (io: Io): boolean => Boolean(io.lines) || (process.stdin.isTTY === true && process.stdout.isTTY === true);
+
+/** Runs a dialogue at the keyboard. Afterwards the keyboard is free for the next reader; `letGoOfKeyboard` ends that. */
+export async function withPrompter<T>(io: Io, use: (p: Prompter) => Promise<T>): Promise<T> {
+  const { lines } = io;
+  if (lines) {
+    return use({
+      ask: async (question) => {
+        io.write?.(question);
+        const { value, done } = await lines.next();
+        return done ? undefined : String(value).trim();
+      },
+    });
+  }
+  let muted = false;
+  const output = new Writable({ write: (chunk, _enc, done) => (muted || process.stdout.write(chunk), done()) });
+  const keys = createInterface({ input: process.stdin, output, terminal: true, historySize: 0 });
+  let stopped = false;
+  let answer: ((line: string | undefined) => void) | undefined;
+  const stop = () => {
+    stopped = true;
+    answer?.(undefined);
+  };
+  keys.on('line', (line) => answer?.(line.trim())).on('SIGINT', stop).on('close', stop);
+  try {
+    return await use({
+      ask: async (question, opts = {}) => {
+        if (stopped) return undefined;
+        // Only the last line is the prompt; readline would draw the others again with every key.
+        const cut = question.lastIndexOf('\n') + 1;
+        process.stdout.write(question.slice(0, cut));
+        keys.setPrompt(question.slice(cut));
+        keys.prompt();
+        muted = opts.hidden === true;
+        const line = await new Promise<string | undefined>((resolve) => (answer = resolve));
+        answer = undefined;
+        if (muted || line === undefined) process.stdout.write('\n');
+        muted = false;
+        return line;
+      },
+    });
+  } finally {
+    keys.close();
+  }
+}
+
+/** A held keyboard would keep the process alive. */
+export function letGoOfKeyboard(io: Io): void {
+  if (!io.lines) process.stdin.destroy();
+}
+
 export function untilProcessSignal(): Promise<'SIGINT' | 'SIGTERM'> {
   return new Promise((resolve) => {
     process.once('SIGINT', () => resolve('SIGINT'));

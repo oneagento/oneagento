@@ -12,17 +12,18 @@ import type { RunChannel } from './app.ts';
 import { InstanceFolderError, InstanceLockedError, ensureLayout, lockHolder, pathsFor, readIfExists, resolveInstanceRoot, resolveMode } from './instance.ts';
 import { migrateCommand } from './migrate.ts';
 import { backupInstance } from './backup.ts';
-import type { RunMode } from './instance.ts';
+import type { InstancePaths, RunMode } from './instance.ts';
 import { printTaskReply, runChat, runTask } from './chat.ts';
 import { api, baseUrl, readServerInfo, remoteBackend } from './remote.ts';
 import { formatReport } from './report.ts';
 import { OPTIONAL_PLUGINS, WEB_APP, editPluginList, installPlugin, loadPlugins, outdatedPlugin, pluginDir, pluginName, resolvePlugin, runNpm, uninstallPlugin } from './plugins.ts';
 import { tuiCommand } from './tui.ts';
-import { EXIT, defaultIo, readSecret, untilProcessSignal, usage, withApp, withLines } from './cli-io.ts';
+import { EXIT, defaultIo, interactive, letGoOfKeyboard, readSecret, untilProcessSignal, usage, withApp, withLines, withPrompter } from './cli-io.ts';
 import type { Io } from './cli-io.ts';
 import { evalCommand } from './eval/command.ts';
-import { HELP } from './help.ts';
+import { HELP, closestCommand } from './help.ts';
 import { a2aCommand, p2pCommand } from './peer-commands.ts';
+import { setupCommand } from './setup.ts';
 import { devicesCommand, pairCommand, webAppLine } from './pair-commands.ts';
 import type { NpmRunner } from './plugins.ts';
 
@@ -45,6 +46,27 @@ function starterConfig(profile: string): string {
     '#   port: 14014',
     '',
   ].join('\n');
+}
+
+/** Every setting with its default, from the schemas of the features this build has. Returns how many models are set up. */
+async function writeReference(paths: InstancePaths, mode: RunMode, io: Io): Promise<number> {
+  return withApp(paths.root, mode, io, (app) => {
+    writeFileSync(join(paths.root, 'config.reference.yaml'), referenceYaml(app.config.schema()));
+    writeFileSync(join(paths.root, 'config.schema.json'), `${JSON.stringify(app.config.jsonSchema(), null, 2)}\n`);
+    return app.config.get<unknown[]>('models').length;
+  });
+}
+
+/** `agento setup`. `chat`: the person wants to start talking right away. */
+async function runSetup(root: string, mode: RunMode, io: Io): Promise<{ code: number; chat: boolean }> {
+  return withPrompter(io, (p) => setupCommand(root, mode, io, p, {
+    createInstance: async (paths) => {
+      ensureLayout(paths);
+      if (!existsSync(paths.configFile)) writeFileSync(paths.configFile, starterConfig(DEFAULT_INIT_PROFILE));
+      await writeReference(paths, mode, io);
+    },
+    addPlugin: (name) => pluginCommand(root, mode, io, 'add', [name], false),
+  }));
 }
 
 function parseValue(raw: string): unknown {
@@ -235,6 +257,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
         home: { type: 'string' },
         mode: { type: 'string' },
         profile: { type: 'string' },
+        here: { type: 'boolean', default: false },
         force: { type: 'boolean', default: false },
         quiet: { type: 'boolean', default: false },
         workers: { type: 'boolean', default: false },
@@ -310,17 +333,9 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
       writeFileSync(paths.configFile, starterConfig(profile));
       io.out(`Created ${paths.configFile} (profile: ${profile}${flags.profile ? '' : '; choose another with --profile'})`);
     }
-    // Every setting with its default, from the schemas of the features this build has.
-    const app = await createApp({ root: paths.root, mode, env: io.env, listen: false, logSink: () => undefined });
-    try {
-      await app.check();
-      writeFileSync(join(paths.root, 'config.reference.yaml'), referenceYaml(app.config.schema()));
-      writeFileSync(join(paths.root, 'config.schema.json'), `${JSON.stringify(app.config.jsonSchema(), null, 2)}\n`);
-      io.out(`Wrote ${join(paths.root, 'config.reference.yaml')} (every setting with its default) and config.schema.json (for editors)`);
-    } finally {
-      await app.stop();
-    }
-    io.out(`Instance folder: ${paths.root}\nNext: \`agento doctor\` to check it, then \`agento\` to run.`);
+    const models = await writeReference(paths, mode, io);
+    io.out(`Wrote ${join(paths.root, 'config.reference.yaml')} (every setting with its default) and config.schema.json (for editors)`);
+    io.out(`Instance folder: ${paths.root}\nNext: ${models ? '`agento doctor` to check it, then `agento chat` to talk to it' : '`agento setup` to choose a model (or write it into agento.yaml yourself)'}.`);
     return EXIT.ok;
   }
 
@@ -347,6 +362,19 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
   }
 
   const { root } = resolveInstanceRoot({ home: flags.home, env: io.env, cwd: io.cwd, mode });
+
+  if (command === 'setup') {
+    if (sub) return usage(io, 'setup [--here]');
+    if (!interactive(io)) {
+      io.err('agento: setup asks questions, so it needs a terminal. Without one: `agento init`, then write providers, models and positions into agento.yaml.');
+      return EXIT.usage;
+    }
+    const at = flags.here && !flags.home ? resolve(io.cwd, '.agento') : root;
+    const done = await runSetup(at, mode, io);
+    if (done.chat) return dispatch(['chat', '--home', at, '--mode', mode], io);
+    letGoOfKeyboard(io);
+    return done.code;
+  }
 
   switch (command) {
     case 'doctor':
@@ -577,6 +605,22 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
         }
       }
       const app = await createApp({ root, mode, env: io.env, listen: false, logSink: () => undefined });
+      // As the engine sees it: without a position, the first chat model talks.
+      if (!app.config.get<string | undefined>('positions.agent') && !app.config.get<{ kind: string }[]>('models').some((m) => m.kind === 'chat')) {
+        await app.stop();
+        if (command === 'task' || !interactive(io)) {
+          io.err('agento: no model is set up yet. Run `agento setup`.');
+          return EXIT.usage;
+        }
+        io.out('No model is set up yet, so the agent cannot answer.');
+        const answer = await withPrompter(io, (p) => p.ask('Set one up now? [Y/n] '));
+        if (answer === undefined || !/^(y|yes)?$/i.test(answer)) {
+          letGoOfKeyboard(io);
+          io.out('Run `agento setup` when you want to.');
+          return EXIT.usage;
+        }
+        return dispatch(['setup', '--home', root, '--mode', mode], io);
+      }
       try {
         const started = await app.start();
         const engine = started.failed.find((f) => f.name === 'engine' || f.name === 'llm');
@@ -624,9 +668,11 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     case 'run':
       return run(root, mode, io, RUN_CHANNEL_FLAGS.filter((type) => flags[`no-${type}`]), flags.json === true);
 
-    default:
-      io.err(`agento: unknown command '${command}'\nRun \`agento --help\` for usage.`);
+    default: {
+      const meant = closestCommand(command);
+      io.err(`agento: unknown command '${command}'${meant ? `. Did you mean \`agento ${meant}\`?` : ''}\nRun \`agento --help\` for usage.`);
       return EXIT.usage;
+    }
   }
 }
 

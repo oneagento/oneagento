@@ -5,6 +5,9 @@ refuses to start if you allow everyone.
 
 ## Telegram
 
+The short way is `agento setup`: it asks for the token of your bot, shows a code, and lets in the chat that sends this code.
+By hand:
+
 1. Create a bot with [@BotFather](https://t.me/BotFather) and store its token:
    ```bash
    agento secrets set TELEGRAM_BOT_TOKEN

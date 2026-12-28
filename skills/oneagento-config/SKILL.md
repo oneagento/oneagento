@@ -40,6 +40,9 @@ then `agento backup <folder>`, `npm install oneagento@next` in its project folde
 Check that this is the folder the user means. The order is `--home <dir>`, `AGENTO_HOME`, the nearest `.agento` above the
 current folder, then the user's data folder.
 
+If the user only wants to get started, or to change the model or connect Telegram themselves, `agento setup` does it with a few
+questions in their own terminal (in versions after 1.0.0-rc.3). You cannot answer it for them, because it asks for keys.
+
 If there is no instance yet, or the user wants a new kind of agent, start from one of the ten complete configurations in
 [references/agents.md](references/agents.md): personal, Telegram, company policies, website, web research, code, uptime, data,
 content, and offline. `agento init --profile <name>` makes an empty one. Never

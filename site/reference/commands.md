@@ -6,6 +6,7 @@ What `agento` can do in a terminal. `agento --help` prints the same list.
 
 | Command | What it does |
 |---|---|
+| `agento setup` | Choose a model, try it and get started: asks a few questions (--here: keep the agent in this folder instead of your user folder) |
 | `agento run` | Start the instance (default) |
 | `agento chat` | Talk to the agent in this terminal |
 | `agento tui` | The full-screen terminal app (optional @oneagento/tui); --connect URL --token T for another agent, --theme dark, light, terminal or mono |

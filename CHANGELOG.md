@@ -8,6 +8,15 @@ versions follow [Semantic Versioning](https://semver.org).
 The first release of OneAgento, the successor of the Python AgentO, rebuilt for Node.js. The command, `agento.yaml` and the
 `.agento` folder keep their names.
 
+### Since 1.0.0-rc.3
+
+- `agento setup` gets you started: it asks where your models come from, takes your key without showing it, lists the models
+  (free ones first), and tries the one you choose. Nothing is saved before it has answered. Then it offers the web app and
+  Telegram, and ends in a chat. Run it again to choose another model; the rest of `agento.yaml` stays as you wrote it.
+- Telegram without looking up a chat id: `agento setup` shows a code, and only the chat that sends it to your bot is let in.
+- `agento chat` without a model offers the setup. Before, it opened and refused every message.
+- A command with a typing mistake names the one you probably meant.
+
 ### New since 1.0.0-rc.2
 
 - A web app: chat, approvals, scheduled tasks, logs and settings in the browser. `agento plugin add @oneagento/web`, restart,

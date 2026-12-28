@@ -23,29 +23,20 @@ Needs Node.js 22.18 or newer.
 ```bash
 npm install -g oneagento@next      # the command is called agento
 
-mkdir ~/my-agent && cd ~/my-agent
-agento init                        # creates ./.agento with a starter agento.yaml
+agento setup                       # choose a model, try it, and add the web app or Telegram
 ```
 
-Add a provider and a model to `.agento/agento.yaml`. This one is free, with a key from
-[OpenRouter](https://openrouter.ai/keys):
-
-```yaml
-providers:
-  - { id: openrouter, type: openrouter, api_key: "${secret:OPENROUTER_API_KEY}" }
-models:
-  - { id: main, provider: openrouter, model: "nvidia/nemotron-3.5-lightning:free" }
-positions:
-  agent: main
-```
+It asks a few questions and ends in a chat. A free key from [OpenRouter](https://openrouter.ai/keys) is enough, and with
+[Ollama](https://ollama.com) you need none. After that:
 
 ```bash
-agento secrets set OPENROUTER_API_KEY   # asks for your key
-agento doctor                      # what is ready, and what is missing
 agento chat                        # talk to it here
-agento run                         # or serve the API on http://127.0.0.1:14014
-agento plugin add @oneagento/web   # the web app, at the same address after a restart
+agento run                         # keep it running, for the browser, Telegram and reminders
+agento doctor                      # what is ready, and what is missing
 ```
+
+Everything is in one readable file, `agento.yaml`. `agento setup` says where it is; with `--here` it keeps the agent in the
+folder you are in. To write the file yourself, start with `agento init`.
 
 In Docker:
 

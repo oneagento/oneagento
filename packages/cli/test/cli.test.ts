@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +12,8 @@ import { formatReport } from '../src/report.ts';
 import type { Io } from '../src/index.ts';
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'agento-cli-'));
+/** Enough for `chat` and `task` to start; nothing is asked of it. */
+const A_MODEL = 'providers: [{ id: local, type: ollama }]\nmodels: [{ id: main, provider: local, model: m }]\npositions: { agent: main }\n';
 
 function io(cwd: string, env: Record<string, string> = {}): Io & { stdout: string[]; stderr: string[] } {
   const stdout: string[] = [];
@@ -34,6 +36,7 @@ describe('output', () => {
     const bin = fileURLToPath(new URL('../bin/agento.mjs', import.meta.url));
     const dir = tmp();
     await main(['init'], io(dir));
+    appendFileSync(join(dir, '.agento', 'agento.yaml'), A_MODEL);
     const child = spawn(process.execPath, [bin, 'chat'], { cwd: dir, env: { PATH: process.env.PATH ?? '' } });
     child.stdout.once('data', () => child.stdin.write('/exit\n')); // and the pipe stays open, like a terminal
     const late = setTimeout(() => child.kill(), 15_000);
@@ -467,7 +470,7 @@ describe('models are optional (owner principle: never pick a backend)', () => {
     const text = t.stdout.join('\n');
     expect(text).toContain('Ready. Something is left to set up (i).');
     expect(text).toMatch(/plugin:llm\s+positions\.agent: no model configured/);
-    expect(text).toContain('fix: register a provider and a model');
+    expect(text).toContain('fix: run `agento setup`, or register a provider and a model');
   });
 
   it('a configured model with its secret set clears the warning; a missing secret is named', async () => {
@@ -691,7 +694,7 @@ describe('startup failures, output and layout', () => {
 
   // spec 01 #5, #31
   it('a broken database: task exits 2 with one line, and doctor points at storage.dsn', async () => {
-    const dir = instance('storage:\n  dsn: "sqlite:/nonexistent-agento-dir/x/y.db"\n');
+    const dir = instance(`storage:\n  dsn: "sqlite:/nonexistent-agento-dir/x/y.db"\n${A_MODEL}`);
     const t = io(dir);
     expect(await main(['task', 'hello'], t)).toBe(EXIT.fatal);
     expect(t.stderr).toHaveLength(1);

@@ -225,7 +225,7 @@ export class Gateway implements LlmGateway {
   resolve(ref: ModelRef): ResolvedModel {
     const id = 'id' in ref ? ref.id : this.modelIdFor(ref.position);
     if (!id) {
-      throw new LlmError('bad_request', 'position' in ref ? `no model is configured for '${ref.position}' — add one under models: and set positions.${ref.position}` : 'no model id given');
+      throw new LlmError('bad_request', 'position' in ref ? `no model is configured for '${ref.position}' — ${ref.position === 'agent' ? 'run `agento setup`, or ' : ''}add one under models: and set positions.${ref.position}` : 'no model id given');
     }
     const entry = this.models().find((m) => m.id === id);
     if (!entry) throw new LlmError('bad_request', `model '${id}' is not registered under models:`);

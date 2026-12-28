@@ -1,7 +1,9 @@
+import { closest } from '@oneagento/config';
 import { builtinProfiles } from './app.ts';
 
 /** Every command with what it does. `agento --help` and the documentation are made from this list. */
 export const COMMANDS: readonly (readonly [usage: string, description: string])[] = [
+  ['setup', 'Choose a model, try it and get started: asks a few questions (--here: keep the agent in this folder instead of your user folder)'],
   ['run', 'Start the instance (default)'],
   ['chat', 'Talk to the agent in this terminal'],
   ['tui', 'The full-screen terminal app (optional @oneagento/tui); --connect URL --token T for another agent, --theme dark, light, terminal or mono'],
@@ -88,3 +90,10 @@ ${COMMANDS.map(row).join('\n')}
 Options:
 ${OPTIONS.map(row).join('\n')}
 `;
+
+/** The command somebody probably meant: the only one that starts like this, or one spelt almost the same. */
+export function closestCommand(typed: string): string | undefined {
+  const names = [...new Set(COMMANDS.map(([usage]) => usage.split(' ')[0] as string))];
+  const starts = names.filter((n) => typed.length > 1 && n.startsWith(typed));
+  return starts.length === 1 ? starts[0] : closest(typed, names);
+}
