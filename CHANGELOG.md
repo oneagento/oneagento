@@ -8,7 +8,38 @@ versions follow [Semantic Versioning](https://semver.org).
 The first release of OneAgento, the successor of the Python AgentO, rebuilt for Node.js. The command, `agento.yaml` and the
 `.agento` folder keep their names.
 
-### New since 1.0.0-rc.1
+### New since 1.0.0-rc.2
+
+- A web app: chat, approvals, scheduled tasks, logs and settings in the browser. `agento plugin add @oneagento/web`, restart,
+  and open the agent's address. The same pages can be hosted on a site of your own. See "Use the web app".
+- The web app can notify you: **Settings → Notifications → Turn on notifications**. Reminders and alerts then reach that browser
+  also while the page is closed, until you turn it off, sign out or revoke the device. New alerts appear in the open app too.
+  Tried in Chrome so far; tell us how it goes in Firefox, Safari or on an iPhone.
+- `agento pair` makes a one-time code that signs in a browser or phone, for chatting only or with `--admin` for full control.
+  The device gets access of its own, so the admin token stays where it is. `agento devices` lists the devices and signs them
+  out. With the `personal` profile the web app needs no sign-in on the computer of the agent.
+- More ways to get notified. Browsers can show alerts when your page is closed (`web_push`, for Chrome, Edge, Firefox and
+  Safari); webhooks can be signed with a `secret`; and with `@oneagento/bus-redis`, alerts can go to a Redis stream or channel.
+  See "Get notified".
+- The agent knows what it can do. Ask it whether you can write to it on Telegram, whether it can read your calendar or how its
+  memory works: it answers from its own setup (the new tool `about_myself`), says what is on, off or broken, and gives you the
+  steps to turn something on. Before, it guessed. Visitors of a public chatbot are not told what is set up. Plugins can
+  describe their own abilities.
+- `skills/oneagento-config`: a skill for Claude Code that sets up, changes and repairs the configuration of your agent. It
+  brings ten ready-made agents, for example for Telegram, company policies, a website, research and uptime. See
+  `skills/README.md`.
+- In the `personal` profile, a paired device on the computer of the agent now has the access it was given; before, it had
+  yours. An `auth.authenticators` list of your own stays as it is; there, put `device_token` before `local`.
+- `agento eval` ends after a case runs out of time while a helper agent works; before, it stayed open. The
+  report says which tools were called until then.
+- All packages have one name everywhere: `@oneagento/…`, in the documentation, on npm and in the container images. `plugins:`
+  and `agento plugin add` still understand `@agento/…`, the name in the first documentation.
+- `agento doctor` says so when `agento.yaml` changed after the running agent started. `agento validate` says what it does not
+  check: keys, plugins and prompt files.
+- To update: `npm install -g oneagento@next`, or the new image, then `agento plugin add` again for each plugin you use. Make a
+  backup first (`agento backup`): the older version cannot be used on an updated database. See "Back up and upgrade".
+
+### New in 1.0.0-rc.2
 
 - Reminders reach you when the chat is closed. The answer of a scheduled task that nobody is looking at becomes an alert, and
   with the `personal` profile alerts are notifications on your desktop (macOS, Linux, Windows). `agento chat` shows what you
@@ -26,34 +57,6 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
   recognised. `engine.mask_pasted_keys: false` turns this off.
 - `agento secrets set NAME` asks for the value without showing it, or reads it from a pipe, so it stays out of the shell
   history.
-
-### Since 1.0.0-rc.2
-
-- A web app: chat, approvals, scheduled tasks, logs and settings in the browser. `agento plugin add @oneagento/web`, restart,
-  and open the agent's address. The same pages can be hosted on a site of your own. See "Use the web app".
-- `agento pair` makes a one-time code that signs in a browser or phone, for chatting only or with `--admin` for full control.
-  The device gets access of its own, so the admin token stays where it is. `agento devices` lists the devices and signs them
-  out. With the `personal` profile the web app needs no sign-in on the computer of the agent.
-- In the `personal` profile, a paired device on the computer of the agent now has the access it was given; before, it had
-  yours. An `auth.authenticators` list of your own stays as it is; there, put `device_token` before `local`.
-- `skills/oneagento-config`: a skill for Claude Code that sets up, changes and repairs the configuration of your agent. It
-  brings ten ready-made agents, for example for Telegram, company policies, a website, research and uptime. See
-  `skills/README.md`.
-- The agent knows what it can do. Ask it whether you can write to it on Telegram, whether it can read your calendar or how its
-  memory works: it answers from its own setup (the new tool `about_myself`), says what is on, off or broken, and gives you the
-  steps to turn something on. Before, it guessed. Visitors of a public chatbot are not told what is set up. Plugins can
-  describe their own abilities.
-- The web app can notify you: **Settings → Notifications → Turn on notifications**. Reminders and alerts then reach that browser
-  also while the page is closed, until you turn it off, sign out or revoke the device. New alerts appear in the open app too.
-- More ways to get notified. Browsers can show alerts when your page is closed (`web_push`, for Chrome, Edge, Firefox and
-  Safari); webhooks can be signed with a `secret`; and with `@oneagento/bus-redis`, alerts can go to a Redis stream or channel.
-  See "Get notified".
-- `agento eval` ends after a case runs out of time while a helper agent works; before, it stayed open. The
-  report says which tools were called until then.
-- All packages have one name everywhere: `@oneagento/…`, in the documentation, on npm and in the container images. `plugins:`
-  and `agento plugin add` still understand `@agento/…`, the name in the first documentation.
-- `agento doctor` says so when `agento.yaml` changed after the running agent started. `agento validate` says what it does not
-  check: keys, plugins and prompt files.
 
 ### What it can do
 

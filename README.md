@@ -44,12 +44,13 @@ agento secrets set OPENROUTER_API_KEY   # asks for your key
 agento doctor                      # what is ready, and what is missing
 agento chat                        # talk to it here
 agento run                         # or serve the API on http://127.0.0.1:14014
+agento plugin add @oneagento/web   # the web app, at the same address after a restart
 ```
 
 In Docker:
 
 ```bash
-docker run --rm -p 127.0.0.1:14014:14014 -v agento-data:/data ghcr.io/oneagento/agento:1.0.0-rc.2
+docker run --rm -p 127.0.0.1:14014:14014 -v agento-data:/data ghcr.io/oneagento/agento:1.0.0-rc.3
 ```
 
 Complete setups for Docker Compose: a private agent [with Ollama](deploy/ollama/compose.yaml), a website chatbot

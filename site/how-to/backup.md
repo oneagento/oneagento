@@ -31,9 +31,11 @@ Never run the backup and the original at the same time. They have the same ident
 
 1. Make a backup.
 2. Stop the agent.
-3. Get the new version: `git pull && npm install` in the repository, or a new Docker image.
-4. Start it. The database is brought up to date by itself.
-5. Run `agento doctor`. It names settings that are no longer known.
+3. Get the new version: `npm install -g oneagento@next` (without `-g` in a project folder of your own), or the new container
+   image.
+4. Run `agento doctor`. It names settings that are no longer known, and plugins that are still in the old version:
+   `agento plugin add <name>` updates one. The container image `-full` brings its plugins along.
+5. Start it. The database is brought up to date by itself.
 
 The database cannot be changed back. To return to the old version, restore the backup.
 

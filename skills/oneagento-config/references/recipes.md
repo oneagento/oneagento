@@ -1,6 +1,6 @@
 # Recipes
 
-Each block is a complete part of `agento.yaml` for version 1.0.0-rc.2 or newer. Merge it into the sections that are
+Each block is a complete part of `agento.yaml` for version 1.0.0-rc.3 or newer. Merge it into the sections that are
 already there: every top-level name may appear only once.
 
 - [Models](#models)
@@ -10,6 +10,7 @@ already there: every top-level name may appear only once.
 - [Timezone and schedules](#timezone-and-schedules)
 - [Check-ins](#check-ins)
 - [Alerts](#alerts)
+- [Web app](#web-app)
 - [What it may do](#what-it-may-do)
 - [MCP servers](#mcp-servers)
 - [Documents](#documents)
@@ -162,6 +163,33 @@ The answers of schedules are `info`; one that failed or waits for a yes is `warn
 the profile's, so keep `desktop` in it if it should stay. On a server there is no desktop: leave it out.
 `scheduler.alert_results: never` keeps answers of schedules in their conversation only. `agento chat` shows what the user
 missed.
+
+More channels, each named in `routes` like the others:
+
+- **Browsers, also with the page closed:** `web_push`. The user presses **Turn on notifications** in the [web app](#web-app)
+  under **Settings → Notifications**. That also adds the route. It needs `https`, or the agent's own computer.
+- **A program that checks who sent it:** add `secret: "${secret:HOOK_SECRET}"` to a `webhook` sink, and its posts are signed.
+- **Redis:** a sink of type `redis`, with the plugin `@oneagento/bus-redis`.
+
+## Web app
+
+Chat, approvals, schedules, logs and settings in a browser. It is a plugin, so ask before the download:
+
+```bash
+agento plugin add @oneagento/web
+```
+
+After a restart it is at the agent's address, <http://127.0.0.1:14014> by default. With the `personal` profile it needs no
+sign-in on the agent's own computer. Any other browser or phone needs a one-time code, which the user makes in their own
+terminal, because it opens the agent:
+
+```bash
+agento pair            # may chat, and sees its own conversations
+agento pair --admin    # full control
+```
+
+The first one turns `pairing.enabled` on. `agento devices list` shows who is signed in, `agento devices revoke <id>` ends it.
+Another device must also be able to reach the agent: see [Server and website](#server-and-website).
 
 ## What it may do
 

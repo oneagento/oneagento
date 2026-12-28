@@ -1,6 +1,6 @@
 ---
 name: oneagento-config
-description: Create a new OneAgento agent from ready-made configurations, or set up, change or repair the configuration of one (the `agento` command, the `oneagento` npm package, an `.agento` folder with `agento.yaml`). Use it whenever someone wants to change what their OneAgento agent does or can do, even if they never say "config" - pick or switch models and API keys, connect Telegram or Discord, add schedules, reminders, alerts, check-ins, MCP servers, documents, skills or plugins, change its character, timezone, permissions or what it asks before doing, put it on a server or website - and when `agento doctor` or `agento validate` reports a problem or the agent ignores a setting. Not for changing OneAgento's own source code, and not for the older Python AgentO.
+description: Create a new OneAgento agent from ready-made configurations, or set up, change or repair the configuration of one (the `agento` command, the `oneagento` npm package, an `.agento` folder with `agento.yaml`). Use it whenever someone wants to change what their OneAgento agent does or can do, even if they never say "config" - pick or switch models and API keys, connect Telegram or Discord, add schedules, reminders, alerts, check-ins, MCP servers, documents, skills or plugins, turn on the web app or sign in a browser or phone, change its character, timezone, permissions or what it asks before doing, put it on a server or website - and when `agento doctor` or `agento validate` reports a problem or the agent ignores a setting. Not for changing OneAgento's own source code, and not for the older Python AgentO.
 ---
 
 # Configure OneAgento
@@ -33,8 +33,9 @@ agento doctor                 # its first line names the instance folder it uses
 agento validate --strict
 ```
 
-Everything here is for version **1.0.0-rc.2 or newer**. With an older one, offer to update first: the agent must be stopped,
-then `npm install oneagento@next` in its project folder, or the newer container image.
+Everything here is for version **1.0.0-rc.3 or newer**. With an older one, offer to update first: the agent must be stopped,
+then `agento backup <folder>`, `npm install oneagento@next` in its project folder (or the newer container image), and
+`agento plugin add <name>` for each plugin `agento doctor` calls outdated.
 
 Check that this is the folder the user means. The order is `--home <dir>`, `AGENTO_HOME`, the nearest `.agento` above the
 current folder, then the user's data folder.
@@ -56,7 +57,7 @@ agento config explain scheduler.timezone
 ```
 
 [references/recipes.md](references/recipes.md) has tested YAML for the common wishes: models, Telegram, Discord, schedules,
-alerts, permissions, MCP, documents, sub-agents, website, server. Read the part you need before writing your own.
+alerts, the web app, permissions, MCP, documents, sub-agents, website, server. Read the part you need before writing your own.
 
 An update of the package does not renew `config.reference.yaml`. After one, run `agento init` again: it leaves an existing
 `agento.yaml` alone and writes the list for the installed version.
