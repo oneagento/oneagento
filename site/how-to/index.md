@@ -11,6 +11,7 @@ Each guide solves one task and assumes you have an agent that answers. If not, s
 - [Test your agent](evals.md)
 
 **Reach it**
+- [Use the web app](web-app.md)
 - [Put a chatbot on a website](public-chatbot.md)
 - [Talk on Telegram or Discord](chat-channels.md)
 - [Write a client](clients.md)

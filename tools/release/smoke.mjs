@@ -171,6 +171,9 @@ try {
       // Redis has no server here; everything else must at least start.
       const failed = h.components.filter((c) => c.status === 'failed' && !/redis/.test(c.component));
       expect(!failed.length, `failed: ${JSON.stringify(failed)}`);
+      const page = await fetch(`${url}/`);
+      const script = /src="\.\/(assets\/[^"]+\.js)"/.exec(await page.text())?.[1];
+      expect(page.ok && script && (await fetch(`${url}/ui/${script}`)).ok, 'the web app is not served');
       return `${plugins.length} loaded`;
     }));
     await check('a plugin left behind by an upgrade is named, and updated', async () => {

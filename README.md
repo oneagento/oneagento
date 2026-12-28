@@ -7,7 +7,7 @@ your own machine, a public chatbot, a 24/7 server bot, a sandbox, or one agent i
   settings can also be changed while it runs; a profile can lock the ones that must not.
 - **Safe by default.** Risky tools ask first, files stay in a workspace, visitors get read-only
   tools, and `agento security check` finds dangerous combinations.
-- **Many ways in.** Terminal, HTTP and WebSocket API, Telegram, Discord, MCP, other agents (A2A and
+- **Many ways in.** Terminal, web app, HTTP and WebSocket API, Telegram, Discord, MCP, other agents (A2A and
   P2P).
 - **Runs anywhere.** One process with SQLite, or several with Postgres and Redis.
 
@@ -74,6 +74,7 @@ npm install
 alias agento="node $PWD/packages/cli/bin/agento.mjs"   # run it from the sources
 npm run check      # types, lint, layers and tests
 npm run openapi    # after changing a route, an event or a request body
+npm run web:build  # the pages of the web app (plugins/web), once before you turn that plugin on
 ```
 
 `packages/` holds what every OneAgento has, `plugins/` what you can add, and `tools/` the checks and the

@@ -29,6 +29,8 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 
 ### Since 1.0.0-rc.2
 
+- A web app: chat, approvals, scheduled tasks, logs and settings in the browser. `agento plugin add @oneagento/web`, restart,
+  and open the agent's address. The same pages can be hosted on a site of your own. See "Use the web app".
 - `skills/oneagento-config`: a skill for Claude Code that sets up, changes and repairs the configuration of your agent. It
   brings ten ready-made agents, for example for Telegram, company policies, a website, research and uptime. See
   `skills/README.md`.

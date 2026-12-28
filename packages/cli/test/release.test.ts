@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 interface Component { 'bom-ref': string; type?: string; name?: string; version?: string; purl: string; licenses?: { license?: { id?: string }; expression?: string }[] }
 interface Sbom { metadata: { component?: Component }; components: Component[]; dependencies: { ref: string; dependsOn: string[] }[] }
-type Release = (sbom: Sbom, options: { version: string; command: string; rename: (name: string) => string | undefined }) => { sbom: Sbom; problems: string[] };
+type Release = (sbom: Sbom, options: { version: string; command: string; rename: (name: string) => string | undefined; bundled?: { into: string; name: string; version: string; identifier?: string }[] }) => { sbom: Sbom; problems: string[] };
 const { releaseSbom } = (await import(new URL('../../../tools/release/sbom.mjs', import.meta.url).href)) as { releaseSbom: Release };
 
 const part = (name: string, licence?: string): Component => ({
@@ -29,6 +29,18 @@ it('stops at a licence nobody looked at', () => {
   expect(release([part('c', 'GPL-3.0')]).problems).toEqual(['c@1.0.0 has the licence GPL-3.0, which is not on the accepted list']);
   expect(release([part('d', '(MIT AND GPL-3.0)')]).problems).toHaveLength(1);
   expect(release([part('e')]).problems).toEqual(['e@1.0.0 names no licence']);
+});
+
+it('lists what is built into a package, and checks its licence too', () => {
+  const web = { metadata: {}, components: [ours('@oneagento/cli'), ours('@oneagento/web'), part('react', 'MIT')], dependencies: [{ ref: '@oneagento/web@0.0.0', dependsOn: [] }] };
+  const into = '@oneagento/web';
+  const { sbom, problems } = releaseSbom(web, {
+    version: '1.2.0', command: '@acme/agento', rename: (n) => (n === '@oneagento/cli' ? '@acme/agento' : n.replace('@oneagento/', '@acme/')),
+    bundled: [{ into, name: 'react', version: '1.0.0', identifier: 'MIT' }, { into, name: '@fonts/one', version: '2.0.0', identifier: 'OFL-1.1' }, { into, name: 'bad', version: '1.0.0', identifier: 'GPL-3.0' }, { into, name: 'mute', version: '1.0.0' }],
+  });
+  expect(problems).toEqual(['bad@1.0.0 has the licence GPL-3.0, which is not on the accepted list', 'mute@1.0.0 names no licence']);
+  expect(sbom.components.filter((c) => c['bom-ref'] === 'react@1.0.0')).toHaveLength(1);
+  expect(sbom.dependencies.find((d) => d.ref === '@acme/web@1.2.0')?.dependsOn).toEqual(['react@1.0.0', '@fonts/one@2.0.0', 'bad@1.0.0', 'mute@1.0.0']);
 });
 
 it('names our packages as they are published, and leaves out what is not', () => {

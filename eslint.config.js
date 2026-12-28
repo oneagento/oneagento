@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', 'coverage/**', '.claude/**', '.stryker-tmp/**', 'reports/**', 'site/.vitepress/cache/**', 'site/.vitepress/.temp/**'] },
+  { ignores: ['**/dist/**', 'plugins/web/app/**', 'plugins/web/pages/**', '**/node_modules/**', 'coverage/**', '.claude/**', '.stryker-tmp/**', 'reports/**', 'site/.vitepress/cache/**', 'site/.vitepress/.temp/**'] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {

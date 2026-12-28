@@ -47,7 +47,15 @@ COPY plugins/tools-imagegen/package.json plugins/tools-imagegen/
 COPY plugins/tools-videogen/package.json plugins/tools-videogen/
 COPY plugins/triggers-social/package.json plugins/triggers-social/
 COPY plugins/tui/package.json plugins/tui/
+COPY plugins/web/package.json plugins/web/
 RUN npm ci --omit=dev --no-audit --no-fund --cache /tmp/npm-cache && rm -rf /tmp/npm-cache
+
+# The web app's pages, built with tools that stay out of the image.
+FROM manifests AS web-pages
+COPY plugins/web/package.json plugins/web/
+RUN npm ci -w plugins/web --no-audit --no-fund --cache /tmp/npm-cache
+COPY plugins/web plugins/web
+RUN npm run pages -w @oneagento/web
 
 FROM base AS runtime
 ENV NODE_ENV=production \
@@ -83,6 +91,9 @@ COPY plugins/tools-imagegen plugins/tools-imagegen
 COPY plugins/tools-videogen plugins/tools-videogen
 COPY plugins/triggers-social plugins/triggers-social
 COPY plugins/tui plugins/tui
+COPY plugins/web/package.json plugins/web/
+COPY plugins/web/src plugins/web/src
+COPY --from=web-pages /app/plugins/web/pages plugins/web/pages
 USER node
 
 # Last, so that it is what a plain `docker build` makes.

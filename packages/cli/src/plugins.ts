@@ -26,6 +26,7 @@ export interface PluginModule {
 
 /** The optional plugins this project ships, with the config sections each owns. */
 export const OPTIONAL_PLUGINS: readonly { name: string; /** What it adds, in a few words. */ title: string; technical?: boolean; sections: readonly string[]; summary: string }[] = [
+  { name: '@oneagento/web', title: 'Web app in the browser', sections: [], summary: 'the web app, served by the agent itself at /ui/: chat, approvals, automations, logs and settings in a browser' },
   { name: '@oneagento/tools-image', title: 'Pictures: read and save', sections: ['image_tools'], summary: 'read and save images, and read the text in them (OCR)' },
   { name: '@oneagento/tools-imagegen', title: 'Pictures: make new ones', sections: ['image_gen_tools'], summary: 'make images from a description with a model of kind image (costs money per image)' },
   { name: '@oneagento/tools-videogen', title: 'Videos', sections: ['video_gen_tools'], summary: 'make, continue, edit and upscale videos with a model of kind video, as background jobs (costs money per video; continue_video uses ffmpeg)' },

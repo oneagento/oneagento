@@ -57,7 +57,14 @@ const nameOf = (n) => (n === COMMAND ? opts.name : n.replace(/^@oneagento\//, `$
 /** The names of our packages in code, texts and declarations, when they are published under another scope. */
 const rename = (text) => (opts.scope === '@oneagento' ? text : text.replaceAll('@oneagento/', `${opts.scope}/`));
 
-const { sbom, problems } = releaseSbom(workspaceSbom(root), { version: opts.version, command: opts.name, rename: (n) => (NOT_PUBLISHED.has(n) ? undefined : nameOf(n)) });
+// The web app is built first: its package carries the pages, not the parts they are made of.
+const webApp = '@oneagento/web';
+const pages = join(root, 'plugins/web/pages');
+const vite = spawnSync(process.execPath, [join(root, 'node_modules/vite/bin/vite.js'), 'build', join(root, 'plugins/web/app'), '--logLevel', 'warn'], { cwd: root, encoding: 'utf8' });
+if (vite.status !== 0) fail(`the web app does not build:\n${vite.stdout}${vite.stderr}`);
+const bundled = readJson(join(pages, 'licenses.json')).map(({ name, version, identifier }) => ({ into: webApp, name, version, identifier }));
+
+const { sbom, problems } = releaseSbom(workspaceSbom(root), { bundled, version: opts.version, command: opts.name, rename: (n) => (NOT_PUBLISHED.has(n) ? undefined : nameOf(n)) });
 if (problems.length) fail(`look at these licences, then add them to tools/release/sbom.mjs or drop the package:\n${problems.join('\n')}`);
 writeFileSync(join(out, 'sbom.cdx.json'), `${JSON.stringify(sbom, null, 2)}\n`);
 

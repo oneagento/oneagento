@@ -26,6 +26,7 @@ export default defineConfig({
         text: 'How to',
         items: [
           { text: 'All guides', link: '/how-to/' },
+          { text: 'Use the web app', link: '/how-to/web-app' },
           { text: 'Choose models', link: '/how-to/models' },
           { text: 'Decide what the agent may do', link: '/how-to/permissions' },
           { text: 'Add tools with MCP', link: '/how-to/mcp' },

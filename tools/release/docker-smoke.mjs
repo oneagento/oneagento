@@ -136,6 +136,7 @@ if (opts.full) {
     // Redis has no server here.
     const failed = (await health()).components.filter((c) => c.status === 'failed' && !/redis/.test(c.component));
     expect(!failed.length, `failed: ${JSON.stringify(failed)}`);
+    passed(await docker(['exec', id, 'node', '-e', "fetch('http://127.0.0.1:14014/').then(async r=>process.exit(r.ok&&(await r.text()).includes('<div id=\"root\">')?0:1),()=>process.exit(1))"]), 'the web app');
     passed(await docker(['exec', id, 'ffmpeg', '-version']), 'ffmpeg');
   });
 }

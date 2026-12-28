@@ -9,6 +9,7 @@ secrets.env
 .agento/
 *.log
 .npm-cache/
+plugins/web/pages/
 
 # Agent worktrees (local only)
 .claude/worktrees/

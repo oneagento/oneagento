@@ -1,0 +1,45 @@
+{
+  "name": "@oneagento/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "OneAgento plugin: the web app, served by the agent itself (chat, approvals, automations, logs, settings)",
+  "keywords": [
+    "agento-plugin"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist",
+    "pages"
+  ],
+  "scripts": {
+    "dev": "vite app",
+    "pages": "vite build app",
+    "typecheck": "tsc -p app/tsconfig.json",
+    "lint": "oxlint --quiet -c app/.oxlintrc.json app/src"
+  },
+  "dependencies": {
+    "@oneagento/config": "*",
+    "@oneagento/kernel": "*",
+    "@oneagento/server": "*"
+  },
+  "devDependencies": {
+    "@fontsource-variable/geist": "^6.0.1",
+    "@fontsource-variable/geist-mono": "^6.0.1",
+    "@oneagento/testkit": "*",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "oxlint": "^1.100.0",
+    "qrcode.react": "^4.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.5"
+  }
+}

@@ -12,14 +12,16 @@
     "plugins/*"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p tsconfig.json && npm run typecheck -w @oneagento/web",
+    "lint": "eslint . && npm run lint -w @oneagento/web",
     "test": "vitest run && AGENTO_TEST_NATIVE=1 vitest run --retry 2",
     "test:offline": "node tools/test/offline.mjs",
     "coverage": "vitest run --coverage",
     "mutation": "stryker run",
     "layer-check": "node tools/layer-check/layer-check.mjs",
     "check": "npm run typecheck && npm run lint && npm run layer-check && npm run test",
+    "web:build": "npm run pages -w @oneagento/web",
+    "web:dev": "npm run dev -w @oneagento/web",
     "openapi": "node packages/cli/scripts/openapi.ts && npm run docs:reference",
     "docs:reference": "node packages/cli/scripts/reference-docs.ts",
     "release:build": "node tools/release/build.mjs",
