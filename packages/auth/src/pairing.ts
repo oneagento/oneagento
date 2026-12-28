@@ -123,11 +123,21 @@ export class PairingService {
     const given = Buffer.from(this.hash(deviceId, secret), 'hex');
     const stored = Buffer.from(row.token_hash, 'hex');
     if (given.length !== stored.length || !timingSafeEqual(given, stored)) return undefined;
-    const ttlDays = this.settings().deviceTokenTtlDays;
+    if (this.expired(row.created_at)) return undefined;
     const now = this.now();
-    if (ttlDays > 0 && now > row.created_at + ttlDays * 86_400_000) return undefined;
     await this.db.updateTable('devices').set({ last_seen_at: now }).where('device_id', '=', deviceId).execute();
     return toDevice({ ...row, last_seen_at: now });
+  }
+
+  /** Whether the device's token would be accepted now. */
+  async active(deviceId: string): Promise<boolean> {
+    const row = await this.db.selectFrom('devices').select(['revoked_at', 'created_at']).where('device_id', '=', deviceId).executeTakeFirst();
+    return row !== undefined && row.revoked_at === null && !this.expired(row.created_at);
+  }
+
+  private expired(createdAt: number): boolean {
+    const ttlDays = this.settings().deviceTokenTtlDays;
+    return ttlDays > 0 && this.now() > createdAt + ttlDays * 86_400_000;
   }
 
   async list(): Promise<Device[]> {

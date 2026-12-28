@@ -164,10 +164,12 @@ export interface StoredPushSubscription {
   auth: string;
   /** The public key of this instance it was made for. */
   vapidKey: string;
+  /** Who subscribed (`device:…`, `apikey:…`, `operator`), to stop when that access is taken back. */
+  principalId?: string;
   createdAt: number;
 }
 
-const toSubscription = (r: PushSubscriptionsTable): StoredPushSubscription => ({ id: r.id, userId: r.user_id, endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth, vapidKey: r.vapid_key, createdAt: Number(r.created_at) });
+const toSubscription = (r: PushSubscriptionsTable): StoredPushSubscription => ({ id: r.id, userId: r.user_id, endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth, vapidKey: r.vapid_key, ...(r.principal_id ? { principalId: r.principal_id } : {}), createdAt: Number(r.created_at) });
 
 /** More than this many browsers of one person: the oldest is dropped. */
 export const MAX_PUSH_SUBSCRIPTIONS = 20;
@@ -184,7 +186,7 @@ export class PushSubscriptionsRepo {
   /** A browser that subscribes again, or for another person, replaces what was known of it. */
   async save(input: Omit<StoredPushSubscription, 'id' | 'createdAt'>): Promise<StoredPushSubscription> {
     const at = this.now();
-    const fields = { user_id: input.userId, p256dh: input.p256dh, auth: input.auth, vapid_key: input.vapidKey, created_at: at };
+    const fields = { user_id: input.userId, p256dh: input.p256dh, auth: input.auth, vapid_key: input.vapidKey, principal_id: input.principalId ?? null, created_at: at };
     await this.db.insertInto('push_subscriptions').values({ id: newId('psh', at), endpoint: input.endpoint, ...fields })
       .onConflict((oc) => oc.column('endpoint').doUpdateSet(fields)).execute();
     const all = await this.list(input.userId);

@@ -220,7 +220,7 @@ const HeartbeatCard: React.FC<{ apiBaseUrl: string; adminToken: string; onNaviga
         What to check
         <textarea className="inp" rows={4} value={draft.prompt} onChange={e => setDraft({ ...draft, prompt: e.target.value })} />
         <span style={{ fontSize: 12, fontWeight: 400, color: "var(--text-muted)" }}>
-          Runs on <button type="button" className="btn-quiet" onClick={() => onNavigate("settings", "models")} style={{ background: "none", border: 0, padding: 0, color: "var(--brand-400)", cursor: "pointer", font: "inherit" }}>{heartbeatModel || "the default model"}</button>. Alerts are saved below and pushed to your notification channels.
+          Runs on <button type="button" className="btn-quiet" onClick={() => onNavigate("settings", "models")} style={{ background: "none", border: 0, padding: 0, color: "var(--brand-400)", cursor: "pointer", font: "inherit" }}>{heartbeatModel || "the default model"}</button>. Alerts are saved below and pushed to your notification channels, <button type="button" onClick={() => onNavigate("settings", "notifications")} style={{ background: "none", border: 0, padding: 0, color: "var(--brand-400)", cursor: "pointer", font: "inherit" }}>such as this browser</button>.
         </span>
       </label>
 

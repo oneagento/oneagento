@@ -13,9 +13,12 @@ import { useIsMobile } from "./lib/useIsMobile";
 import { apiFetch } from "./lib/api";
 import { readStored, startingServer } from "./lib/server";
 import { SignIn, takePairCode, whoAmI } from "./lib/signIn";
+import { AlertCards } from "./components/AlertCards";
+import { AgentAlert, continueAlert, currentMode, followAlerts, getAlert, keepOn, markRead, showHere, takeAlertId } from "./lib/alerts";
 
 // Before anything else reads the address.
 const STARTING_CODE = takePairCode();
+const STARTING_ALERT = takeAlertId();
 
 export interface HealthWarning {
   component: string;
@@ -35,6 +38,8 @@ export default function App() {
   const [adminToken, setAdminToken] = useState(() => readStored("adminToken", ""));
   const [signIn, setSignIn] = useState<SignIn>({ state: "checking" });
   const [linkCode, setLinkCode] = useState(STARTING_CODE);
+  const [alerts, setAlerts] = useState<AgentAlert[]>([]);
+  const [alertToOpen, setAlertToOpen] = useState(STARTING_ALERT);
   const [route, setRoute] = useState(parseHash);
   const [navOpen, setNavOpen] = useState(false);
   const [health, setHealth] = useState<Health>("unknown");
@@ -47,6 +52,8 @@ export default function App() {
     const onHash = () => {
       const code = takePairCode();
       if (code) setLinkCode(code);
+      const alert = takeAlertId();
+      if (alert) setAlertToOpen(alert);
       setRoute(parseHash());
     };
     window.addEventListener("hashchange", onHash);
@@ -68,6 +75,46 @@ export default function App() {
     });
     return () => { cancelled = true; };
   }, [apiBaseUrl, adminToken, navigate]);
+
+  // ── alerts ──
+  const signedIn = signIn.state === "in";
+  const addAlert = useCallback((a: AgentAlert) => setAlerts(prev => (prev.some(x => x.id === a.id) ? prev : [a, ...prev])), []);
+  const openAlert = useCallback(async (a: AgentAlert) => {
+    const sessionId = await continueAlert(apiBaseUrl, adminToken, a.id);
+    setAlerts(prev => prev.filter(x => x.id !== a.id));
+    navigate("chat", sessionId);
+  }, [apiBaseUrl, adminToken, navigate]);
+
+  useEffect(() => {
+    if (!signedIn) { setAlerts([]); return; }
+    keepOn(apiBaseUrl, adminToken).catch(() => undefined);
+    return followAlerts(apiBaseUrl, adminToken, a => {
+      addAlert(a);
+      if (document.visibilityState === "hidden" && currentMode() === "open") showHere(a, () => setAlertToOpen(a.id));
+    });
+  }, [signedIn, apiBaseUrl, adminToken, addAlert]);
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMessage = (e: MessageEvent) => {
+      if (e.data?.type === "alert") addAlert(e.data.alert);
+      if (e.data?.type === "open-alert") setAlertToOpen(String(e.data.id));
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [addAlert]);
+
+  // A clicked notification: a scheduled answer opens its conversation. Anything else is shown first,
+  // because continuing it gives the agent work.
+  useEffect(() => {
+    if (!signedIn || !alertToOpen) return;
+    setAlertToOpen("");
+    getAlert(apiBaseUrl, adminToken, alertToOpen).then(a => {
+      if (!a) return;
+      if (a.source === "schedule") return openAlert(a).catch(() => addAlert(a));
+      addAlert(a);
+    }).catch(() => undefined);
+  }, [signedIn, alertToOpen, apiBaseUrl, adminToken, openAlert, addAlert]);
 
   useEffect(() => {
     let cancelled = false;
@@ -130,7 +177,7 @@ export default function App() {
 
         <main style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, overflow: "hidden" }}>
           <div style={{ flex: 1, display: page === "chat" ? "flex" : "none", flexDirection: "column", minHeight: 0 }}>
-            <ChatPage {...shared} engineActive={engineActive} openSessionId={page === "chat" ? sub : undefined} onPendingApprovalsChange={setPendingApprovals} onNavigate={navigate} />
+            <ChatPage {...shared} shown={page === "chat"} engineActive={engineActive} openSessionId={page === "chat" ? sub : undefined} onPendingApprovalsChange={setPendingApprovals} onNavigate={navigate} />
           </div>
           {page === "overview" && <OverviewPage {...shared} warnings={warnings} health={health} tab={sub} onTab={t => navigate("overview", t)} onNavigate={navigate} />}
           {page === "tools" && <ToolsPage {...shared} warnings={warnings} />}
@@ -152,6 +199,12 @@ export default function App() {
 
         <ApplyChangesBar {...shared} />
       </div>
+
+      <AlertCards
+        alerts={alerts}
+        onOpen={openAlert}
+        onDismiss={a => { setAlerts(prev => prev.filter(x => x.id !== a.id)); if (a.source !== "test") void markRead(apiBaseUrl, adminToken, a.id); }}
+      />
     </div>
   );
 }

@@ -1728,6 +1728,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/notifications/push/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test alert to one of your browsers
+         * @description Only to that browser, whatever `notify_router` says, and not stored. `ok: false` says why the push service did not take it.
+         *
+         *     Requires `notifications:read`.
+         */
+        post: operations["postNotificationsPushByIdTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/notifications/stream": {
         parameters: {
             query?: never;
@@ -6443,6 +6465,42 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running. */
+            503: components["responses"]["Problem"];
+        };
+    };
+    postNotificationsPushByIdTest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key (and body) within 24 hours returns the first answer instead of doing it again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Send a test alert to one of your browsers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        error?: string;
+                    };
+                };
+            };
+            /** @description Not signed in. */
+            401: components["responses"]["Problem"];
+            /** @description Signed in, but without the scope this needs. */
+            403: components["responses"]["Problem"];
+            /** @description Not found (or not yours). */
+            404: components["responses"]["Problem"];
             /** @description A part of the system this needs is not running. */
             503: components["responses"]["Problem"];
         };

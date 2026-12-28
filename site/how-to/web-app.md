@@ -32,6 +32,12 @@ the code in the app. The browser gets access of its own and never sees your admi
 The first `agento pair` turns pairing on (`pairing.enabled`). A browser stays signed in until you revoke it;
 `pairing.device_token_ttl_days` sets a limit. In Docker, run it as `docker exec agento agento pair --admin`.
 
+## Get reminders and alerts
+
+Press **Turn on notifications** under **Settings → Notifications**. See [Get notified](notifications.md#in-the-web-app).
+
+## Give access to others
+
 For a program or for somebody else, an [API key](clients.md) can allow exactly what they need. The app takes one under **Use a
 token instead**.
 

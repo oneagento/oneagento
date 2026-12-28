@@ -30,7 +30,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({ apiBaseU
   return (
     <div style={{ maxWidth: 500 }}>
       <ModalSection
-        label="Notifications"
+        label="Incoming messages from sources"
         note="Configured notification sources (Discord, Telegram, watched files, webhooks — set up via Environment Variables) feed the agent as instructions. This is the master on/off switch."
       >
         <label style={{ fontSize: 12, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 10 }}>
@@ -38,9 +38,9 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({ apiBaseU
             <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} />
             <span className="toggle-track" />
           </label>
-          Notifications Enabled
+          Sources on
         </label>
-        <SaveResultRow saving={saving} result={result} label="Save Notifications Config" onClick={() => run(() => api.config.patchNotifications({ enabled }))} />
+        <SaveResultRow saving={saving} result={result} label="Save" onClick={() => run(() => api.config.patchNotifications({ enabled }))} />
       </ModalSection>
     </div>
   );

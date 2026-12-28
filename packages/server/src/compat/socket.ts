@@ -44,6 +44,9 @@ class V1Connection {
   private sessionId = newId('ses');
   private stopEvents?: () => void;
   private leave?: () => void;
+  /** Whether a person can see the tab now; one that cannot be seen does not keep reminders from being alerts. */
+  private watching = true;
+  private ready = false;
   private queue: Promise<void> = Promise.resolve();
   private readonly ws: WebSocket;
   private readonly principal: Principal;
@@ -73,6 +76,7 @@ class V1Connection {
   private dispose(): void {
     this.stopEvents?.();
     this.stopEvents = undefined;
+    this.ready = false;
     this.leave?.();
     this.deps.state.detach(this.sessionId, this.id);
   }
@@ -109,7 +113,7 @@ class V1Connection {
     this.stopEvents = this.deps.services.get(EVENT_BUS).subscribe(this.sessionId, (e) => {
       // Approval frames look up the call's arguments, so frames go out through one queue to keep their order.
       this.queue = this.queue.then(() => (e.seq > 0 && e.seq <= lastReplayed ? undefined : this.forward(e))).catch(() => undefined);
-    });
+    }, { audience: false });
     const count = session ? await this.store().messageCount(session.id) : 0;
     this.send({
       type: 'session_ready', session_id: this.sessionId, channel_id: this.channelId, message_count: count,
@@ -129,7 +133,18 @@ class V1Connection {
       release();
     }
     this.deps.state.attach(this.sessionId, this.id, { channelId: this.channelId, send: (f) => this.send(f) });
-    this.leave = this.deps.services.tryGet(PRESENCE)?.attach(this.sessionId, this.channelId, WEB_SURFACE);
+    this.ready = true;
+    this.watch(this.watching);
+  }
+
+  private watch(on: boolean): void {
+    this.watching = on;
+    if (!this.ready || on === Boolean(this.leave)) return;
+    if (on) this.leave = this.deps.services.tryGet(PRESENCE)?.attach(this.sessionId, this.channelId, WEB_SURFACE);
+    else {
+      this.leave?.();
+      this.leave = undefined;
+    }
   }
 
   private async forward(e: EngineEvent): Promise<void> {
@@ -141,12 +156,13 @@ class V1Connection {
   }
 
   private async onFrame(text: string): Promise<void> {
-    let body: { message?: unknown };
+    let body: { message?: unknown; watching?: unknown };
     try {
-      body = JSON.parse(text) as { message?: unknown };
+      body = JSON.parse(text) as { message?: unknown; watching?: unknown };
     } catch {
       return this.error('Invalid JSON');
     }
+    if (typeof body.watching === 'boolean') this.watch(body.watching);
     const message = typeof body.message === 'string' ? body.message.trim() : '';
     if (!message) return;
     const services = this.deps.services;

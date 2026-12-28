@@ -32,13 +32,31 @@ notify_router:
 |---|---|
 | `desktop` | On the agent's own computer. Linux needs `notify-send` (package `libnotify-bin` or `libnotify`) |
 | `telegram`, `discord` | In a chat with [your bot](chat-channels.md). Reply `/continue <id>` to go on from the alert |
-| `web_push` | In browsers, also when the page is closed. See [Closed pages](#closed-pages) |
+| `web_push` | In browsers, also when the page is closed. See [In the web app](#in-the-web-app) |
 | type `webhook` | Any web address. `format: text` suits push services such as ntfy; `json` suits programs |
 | type `redis` | Programs that read a Redis stream or channel. See [Other programs](#other-programs) |
 | your own | See [below](#add-a-channel-of-your-own) |
 
 A failed delivery is tried again later. `agento doctor` says which channels can work here. macOS shows them only
 if notifications are allowed for *Script Editor* in System Settings.
+
+## In the web app
+
+Open the [web app](web-app.md), go to **Settings → Notifications** and press **Turn on notifications**. The browser asks once
+whether it may show them. From then on it shows your alerts, also while the page is closed, and a click leads to the
+conversation. **Send a test** shows whether it works.
+
+- **The agent's setting:** if no alerts go to browsers yet, the button also adds `web_push` to `notify_router.routes`. A
+  browser that may only chat cannot change that; then you do it.
+- **Where it works:** on `https` addresses, and on the agent's own computer. On an iPhone or iPad, add the page to the home
+  screen first and open it from there.
+- **Twice on one computer:** with the `personal` profile the agent's computer shows alerts by itself (`desktop`). Turn them on
+  in the browsers of your other devices, or take `desktop` out of the routes.
+- **When it stops:** with **Turn off**, when you sign out, and when you take the browser's access back with
+  `agento devices revoke`. The same place lists your other browsers.
+
+While the app is open, new alerts also appear in it as cards. A conversation in a hidden tab, or behind another page of the app,
+counts as not seen, so its reminders become alerts.
 
 ## In a web page or your own app
 
@@ -111,8 +129,9 @@ async function pushAlertsHere() {
 }
 ```
 
-`GET /api/v2/notifications/push` lists your browsers, and `DELETE /api/v2/notifications/push/<id>` stops one. Browsers that
-unsubscribed are forgotten by themselves. Long alerts are cut to fit.
+`GET /api/v2/notifications/push` lists your browsers, `POST /api/v2/notifications/push/<id>/test` sends one a test, and `DELETE
+/api/v2/notifications/push/<id>` stops it. Browsers that unsubscribed are forgotten by themselves, and so are those whose device
+or API key was revoked. Long alerts are cut to fit.
 
 ### What was missed
 

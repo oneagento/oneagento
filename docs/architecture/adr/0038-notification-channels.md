@@ -48,6 +48,22 @@ agent's `notify_user` used them, and nothing worked without setting up a service
 7. **`redis`**, in the plugin `bus-redis`: a stream (kept) or a channel (nobody listening counts as
    not delivered).
 
+## Addendum (2026-12-29): the web app
+
+1. **One button** asks the browser, subscribes it and, for whoever may change settings, adds `web_push` to the routes when no
+   level goes there. Routes an operator chose are not changed. If alerts are off as a whole while other places are routed, the
+   app names those places and asks first.
+2. **A subscription ends with the access it was made with.** It stores the principal, and before each push the notifier asks
+   `AuthService.stillAccepted`. Otherwise a lost laptop would go on showing alerts after its device was revoked. An API key and
+   a paired device can be taken back one by one; the operator's own token cannot, so nothing is checked there.
+3. **Signing out turns it off in the browser first,** so that nothing arrives even when the agent cannot be reached.
+4. **The service worker shows nothing while somebody looks at the app;** the app gets the alert as a card. Safari demands a
+   notification for every push, so there it is shown as well. The worker keeps no files.
+5. **A click never gives the agent work.** The answer of a scheduled task opens its conversation. Any other alert is shown, and
+   the person decides to continue it.
+6. **A hidden tab is nobody looking.** The v1 socket takes `{"watching": false}`; the tab still gets the answers. Without a push
+   service the open page shows notifications itself.
+
 ## Not built
 
 Push to the phone app through the platform's service, and MQTT.

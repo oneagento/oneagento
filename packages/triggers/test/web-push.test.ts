@@ -68,7 +68,9 @@ describe('the web_push sink', () => {
   let clock: FakeClock;
   let calls: { url: string; init: RequestInit }[];
   let status: (url: string) => number;
+  let ended: Set<string>;
   const sink = () => webPushSink({
+    accepted: async (id) => !ended.has(id),
     subscriptions: () => repo, keys: () => vapidKeys(credentials), clock, settings: () => ({ contact: 'mailto:me@example.com', services: [] }),
     fetch: (async (url: string, init: RequestInit) => { calls.push({ url, init }); return new Response(null, { status: status(url) }); }) as unknown as typeof fetch,
   })({});
@@ -82,6 +84,7 @@ describe('the web_push sink', () => {
     repo = new PushSubscriptionsRepo(db, () => clock.now());
     credentials = new CredentialStore(db, () => 'secret', () => clock.now());
     calls = [];
+    ended = new Set();
     status = () => 201;
   });
 
@@ -102,6 +105,15 @@ describe('the web_push sink', () => {
     const pub = bytes(k ?? '');
     const key = createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: pub.subarray(1, 33).toString('base64url'), y: pub.subarray(33).toString('base64url') }, format: 'jwk' });
     expect(verify('sha256', Buffer.from(`${head}.${claims}`), { key, dsaEncoding: 'ieee-p1363' }, bytes(signature ?? ''))).toBe(true);
+  });
+
+  it('sends nothing more to a browser whose access was taken back, and forgets it', async () => {
+    const vapidKey = vapidPublicKey(await vapidKeys(credentials));
+    for (const id of ['device:lost', 'device:kept']) await repo.save({ userId: 'ann', endpoint: `https://web.push.apple.com/${id.slice(7)}`, ...browser(), vapidKey, principalId: id });
+    ended.add('device:lost');
+    expect(await sink().deliver(alert, '')).toEqual({ ok: true });
+    expect(calls.map((c) => c.url)).toEqual(['https://web.push.apple.com/kept']);
+    expect((await repo.list('ann')).map((s) => s.principalId)).toEqual(['device:kept']);
   });
 
   it('forgets browsers that are gone, and tries again only when none got it', async () => {

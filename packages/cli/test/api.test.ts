@@ -2745,6 +2745,26 @@ describe('alerts (P5-03)', () => {
     c.ws.close();
   }, 20_000);
 
+  it('a tab of the web app that nobody can see does not keep an answer from becoming an alert', async () => {
+    await boot('scheduler: {poll_interval_seconds: 1}\n', [{ text: 'hello' }, { text: 'Seen.' }, { text: 'Not seen.' }], withAlerts);
+    const sid = (await call('POST', '/api/v2/messages', { body: { text: 'hi', wait: true } })).json.sessionId as string;
+    const ws = new WebSocket(`${base.replace('http', 'ws')}/engine/ws/tab-w?resume=${sid}`, ['agento.v1', `agento.admin.${encodeURIComponent(admin)}`]);
+    const frames: { type: string; payload?: { content?: string } }[] = [];
+    ws.addEventListener('message', (m) => void frames.push(JSON.parse(String(m.data))));
+    await until(() => frames.some((f) => f.type === 'session_ready'));
+    const remind = () => call('POST', '/api/v2/schedules', { body: { description: 'Say something.', inSeconds: 1, sessionId: sid } });
+    const answered = (text: string) => until(() => frames.some((f) => f.type === 'done' && f.payload?.content === text));
+    await remind();
+    await answered('Seen.');
+    ws.send(JSON.stringify({ watching: false }));
+    await remind();
+    // The tab still gets the answer, for when somebody looks again.
+    await answered('Not seen.');
+    await until(async () => (await call('GET', '/api/v2/notifications')).json.total > 0);
+    expect((await call('GET', '/api/v2/notifications')).json.notifications.map((n: { text: string }) => n.text)).toEqual(['Not seen.']);
+    ws.close();
+  }, 20_000);
+
   it('a browser subscribes, gets alerts while its page is closed, and can stop that', async () => {
     hooks.length = 0;
     await boot('notify_router:\n  enabled: true\n  routes: {critical: [web_push]}\n', [{ toolCalls: [{ name: 'notify_user', args: { user_notify_text: 'The disk is full.', level: 'critical' } }] }, { text: 'Told you.' }], withAlerts);
@@ -2763,6 +2783,11 @@ describe('alerts (P5-03)', () => {
     await call('POST', '/api/v2/messages', { body: { text: 'watch the disk', wait: true } });
     await until(() => hooks.length > 0);
     expect(hooks[0]?.url).toBe('https://updates.push.services.mozilla.com/wpush/v2/abc');
+    // A test goes to that browser alone and is not kept.
+    expect((await call('POST', `${push}/${made.json.id}/test`)).json).toEqual({ ok: true });
+    expect(hooks).toHaveLength(2);
+    expect((await call('GET', '/api/v2/notifications')).json.total).toBe(1);
+    expect((await call('POST', `${push}/psh_none/test`)).status).toBe(404);
     expect((await call('DELETE', `${push}/${made.json.id}`)).status).toBe(204);
     expect((await call('DELETE', `${push}/${made.json.id}`)).status).toBe(404);
   });

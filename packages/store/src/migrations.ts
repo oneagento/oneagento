@@ -721,6 +721,12 @@ const core: Record<string, Migration> = {
       await db.schema.createIndex('push_subscriptions_user').on('push_subscriptions').columns(['user_id', 'created_at']).execute();
     },
   },
+  // Which credential subscribed: a device that was signed out gets no more alerts.
+  '0032_push_principal': {
+    async up(db) {
+      await db.schema.alterTable('push_subscriptions').addColumn('principal_id', 'text').execute();
+    },
+  },
 };
 
 export interface MigrationReport {

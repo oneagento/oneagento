@@ -254,6 +254,7 @@ export interface PushSubscriptionsTable {
   p256dh: string;
   auth: string;
   vapid_key: string;
+  principal_id: string | null;
   created_at: number;
 }
 

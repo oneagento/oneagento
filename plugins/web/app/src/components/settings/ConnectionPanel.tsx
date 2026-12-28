@@ -3,6 +3,7 @@ import { ModalSection } from "../ui/Modal";
 import { credentialKind } from "../../lib/api";
 import { OWN_SERVER } from "../../lib/server";
 import { browserName, endToken, signInWithCode, SignIn } from "../../lib/signIn";
+import { turnOff } from "../../lib/alerts";
 import { Spinner } from "./common";
 
 const TOKEN_LABEL: Record<string, string> = {
@@ -73,6 +74,7 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
   });
 
   const signOut = () => run(async () => {
+    await turnOff(apiBaseUrl, adminToken).catch(() => undefined);
     const ended = await endToken(apiBaseUrl, adminToken);
     remember("");
     setMessage(ended ? "Signed out." : "Signed out here, but the agent did not end this browser's access. Do it there: run “agento devices list”, then “agento devices revoke <id>”.");

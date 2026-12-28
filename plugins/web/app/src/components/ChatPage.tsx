@@ -16,6 +16,8 @@ import { Icon } from "./ui/Icon";
 interface ChatPageProps {
   apiBaseUrl: string;
   adminToken: string;
+  /** False while another page of the app is in front. */
+  shown: boolean;
   engineActive: boolean;
   openSessionId?: string;
   onPendingApprovalsChange: (n: number) => void;
@@ -80,7 +82,7 @@ function randomId(): string {
     : Math.random().toString(36).slice(2, 14);
 }
 
-export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, engineActive, openSessionId, onPendingApprovalsChange, onNavigate }) => {
+export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, shown, engineActive, openSessionId, onPendingApprovalsChange, onNavigate }) => {
   const isMobile = useIsMobile();
   const [currentSession, setCurrentSession] = useState<string | null>(null);
   const [mobileShowList, setMobileShowList] = useState(true);
@@ -227,6 +229,18 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, engi
     setWsConnected(false);
   }, []);
 
+  // Whoever cannot see the conversation counts as away: an answer that comes meanwhile is an alert.
+  const shownRef = useRef(shown);
+  const tellWatching = useCallback(() => {
+    if (wsRef.current?.readyState === WebSocket.OPEN) wsRef.current.send(JSON.stringify({ watching: shownRef.current && document.visibilityState === "visible" }));
+  }, []);
+  useEffect(() => {
+    shownRef.current = shown;
+    tellWatching();
+    document.addEventListener("visibilitychange", tellWatching);
+    return () => document.removeEventListener("visibilitychange", tellWatching);
+  }, [shown, tellWatching]);
+
   const connectWs = useCallback((opts: { channelId: string; resumeSessionId?: string }) => {
     disconnectWs();
     const wsBase = apiBaseUrl.replace(/^http/, "ws");
@@ -245,7 +259,10 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, engi
     const ws = new WebSocket(wsUrl, protocols);
     wsRef.current = ws;
 
-    ws.onopen = () => setWsConnected(true);
+    ws.onopen = () => {
+      setWsConnected(true);
+      tellWatching();
+    };
 
     ws.onmessage = (event) => {
       let ev: ChatEvent;
@@ -388,7 +405,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, engi
       setWsConnected(false);
       setPresence([]);
     };
-  }, [apiBaseUrl, adminToken, disconnectWs, fetchSessions, loadPendingApprovals]);
+  }, [apiBaseUrl, adminToken, disconnectWs, fetchSessions, loadPendingApprovals, tellWatching]);
 
   useEffect(() => () => disconnectWs(), [disconnectWs]);
 

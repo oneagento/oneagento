@@ -350,6 +350,24 @@ describe('device pairing', () => {
   });
 
   // TST-0778 TST-0779 TST-0855 TST-0857 TST-0858
+  it('knows whether the access behind an id still stands', async () => {
+    const { auth } = make('pairing:\n  enabled: true\n');
+    const device = await pairing.exchange((await pairing.mint()).code, 'phone');
+    const key = await keys.create({ role: 'member' });
+    const ids = [`device:${device.deviceId}`, `apikey:${key.keyId}:someone`, 'operator', 'device:unknown', 'apikey:unknown'];
+    const now = async () => Promise.all(ids.map((id) => auth.stillAccepted(id)));
+    expect(await now()).toEqual([true, true, true, false, false]);
+    pairingOn = false;
+    expect(await now()).toEqual([false, true, true, false, false]);
+    pairingOn = true;
+    await pairing.revoke(device.deviceId);
+    await keys.revoke(key.keyId);
+    expect(await now()).toEqual([false, false, true, false, false]);
+    const old = await pairing.exchange((await pairing.mint()).code, 'old phone');
+    clock.advance(31 * 86_400_000);
+    expect(await auth.stillAccepted(`device:${old.deviceId}`)).toBe(false);
+  });
+
   it('reads a code typed without the dash or with spaces', async () => {
     const typed = [(c: string) => c.replace('-', ''), (c: string) => ` ${c.toLowerCase().replace('-', ' ')} `, (c: string) => c.replace('-', '–')];
     for (const as of typed) expect(await pairing.exchange(as((await pairing.mint()).code), 'phone')).toMatchObject({ deviceName: 'phone' });

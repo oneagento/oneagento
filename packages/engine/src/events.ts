@@ -45,15 +45,19 @@ export class EventBus {
   private readonly bySession = new Map<string, Set<Listener>>();
   private readonly all = new Set<Listener>();
   private readonly allRemote = new Set<Listener>();
+  private readonly unseen = new Set<Listener>();
   private readonly audiences = new Set<(sessionId: string) => boolean>();
   private transport?: BusTransport;
 
-  subscribe(sessionId: string, listener: Listener): () => void {
+  /** `audience: false`: the listener says by itself (`addAudience`) when a person is looking. */
+  subscribe(sessionId: string, listener: Listener, opts: { audience?: boolean } = {}): () => void {
+    if (opts.audience === false) this.unseen.add(listener);
     let set = this.bySession.get(sessionId);
     if (!set) this.bySession.set(sessionId, (set = new Set()));
     set.add(listener);
     return () => {
       set.delete(listener);
+      this.unseen.delete(listener);
       if (set.size === 0) this.bySession.delete(sessionId);
     };
   }
@@ -83,7 +87,7 @@ export class EventBus {
 
   /** Whether a surface of this process shows the conversation now. */
   hasAudience(sessionId: string): boolean {
-    return this.listenerCount(sessionId) > 0 || [...this.audiences].some((shows) => shows(sessionId));
+    return [...(this.bySession.get(sessionId) ?? [])].some((l) => !this.unseen.has(l)) || [...this.audiences].some((shows) => shows(sessionId));
   }
 
   /** Connects the bus to other replicas. Returns the disconnect. */

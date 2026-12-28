@@ -5,6 +5,7 @@ import { hasScope } from '@oneagento/contracts';
 import type { Principal } from '@oneagento/contracts';
 import { EVENT_VERSION, newId } from '@oneagento/contracts';
 import type { EngineEvent } from '@oneagento/contracts';
+import { AUTH } from '@oneagento/auth';
 import { ABILITIES, AGENTS, EVENT_BUS, HUB, TOOLS } from '@oneagento/engine';
 import { token } from '@oneagento/kernel';
 import type { ServiceContainer } from '@oneagento/kernel';
@@ -18,11 +19,14 @@ import { desktopSink } from './desktop-sink.ts';
 import type { DesktopSinkOptions } from './desktop-sink.ts';
 import { isoSeconds } from './rules.ts';
 import { ScheduleAlerts } from './schedule-alerts.ts';
-import { subscriptionProblem, vapidKeys, vapidPublicKey, webPushSink } from './web-push.ts';
+import { pushSender, subscriptionProblem, vapidKeys, vapidPublicKey, webPushSink } from './web-push.ts';
+import type { WebPushDeps } from './web-push.ts';
 
 export const NOTIFIER = token<Notifier>('notifier');
 export const NOTIFICATIONS = token<NotificationsRepo>('notifications');
 export const PUSH_SUBSCRIPTIONS = token<PushSubscriptionsRepo>('push-subscriptions');
+/** Sends one alert to one browser. */
+const PUSH_SENDER = token<ReturnType<typeof pushSender>>('push-sender');
 
 const SinkConfig = z.looseObject({
   name: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,62}$/, 'lowercase letters, digits, _ and -').meta(meta({ description: 'Name the routes use.' })),
@@ -185,8 +189,24 @@ export const notificationRoutes: RouteModule = (router, services) => {
       const sub = { endpoint: body.endpoint, ...body.keys };
       const wrong = subscriptionProblem(sub, notifyConfig(services).web_push?.services);
       if (wrong) throw new HttpProblem(422, 'Unprocessable Content', wrong, { code: 'invalid' });
-      const saved = await services.get(PUSH_SUBSCRIPTIONS).save({ ...sub, userId: principal.userId, vapidKey: vapidPublicKey(await pushKeys(services)) });
+      const saved = await services.get(PUSH_SUBSCRIPTIONS).save({ ...sub, userId: principal.userId, principalId: principal.id, vapidKey: vapidPublicKey(await pushKeys(services)) });
       return { ...pushView(saved), levels: pushLevels(services) };
+    },
+  });
+  router.add({
+    method: 'POST', path: '/api/v2/notifications/push/:id/test', scope: 'notifications:read', errors: [404, 503], summary: 'Send a test alert to one of your browsers',
+    description: 'Only to that browser, whatever `notify_router` says, and not stored. `ok: false` says why the push service did not take it.',
+    response: z.object({ ok: z.boolean(), error: z.string().optional() }),
+    handler: async ({ principal, params }) => {
+      service(services);
+      const repo = services.get(PUSH_SUBSCRIPTIONS);
+      const to = (await repo.list(principal.userId)).find((s) => s.id === params.id);
+      if (!to) throw new HttpProblem(404, 'Not Found', 'no such subscription', { code: 'not_found' });
+      const now = services.get(CLOCK).now();
+      const result = await services.get(PUSH_SENDER)(to, { id: 'test', userId: principal.userId, source: 'test', level: 'info', text: 'This browser gets the alerts of your agent.', handover: '', status: 'unread', createdAt: now });
+      if (result === 'sent') return { ok: true };
+      if (result === 'gone') await repo.delete(to.id, to.userId);
+      return { ok: false, error: result === 'gone' ? 'the browser is no longer subscribed; turn notifications on again' : result };
     },
   });
   router.add({
@@ -271,10 +291,12 @@ export function notifierFeature(options: { fetch?: typeof fetch; desktop?: Deskt
         const s = ctx.services;
         ctx.register(NOTIFY_SINK_TYPES, 'webhook', (settings) => webhookSink((v) => s.get(SECRETS).interpolate(v), options.fetch)(settings));
         ctx.register(NOTIFY_SINK_TYPES, 'desktop', desktopSink(options.desktop));
-        ctx.register(NOTIFY_SINK_TYPES, 'web_push', webPushSink({
-          subscriptions: () => s.get(PUSH_SUBSCRIPTIONS), keys: () => vapidKeys(s.get(CREDENTIALS)), clock: s.get(CLOCK),
+        const push: WebPushDeps = {
+          subscriptions: () => s.get(PUSH_SUBSCRIPTIONS), keys: () => vapidKeys(s.get(CREDENTIALS)), clock: s.get(CLOCK), accepted: (id) => s.get(AUTH).stillAccepted(id),
           settings: () => notifyConfig(s).web_push ?? { contact: 'https://github.com/oneagento/oneagento', services: [] }, ...(options.fetch ? { fetch: options.fetch } : {}),
-        }));
+        };
+        ctx.register(NOTIFY_SINK_TYPES, 'web_push', webPushSink(push));
+        s.provide(PUSH_SENDER, () => pushSender(push));
         const sinkTypes = ctx.registry(NOTIFY_SINK_TYPES);
         s.provide(PUSH_SUBSCRIPTIONS, (c) => new PushSubscriptionsRepo(c.get(DB), () => c.get(CLOCK).now()));
         s.provide(NOTIFICATIONS, (c) => new NotificationsRepo(c.get(DB), () => c.get(CLOCK).now()));
@@ -305,7 +327,7 @@ export function notifierFeature(options: { fetch?: typeof fetch; desktop?: Deskt
             const used = [...new Set(ALERT_LEVELS.flatMap((l) => routes[l]))];
             return enabled && used.length ? { on: true, detail: `They go to: ${used.join(', ')}.` } : { on: false, detail: 'Alerts are stored, and shown when a chat is opened, but they are not sent anywhere.' };
           },
-          setup: 'set notify_router: { enabled: true, routes: { info: [desktop], warning: [desktop], critical: [desktop] } }; the places are desktop, telegram (with telegram_chat_id), discord (with discord_channel_id), web_push (browsers that subscribed in a web page) and those under sinks.',
+          setup: 'set notify_router: { enabled: true, routes: { info: [desktop], warning: [desktop], critical: [desktop] } }; the places are desktop, telegram (with telegram_chat_id), discord (with discord_channel_id), web_push (browsers; in the web app: Settings, Notifications, Turn on notifications) and those under sinks.',
         });
         ctx.register(HTTP_ROUTES, 'notifications', notificationRoutes);
         ctx.register(HTTP_ROUTES, 'notifications-compat-v1', (router, c) => {

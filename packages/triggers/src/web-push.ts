@@ -114,19 +114,24 @@ export interface WebPushDeps {
   subscriptions(): PushSubscriptionsRepo;
   keys(): Promise<VapidKeys>;
   settings(): { contact: string; services: string[] };
+  /** Whether the access a browser subscribed with still stands. */
+  accepted(principalId: string): Promise<boolean>;
   clock: Clock;
   fetch?: typeof fetch;
 }
 
-/** Sends an alert to every browser its person subscribed. */
-export function webPushSink(deps: WebPushDeps): SinkFactory {
-  const send = async (s: StoredPushSubscription, alert: Notification, keys: VapidKeys): Promise<'sent' | 'gone' | string> => {
+/** Sends an alert to one browser: `sent`, `gone` (it unsubscribed, or may not have alerts any more), or what went wrong. */
+export function pushSender(deps: Omit<WebPushDeps, 'subscriptions'>): (s: StoredPushSubscription, alert: Notification) => Promise<'sent' | 'gone' | string> {
+  return async (s, alert) => {
+    const keys = await deps.keys();
     const { contact, services } = deps.settings();
     const wrong = endpointProblem(s.endpoint, services);
     if (wrong) return wrong;
     // Made with a key that is no longer ours: the service would refuse it for ever.
     if (s.vapidKey !== vapidPublicKey(keys)) return 'gone';
     try {
+      // Signed out, or its key revoked: whoever has that computer now must not read on.
+      if (s.principalId && !(await deps.accepted(s.principalId))) return 'gone';
       const res = await (deps.fetch ?? fetch)(s.endpoint, {
         method: 'POST', body: new Uint8Array(encryptPush(s, pushPayload(alert))), redirect: 'error', signal: AbortSignal.timeout(10_000),
         headers: {
@@ -141,12 +146,16 @@ export function webPushSink(deps: WebPushDeps): SinkFactory {
       return describeError(err);
     }
   };
+}
+
+/** Sends an alert to every browser its person subscribed. */
+export function webPushSink(deps: WebPushDeps): SinkFactory {
+  const send = pushSender(deps);
   return (): NotifySink => ({
     async deliver(alert): Promise<SinkResult> {
       const repo = deps.subscriptions();
       const list = await repo.list(alert.userId);
-      const keys = list.length ? await deps.keys() : undefined;
-      const results = keys ? await Promise.all(list.map((s) => send(s, alert, keys))) : [];
+      const results = await Promise.all(list.map((s) => send(s, alert)));
       await Promise.all(list.filter((_, i) => results[i] === 'gone').map((s) => repo.delete(s.id, s.userId)));
       // One browser that got it is enough: trying again would show it there twice.
       if (results.includes('sent')) return { ok: true };

@@ -8,6 +8,7 @@ import { ModelsPanel } from "./ModelsPanel";
 import { MemoryPanel } from "./MemoryPanel";
 import { SummarizerPanel } from "./SummarizerPanel";
 import { SkillsPanel } from "./SkillsPanel";
+import { BrowserAlerts } from "./BrowserAlerts";
 import { NotificationsPanel } from "./NotificationsPanel";
 import { FullConfigPanel } from "./FullConfigPanel";
 import { PageHeader } from "../ui/primitives";
@@ -24,7 +25,7 @@ const SECTIONS: { id: SettingsSection; label: string; hint: string }[] = [
   { id: "memory", label: "Memory", hint: "backend, auto-feed" },
   { id: "summarizer", label: "Summarizer", hint: "context cap" },
   { id: "skills", label: "Skills", hint: "loaded skills" },
-  { id: "notifications", label: "Notifications", hint: "sources and routes" },
+  { id: "notifications", label: "Notifications", hint: "alerts here, sources" },
   { id: "environment", label: "Environment", hint: "secrets and variables" },
   { id: "raw", label: "Raw config", hint: "every section, reload, reset" },
 ];
@@ -113,7 +114,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             {section === "memory" && <div><MemoryPanel {...props} /></div>}
             {section === "summarizer" && <div><SummarizerPanel {...props} /></div>}
             {section === "skills" && <div><SkillsPanel {...props} /></div>}
-            {section === "notifications" && <div><NotificationsPanel {...props} /></div>}
+            {section === "notifications" && <><BrowserAlerts {...props} signIn={connection.signIn} /><NotificationsPanel {...props} /></>}
             {section === "environment" && <div><EnvironmentPanel {...props} /></div>}
             {section === "raw" && (
               <>

@@ -57,6 +57,17 @@ export class AuthService {
     return undefined;
   }
 
+  /**
+   * Whether the credential behind a principal id still stands, for things that outlive the request (a
+   * browser that gets pushes). Only paired devices and API keys can be taken back one by one.
+   */
+  async stillAccepted(principalId: string): Promise<boolean> {
+    const [kind, id = ''] = principalId.split(':');
+    if (kind === 'device') return (await this.deps.services.pairing()?.active(id)) ?? false;
+    if (kind === 'apikey') return (await this.deps.services.apiKeys()?.active(id)) ?? false;
+    return true;
+  }
+
   /** Applies the role's policy. A role that is not defined grants nothing. */
   principalFor(identity: Identity, entryRole = ''): Principal {
     const role = identity.role || entryRole;

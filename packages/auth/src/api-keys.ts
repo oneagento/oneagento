@@ -51,6 +51,11 @@ export class ApiKeyStore {
     return toKey(row);
   }
 
+  async active(keyId: string): Promise<boolean> {
+    const row = await this.db.selectFrom('api_keys').select('revoked_at').where('key_id', '=', keyId).executeTakeFirst();
+    return row !== undefined && row.revoked_at === null;
+  }
+
   /** True when an active key was revoked. */
   async revoke(keyId: string): Promise<boolean> {
     const r = await this.db.updateTable('api_keys').set({ revoked_at: this.now() }).where('key_id', '=', keyId).where('revoked_at', 'is', null).executeTakeFirst();
