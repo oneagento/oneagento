@@ -12,6 +12,10 @@ import { Icon, LogoMark } from "./components/ui/Icon";
 import { useIsMobile } from "./lib/useIsMobile";
 import { apiFetch } from "./lib/api";
 import { readStored, startingServer } from "./lib/server";
+import { SignIn, takePairCode, whoAmI } from "./lib/signIn";
+
+// Before anything else reads the address.
+const STARTING_CODE = takePairCode();
 
 export interface HealthWarning {
   component: string;
@@ -29,6 +33,8 @@ function parseHash(): { page: NavPage; sub?: string } {
 export default function App() {
   const [apiBaseUrl, setApiBaseUrl] = useState(startingServer);
   const [adminToken, setAdminToken] = useState(() => readStored("adminToken", ""));
+  const [signIn, setSignIn] = useState<SignIn>({ state: "checking" });
+  const [linkCode, setLinkCode] = useState(STARTING_CODE);
   const [route, setRoute] = useState(parseHash);
   const [navOpen, setNavOpen] = useState(false);
   const [health, setHealth] = useState<Health>("unknown");
@@ -38,7 +44,11 @@ export default function App() {
   const isMobile = useIsMobile();
 
   useEffect(() => {
-    const onHash = () => setRoute(parseHash());
+    const onHash = () => {
+      const code = takePairCode();
+      if (code) setLinkCode(code);
+      setRoute(parseHash());
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -47,10 +57,17 @@ export default function App() {
     window.location.hash = `/${page}${sub ? `/${sub}` : ""}`;
   }, []);
 
-  // Without a credential every screen would be empty: start where one is entered.
+  // Without access every screen would be empty: go where it is given. An agent that trusts its own
+  // computer knows this browser without a token, and then there is nothing to do.
   useEffect(() => {
-    if (!window.location.hash && !readStored("adminToken", "")) navigate("settings", "connection");
-  }, [navigate]);
+    let cancelled = false;
+    void whoAmI(apiBaseUrl, adminToken).then(s => {
+      if (cancelled) return;
+      setSignIn(s);
+      if (s.state === "out" || (s.state === "unreachable" && !adminToken)) navigate("settings", "connection");
+    });
+    return () => { cancelled = true; };
+  }, [apiBaseUrl, adminToken, navigate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -124,6 +141,9 @@ export default function App() {
               {...shared}
               setApiBaseUrl={setApiBaseUrl}
               setAdminToken={setAdminToken}
+              signIn={signIn}
+              linkCode={linkCode}
+              onSignedIn={() => { setLinkCode(""); navigate("chat"); }}
               section={(sub as SettingsSection) || "connection"}
               onSection={s => navigate("settings", s)}
             />

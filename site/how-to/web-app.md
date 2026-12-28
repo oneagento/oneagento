@@ -9,11 +9,31 @@ agent has no web pages.
 agento plugin add @oneagento/web
 ```
 
-Restart the agent and open its address, by default <http://127.0.0.1:14014>. The app asks for a token once:
+Restart the agent and open its address, by default <http://127.0.0.1:14014>. With the `personal` profile that is all: the agent
+trusts its own page on the computer it runs on.
 
-- **Yours:** the admin token, in the file `state/admin-token` of the instance folder. It gives full control of the agent, and
-  the browser remembers it, so enter it only on a computer you trust.
-- **For somebody else:** an [API key](clients.md) that allows only what they need.
+## Sign in another browser
+
+Everywhere else the app asks for a one-time code. Make one on the computer of the agent:
+
+```sh
+agento pair --admin
+```
+
+It prints a code that works once, for 5 minutes, and, if this computer has to sign in too, a link with the code in it. Enter
+the code in the app. The browser gets access of its own and never sees your admin token.
+
+- **What it may do:** with `--admin` everything, like you. Without it only chatting and its own conversations; the pages for
+  settings, tools and logs stay empty.
+- **Who is signed in:** `agento devices list`.
+- **Take it back:** **Sign out** in the app under **Settings → Connection**, or `agento devices revoke <id>`. It ends at once,
+  also for a page that is open.
+
+The first `agento pair` turns pairing on (`pairing.enabled`). A browser stays signed in until you revoke it;
+`pairing.device_token_ttl_days` sets a limit. In Docker, run it as `docker exec agento agento pair --admin`.
+
+For a program or for somebody else, an [API key](clients.md) can allow exactly what they need. The app takes one under **Use a
+token instead**.
 
 The pages load nothing from other sites. A picture address the agent writes is shown as a link, because loading it would tell
 that site something about your conversation.
@@ -33,13 +53,13 @@ server:
   cors_allow_origins: ["https://chat.example.com"]
 ```
 
-In the app, enter the agent's address and the token under **Settings → Connection**. Your browser talks to the agent directly;
-the web host sees neither your messages nor the token. Three things to know:
+In the app, enter the agent's address and a code from `agento pair --admin` under **Settings → Connection**. Your browser talks
+to the agent directly; the web host sees neither your messages nor the access. Three things to know:
 
 - **Browsers guard your own computer.** Chrome asks whether the site may reach devices on your local network. Safari can refuse
   a secure page that calls `http://localhost`. If it does, use the plugin.
-- **You trust whoever can change that site.** A changed page could read the token in the browser. Allow only a site you
-  control, never `"*"`.
+- **You trust whoever can change that site.** A changed page could use the access of that browser until you revoke it. Allow only a
+  site you control, never `"*"`.
 - **Versions can drift apart.** The plugin always fits the agent it came with; a hosted page may be newer or older.
 
 ## Use another web app

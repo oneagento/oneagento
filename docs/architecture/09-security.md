@@ -82,7 +82,7 @@ from the SecretStore), link codes). `SecretStore` chain per §03 §6. Token form
 
 ## 6. Pairing, identity linking
 
-- Device pairing protocol kept (spec 12 §4.12) with lockout and expiry.
+- Device pairing protocol kept (spec 12 §4.12) with lockout and expiry; browsers sign in the same way (ADR 0041).
 - `IdentityResolver`: `(surface, platformRef) → UserId` with link codes (`/link`) persisted in
   the DB (multi-instance-ready, spec 08 Q-6). Web/device principals resolve to linked users.
 - No `single_user_mode` switch (ADR 0003 §1): each authenticator says which user a caller is;

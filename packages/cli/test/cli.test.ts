@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { PAIRING } from '@oneagento/auth';
 import { EXIT, InstanceLockedError, acquireLock, createApp, ensureLayout, lockHolder, main, pathsFor, resolveInstanceRoot, tuiCommand } from '../src/index.ts';
 import { formatReport } from '../src/report.ts';
 import type { Io } from '../src/index.ts';
@@ -510,6 +511,83 @@ describe('models are optional (owner principle: never pick a backend)', () => {
 });
 
 // NET-219: static A2A tokens from the terminal (ADR 0018).
+describe('agento pair and agento devices', () => {
+  const run = async (dir: string, ...argv: string[]) => {
+    const t = io(dir);
+    const code = await main(argv, t);
+    return { code, out: t.stdout.join('\n'), err: t.stderr.join('\n') };
+  };
+  const redeem = async (dir: string, code: string, name: string) => {
+    const app = await createApp({ root: join(dir, '.agento'), mode: 'desktop', env: {}, listen: false, logSink: () => undefined });
+    try {
+      await app.check();
+      return await app.kernel.services.get(PAIRING).exchange(code, name);
+    } finally {
+      await app.stop();
+    }
+  };
+
+  it('makes a code, lists the device it signed in, and signs it out', async () => {
+    const dir = tmp();
+    await main(['init'], io(dir));
+    const first = await run(dir, 'pair');
+    expect(first.code).toBe(EXIT.ok);
+    expect(first.out).toContain('Pairing was off and is now on');
+    expect(first.out).toMatch(/Code: [2-9A-Z]{4}-[2-9A-Z]{4} .*chat only/);
+    expect(first.out).toContain('not running in this folder');
+
+    const second = JSON.parse((await run(dir, 'pair', '--admin', '--json')).out);
+    expect(second).toMatchObject({ grantAdmin: true, link: null, pairingTurnedOn: false });
+    const device = await redeem(dir, second.code, 'My browser');
+    expect((await run(dir, 'devices', 'list')).out).toMatch(new RegExp(`^${device.deviceId}  My browser  full control  since .*, not used yet$`));
+
+    // Off, with a device that would come back: its owner decides first.
+    await main(['config', 'set', 'pairing.enabled', 'false'], io(dir));
+    const careful = await run(dir, 'pair');
+    expect(careful.code).toBe(EXIT.usage);
+    expect(careful.err).toContain('My browser (full control)');
+    expect((await run(dir, 'config', 'get', 'pairing.enabled')).out).toBe('false');
+    expect((await run(dir, 'pair', '--force')).code).toBe(EXIT.ok);
+
+    expect((await run(dir, 'devices', 'revoke', device.deviceId)).out).toBe(`Signed out ${device.deviceId}.`);
+    expect((await run(dir, 'devices', 'revoke', device.deviceId)).code).toBe(EXIT.usage);
+    expect((await run(dir, 'devices', 'list')).out).toBe('No devices are signed in.');
+    expect((await run(dir, 'devices')).code).toBe(EXIT.usage);
+    expect((await run(dir, 'pair', 'phone')).code).toBe(EXIT.usage);
+  });
+
+  it('says why when paired devices would not be let in, or --admin would do nothing', async () => {
+    const dir = tmp();
+    await main(['init', '--profile', 'public_chatbot'], io(dir));
+    expect((await run(dir, 'pair')).err).toContain('does not accept paired devices');
+    const box = tmp();
+    await main(['init', '--profile', 'sandbox'], io(box));
+    expect((await run(box, 'pair', '--admin')).err).toContain("the role 'sandboxed'");
+  });
+
+  it('works with a running agent: turns pairing on there and closes what a device had open', async () => {
+    const dir = tmp();
+    await main(['init'], io(dir));
+    const port = await freePort();
+    writeFileSync(join(dir, '.agento', 'agento.yaml'), `apiVersion: agento/v1\nkind: Instance\nprofile: personal\nserver: {port: ${port}}\n`);
+    const app = await createApp({ root: join(dir, '.agento'), mode: 'desktop', env: {}, logSink: () => undefined });
+    try {
+      await app.start();
+      const { code } = JSON.parse((await run(dir, 'pair', '--json')).out);
+      const post = await fetch(`http://127.0.0.1:${port}/api/v2/pairing/exchange`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, deviceName: 'Phone' }) });
+      const device = (await post.json()) as { deviceId: string; token: string };
+      expect(post.status).toBe(200);
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/api/v2/ws`, ['agento.v2', `agento.device.${device.token}`]);
+      const closed = new Promise<number>((resolve) => ws.addEventListener('close', (e) => resolve(e.code)));
+      await new Promise((resolve) => ws.addEventListener('open', resolve));
+      expect((await run(dir, 'devices', 'revoke', device.deviceId)).code).toBe(EXIT.ok);
+      expect(await closed).toBe(4401);
+    } finally {
+      await app.stop();
+    }
+  }, 20_000);
+});
+
 describe('agento a2a token', () => {
   it('issues a token once, lists it, revokes it, and refuses bad names and other keys', async () => {
     const dir = tmp();

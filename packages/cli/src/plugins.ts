@@ -24,6 +24,9 @@ export interface PluginModule {
   agentoFeature(context: PluginContext): Feature;
 }
 
+/** The plugin that serves the web app, and where. */
+export const WEB_APP = { plugin: '@oneagento/web', path: '/ui/' } as const;
+
 /** The optional plugins this project ships, with the config sections each owns. */
 export const OPTIONAL_PLUGINS: readonly { name: string; /** What it adds, in a few words. */ title: string; technical?: boolean; sections: readonly string[]; summary: string }[] = [
   { name: '@oneagento/web', title: 'Web app in the browser', sections: [], summary: 'the web app, served by the agent itself at /ui/: chat, approvals, automations, logs and settings in a browser' },

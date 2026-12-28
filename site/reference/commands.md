@@ -17,6 +17,7 @@ What `agento` can do in a terminal. `agento --help` prints the same list.
 | `agento security check` | Look for dangerous combinations of settings |
 | `agento backup <dir>` | Copy this instance (config, keys, secrets, SQLite database, media) into a new folder; run it with --home &lt;dir&gt;, restore by copying it back while stopped |
 | `agento identity` | This agent's id and public key, and the roster entry for a team admin |
+| `agento pair [--admin]` | A one-time code that signs in a browser or phone, valid for 5 minutes. It may chat; --admin: full control. Turns pairing on if it is off (--force: also when devices paired earlier could then sign in again) |
 | `agento version` | Print the version |
 
 ## agento mcp
@@ -47,6 +48,13 @@ What `agento` can do in a terminal. `agento --help` prints the same list.
 | `agento plugin list` | Optional plugins: which are on, which this build includes |
 | `agento plugin add <name\|path>` | Turn on an optional plugin (installs it into &lt;instance&gt;/plugins if needed) |
 | `agento plugin remove <name>` | Turn a plugin off (and uninstall it if `plugin add` installed it) |
+
+## agento devices
+
+| Command | What it does |
+|---|---|
+| `agento devices list` | Signed-in browsers and phones |
+| `agento devices revoke <id>` | Sign a device out; its access ends at once |
 
 ## agento team
 

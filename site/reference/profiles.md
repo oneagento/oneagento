@@ -14,12 +14,12 @@ server:
 auth:
   authenticators:
     - { type: operator_token, role: operator }
+    # Phones and browsers signed in with a one-time code (`agento pair`). Before `local`, so that a
+    # device on this machine has the access it was given, and none after it is signed out.
+    - { type: device_token, role: device, admin_role: operator }
     # Requests from this machine that did not come through a proxy or tunnel are the owner.
     - { type: local, role: operator }
-    # Phones and other devices paired with a code from Settings → Connection (or POST /api/v2/pairing/codes).
-    - { type: device_token, role: device, admin_role: operator }
-# Pairing starts off: turn it on (Settings → Connection, or
-# `agento config set pairing.enabled true`) when you want to pair a phone.
+# Pairing starts off; `agento pair` turns it on.
 pairing:
   enabled: false
 # Alerts, and reminders nobody saw, appear as notifications on this computer.

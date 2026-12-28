@@ -164,7 +164,7 @@ through the agent.
   (`config/test/unsafe-keys.test.ts`, #100).
 
 *Accepted:* a device paired as the owner works in the owner's own folder (owner decision, #94), so a
-lost phone reaches those files until its pairing is revoked (`DELETE /api/v2/devices/<id>`).
+lost phone reaches those files until its pairing is revoked (`agento devices revoke <id>`).
 
 ### ASI04 Agentic Supply Chain Vulnerabilities
 

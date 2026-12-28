@@ -39,6 +39,12 @@ export function newPairingCode(): string {
   return `${Array.from({ length: 4 }, pick).join('')}-${Array.from({ length: 4 }, pick).join('')}`;
 }
 
+/** A code as a person typed it: small letters, spaces, or without the dash. */
+function readCode(typed: string): string {
+  const plain = typed.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return `${plain.slice(0, 4)}-${plain.slice(4)}`;
+}
+
 /**
  * Device pairing: an operator mints a short-lived code; a device exchanges it once for its own
  * token (`dvt_<id>.<secret>`). Only an HMAC of the secret is stored, keyed by a signing
@@ -77,7 +83,7 @@ export class PairingService {
 
   /** Redeems a code once. The token is returned here and never again. */
   async exchange(rawCode: string, deviceName = ''): Promise<Device & { token: string }> {
-    const code = rawCode.trim().toUpperCase();
+    const code = readCode(rawCode);
     const now = this.now();
     // Single use even under concurrent attempts: only the request whose update changes the row wins.
     const consumed = await this.db

@@ -350,6 +350,11 @@ describe('device pairing', () => {
   });
 
   // TST-0778 TST-0779 TST-0855 TST-0857 TST-0858
+  it('reads a code typed without the dash or with spaces', async () => {
+    const typed = [(c: string) => c.replace('-', ''), (c: string) => ` ${c.toLowerCase().replace('-', ' ')} `, (c: string) => c.replace('-', '–')];
+    for (const as of typed) expect(await pairing.exchange(as((await pairing.mint()).code), 'phone')).toMatchObject({ deviceName: 'phone' });
+  });
+
   it('signs a device in with its role, and stops when revoked, expired, or pairing is switched off', async () => {
     const { auth } = make(chain);
     const plain = await pairing.exchange((await pairing.mint({ userId: 'alice' })).code, 'phone');

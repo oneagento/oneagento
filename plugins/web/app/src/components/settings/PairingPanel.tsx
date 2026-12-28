@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { createApiClient, ApiError } from "../../lib/apiClient";
 import { ModalSection } from "../ui/Modal";
+import { OWN_SERVER } from "../../lib/server";
 import { Spinner } from "./common";
 
 interface PairingPanelProps {
@@ -52,6 +53,7 @@ export const PairingPanel: React.FC<PairingPanelProps> = ({ apiBaseUrl, adminTok
   const [devices, setDevices] = useState<PairedDevice[]>([]);
   const [devicesLoading, setDevicesLoading] = useState(true);
   const [devicesError, setDevicesError] = useState<string | null>(null);
+  const [off, setOff] = useState(false);
   const [revoking, setRevoking] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -70,13 +72,27 @@ export const PairingPanel: React.FC<PairingPanelProps> = ({ apiBaseUrl, adminTok
       const d = await api.pairing.listDevices();
       setDevices(d.devices || []);
     } catch (e) {
-      setDevicesError(e instanceof ApiError ? e.message : "Could not load paired devices.");
+      if (e instanceof ApiError && e.status === 503) setOff(true);
+      else setDevicesError(e instanceof ApiError ? e.message : "Could not load paired devices.");
     } finally {
       setDevicesLoading(false);
     }
   }, [api]);
 
   useEffect(() => { loadDevices(); }, [loadDevices]);
+
+  const turnOn = async () => {
+    setGenerating(true);
+    try {
+      await api.config.patchRaw("pairing", { enabled: true });
+      setOff(false);
+      await loadDevices();
+    } catch (e) {
+      setGenError(e instanceof ApiError ? e.message : "Could not turn pairing on.");
+    } finally {
+      setGenerating(false);
+    }
+  };
 
   const generateCode = async () => {
     setGenerating(true);
@@ -116,9 +132,17 @@ export const PairingPanel: React.FC<PairingPanelProps> = ({ apiBaseUrl, adminTok
   return (
     <div style={{ maxWidth: 520, display: "flex", flexDirection: "column", gap: 4 }}>
       <ModalSection
-        label="Pair a Mobile Device"
-        note="Scan this with the phone app, or enter the server URL and code by hand. The code is single-use and expires quickly — the app exchanges it for its own long-lived, revocable device token, never your admin token."
+        label="Sign in a Phone or Browser"
+        note="Scan this with the phone app, open the link in another browser, or enter the address and the code by hand. The code works once and expires quickly. The device gets access of its own, which you can end below; it never sees your admin token."
       >
+        {off ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 12, color: "var(--text-secondary)" }}>
+            Pairing is off. Turning it on also lets devices sign in again that were paired before and not revoked.
+            <button className="btn btn-primary" style={{ fontSize: 12, alignSelf: "flex-start" }} onClick={turnOn} disabled={generating}>
+              {generating ? <Spinner /> : null} Turn pairing on
+            </button>
+          </div>
+        ) : <>
         {publicUrl && (
           <label style={{ fontSize: 12, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 10 }}>
             <label className="toggle">
@@ -163,6 +187,12 @@ export const PairingPanel: React.FC<PairingPanelProps> = ({ apiBaseUrl, adminTok
                 Code
                 <div style={{ color: "var(--text-primary)", fontFamily: "monospace", fontSize: 16, letterSpacing: "0.05em" }}>{pairingCode.code}</div>
               </div>
+              {OWN_SERVER && (
+                <div style={{ color: "var(--text-secondary)" }}>
+                  Link for a browser
+                  <div style={{ color: "var(--text-primary)", fontFamily: "monospace", wordBreak: "break-all" }}>{`${apiBaseUrl}${window.location.pathname}#/pair/${pairingCode.code}`}</div>
+                </div>
+              )}
               <div style={{ color: "var(--warning)" }}>Expires in {timeLeft(pairingCode.expires_at, now)}</div>
               {pairingCode.grant_admin && <span className="badge badge-yellow" style={{ alignSelf: "flex-start" }}>grants admin access</span>}
               <button className="btn btn-ghost" style={{ fontSize: 12, alignSelf: "flex-start" }} onClick={generateCode} disabled={generating}>
@@ -173,10 +203,12 @@ export const PairingPanel: React.FC<PairingPanelProps> = ({ apiBaseUrl, adminTok
           </div>
         )}
 
+        </>}
+
         {genError && <div style={{ fontSize: 12, color: "var(--error)" }}>{genError}</div>}
       </ModalSection>
 
-      <ModalSection label="Paired Devices">
+      {!off && <ModalSection label="Paired Devices">
         {devicesLoading ? (
           <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--text-muted)", fontSize: 13 }}>
             <Spinner /> Loading…
@@ -203,7 +235,7 @@ export const PairingPanel: React.FC<PairingPanelProps> = ({ apiBaseUrl, adminTok
           </div>
         )}
         {devicesError && <div style={{ fontSize: 12, color: "var(--error)" }}>{devicesError}</div>}
-      </ModalSection>
+      </ModalSection>}
     </div>
   );
 };

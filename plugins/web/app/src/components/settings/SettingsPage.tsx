@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { createApiClient, ApiError } from "../../lib/apiClient";
 import { ConnectionPanel } from "./ConnectionPanel";
+import type { ConnectionPanelProps } from "./ConnectionPanel";
 import { EnvironmentPanel } from "./EnvironmentPanel";
 import { AgentPanel } from "./AgentPanel";
 import { ModelsPanel } from "./ModelsPanel";
@@ -17,7 +18,7 @@ export type SettingsSection =
   | "skills" | "notifications" | "environment" | "raw";
 
 const SECTIONS: { id: SettingsSection; label: string; hint: string }[] = [
-  { id: "connection", label: "Connection", hint: "server address, admin token" },
+  { id: "connection", label: "Connection", hint: "sign in, sign out" },
   { id: "agent", label: "Agent", hint: "name, prompt, limits" },
   { id: "models", label: "Models", hint: "registry and roles" },
   { id: "memory", label: "Memory", hint: "backend, auto-feed" },
@@ -28,11 +29,7 @@ const SECTIONS: { id: SettingsSection; label: string; hint: string }[] = [
   { id: "raw", label: "Raw config", hint: "every section, reload, reset" },
 ];
 
-interface SettingsPageProps {
-  apiBaseUrl: string;
-  setApiBaseUrl: (u: string) => void;
-  adminToken: string;
-  setAdminToken: (t: string) => void;
+interface SettingsPageProps extends ConnectionPanelProps {
   section: SettingsSection;
   onSection: (s: SettingsSection) => void;
 }
@@ -78,8 +75,9 @@ const RawConfigTools: React.FC<{ apiBaseUrl: string; adminToken: string }> = ({ 
 };
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
-  apiBaseUrl, setApiBaseUrl, adminToken, setAdminToken, section, onSection,
+  section, onSection, ...connection
 }) => {
+  const { apiBaseUrl, adminToken } = connection;
   const props = { apiBaseUrl, adminToken };
   return (
     <div className="page">
@@ -107,7 +105,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div style={{ flex: "999 1 560px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
             {section === "connection" && (
               <div>
-                <ConnectionPanel apiBaseUrl={apiBaseUrl} setApiBaseUrl={setApiBaseUrl} adminToken={adminToken} setAdminToken={setAdminToken} />
+                <ConnectionPanel key={connection.linkCode} {...connection} />
               </div>
             )}
             {section === "agent" && <div><AgentPanel {...props} /></div>}

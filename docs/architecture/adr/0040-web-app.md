@@ -27,5 +27,5 @@ nothing tested the app against the server it talks to.
 ## Consequences
 
 - The app still uses the v1 routes (`server.compat_v1`). They stay until it has moved to `/api/v2`.
-- Hosting the pages on a public site means trusting that site with the token. The documentation
+- Hosting the pages on a public site means trusting that site with the browser's access (ADR 0041). The documentation
   recommends the plugin, and says so.

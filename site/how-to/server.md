@@ -20,10 +20,11 @@ docker logs agento
 docker exec agento agento doctor
 ```
 
-Talk to it, and read the admin token that apps sign in with:
+Talk to it, make a one-time code that signs in a browser or phone, and read the admin token for your own scripts:
 
 ```bash
 docker exec -it agento agento chat
+docker exec agento agento pair --admin
 docker exec agento cat /data/state/admin-token
 ```
 

@@ -7,7 +7,7 @@ import { hasScope } from '@oneagento/contracts';
 import type { Principal } from '@oneagento/contracts';
 import type { ServiceContainer } from '@oneagento/kernel';
 import { SECURITY_EVENTS, USERS } from '@oneagento/store';
-import { HttpProblem, notFound } from '../http.ts';
+import { AUTHENTICATED, HttpProblem, notFound } from '../http.ts';
 import type { RouteModule } from '../http.ts';
 import { Device as DeviceSchema } from '../schemas.ts';
 
@@ -83,6 +83,14 @@ export const pairingRoutes: RouteModule = (router, services) => {
   router.add({
     method: 'GET', path: '/api/v2/devices', scope: 'pairing:manage', summary: 'Paired devices', response: z.object({ devices: z.array(DeviceSchema) }), errors: [503],
     handler: async () => ({ devices: (await pairingOrFail(services).list()).map(deviceView) }),
+  });
+  router.add({
+    method: 'DELETE', path: '/api/v2/devices/current', scope: AUTHENTICATED, summary: 'Sign out: revoke the device this request signs in with', status: 204, errors: [404, 503],
+    handler: ({ principal }) => {
+      const own = principal.kind === 'device' ? principal.attributes.device_id : undefined;
+      if (!own) throw notFound('this request is not signed in as a paired device');
+      return revokeDevice(services, principal, own);
+    },
   });
   router.add({
     method: 'DELETE', path: '/api/v2/devices/:id', scope: 'pairing:manage', summary: 'Revoke a device; its token stops working at once', status: 204, errors: [404, 503],

@@ -200,6 +200,7 @@ All errors are RFC 9457 `application/problem+json` documents with a machine-read
 |---|---|---|
 | `GET /api/v2/devices` | Paired devices | `pairing:manage` |
 | `DELETE /api/v2/devices/{id}` | Revoke a device; its token stops working at once | `pairing:manage` |
+| `DELETE /api/v2/devices/current` | Sign out: revoke the device this request signs in with | `authenticated` |
 | `POST /api/v2/pairing/codes` | A short-lived code a device exchanges for its own token | `pairing:manage` |
 | `POST /api/v2/pairing/exchange` | Exchange a pairing code for a device token (shown once) | none |
 

@@ -2322,6 +2322,17 @@ describe('device pairing over HTTP', () => {
     expect((await call('POST', '/api/v2/pairing/exchange', { token: null, body: { code: admin.code } })).status).toBe(429);
   });
 
+  it('lets a device sign itself out, whatever its role, and nobody else that way', async () => {
+    await boot(PAIRED);
+    const code = (await call('POST', '/api/v2/pairing/codes', { body: {} })).json.code as string;
+    const device = (await call('POST', '/api/v2/pairing/exchange', { token: null, body: { code, deviceName: 'Browser' } })).json;
+    expect((await call('DELETE', `/api/v2/devices/${device.deviceId}`, { token: device.token })).status).toBe(403);
+    expect((await call('DELETE', '/api/v2/devices/current')).status).toBe(404); // the admin token is no device
+    expect((await call('DELETE', '/api/v2/devices/current', { token: null })).status).toBe(401);
+    expect((await call('DELETE', '/api/v2/devices/current', { token: device.token })).status).toBe(204);
+    expect((await call('GET', '/api/v2/me', { token: device.token })).status).toBe(401);
+  });
+
   it('answers 503 with the fix while pairing is off', async () => {
     await boot();
     expect((await call('POST', '/api/v1/pairing/codes', { body: {} })).json).toMatchObject({ status: 503, code: 'pairing_disabled' });

@@ -112,7 +112,7 @@ export const Modal: React.FC<ModalProps> = ({
 
 // Repeated section-label + card pairing used throughout the Settings hub's
 // panels.
-export const ModalSection: React.FC<{ label: string; badge?: React.ReactNode; note?: string; children: React.ReactNode }> = ({
+export const ModalSection: React.FC<{ label: string; badge?: React.ReactNode; note?: React.ReactNode; children: React.ReactNode }> = ({
   label, badge, note, children,
 }) => (
   <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>

@@ -2341,6 +2341,29 @@ paths:
         "503":
           $ref: "#/components/responses/Problem"
           description: A part of the system this needs is not running.
+  /api/v2/devices/current:
+    delete:
+      operationId: deleteDevicesCurrent
+      summary: "Sign out: revoke the device this request signs in with"
+      description: Any signed-in caller.
+      tags:
+        - Pairing
+      x-required-scope: authenticated
+      responses:
+        "204":
+          description: "Sign out: revoke the device this request signs in with"
+        "401":
+          $ref: "#/components/responses/Problem"
+          description: Not signed in.
+        "403":
+          $ref: "#/components/responses/Problem"
+          description: Signed in, but without the scope this needs.
+        "404":
+          $ref: "#/components/responses/Problem"
+          description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running.
   /api/v2/heartbeat:
     get:
       operationId: getHeartbeat

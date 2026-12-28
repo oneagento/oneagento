@@ -848,6 +848,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/devices/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Sign out: revoke the device this request signs in with
+         * @description Any signed-in caller.
+         */
+        delete: operations["deleteDevicesCurrent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/heartbeat": {
         parameters: {
             query?: never;
@@ -4683,6 +4703,32 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Revoke a device; its token stops working at once */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: components["responses"]["Problem"];
+            /** @description Signed in, but without the scope this needs. */
+            403: components["responses"]["Problem"];
+            /** @description Not found (or not yours). */
+            404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running. */
+            503: components["responses"]["Problem"];
+        };
+    };
+    deleteDevicesCurrent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sign out: revoke the device this request signs in with */
             204: {
                 headers: {
                     [name: string]: unknown;

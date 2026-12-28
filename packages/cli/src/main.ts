@@ -16,13 +16,14 @@ import type { RunMode } from './instance.ts';
 import { printTaskReply, runChat, runTask } from './chat.ts';
 import { api, baseUrl, readServerInfo, remoteBackend } from './remote.ts';
 import { formatReport } from './report.ts';
-import { OPTIONAL_PLUGINS, editPluginList, installPlugin, loadPlugins, outdatedPlugin, pluginDir, pluginName, resolvePlugin, runNpm, uninstallPlugin } from './plugins.ts';
+import { OPTIONAL_PLUGINS, WEB_APP, editPluginList, installPlugin, loadPlugins, outdatedPlugin, pluginDir, pluginName, resolvePlugin, runNpm, uninstallPlugin } from './plugins.ts';
 import { tuiCommand } from './tui.ts';
 import { EXIT, defaultIo, readSecret, untilProcessSignal, usage, withApp, withLines } from './cli-io.ts';
 import type { Io } from './cli-io.ts';
 import { evalCommand } from './eval/command.ts';
 import { HELP } from './help.ts';
 import { a2aCommand, p2pCommand } from './peer-commands.ts';
+import { devicesCommand, pairCommand, webAppLine } from './pair-commands.ts';
 import type { NpmRunner } from './plugins.ts';
 
 export { VERSION } from './version.ts';
@@ -240,6 +241,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
         collection: { type: 'string', multiple: true },
         all: { type: 'boolean', default: false },
         always: { type: 'boolean', default: false },
+        admin: { type: 'boolean', default: false },
         source: { type: 'boolean', default: false },
         strict: { type: 'boolean', default: false },
         json: { type: 'boolean', default: false },
@@ -608,6 +610,12 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     case 'a2a':
       return a2aCommand(root, mode, io, sub, rest, flags.json === true, typeof flags.status === 'string' ? flags.status : undefined);
 
+    case 'pair':
+      return sub ? usage(io, 'pair [--admin]') : pairCommand(root, mode, io, { admin: flags.admin === true, force: flags.force === true, json: flags.json === true });
+
+    case 'devices':
+      return devicesCommand(root, mode, io, sub, rest[0], flags.json === true);
+
     case 'identity':
       // NET-412: makes the agent key if there is none yet.
       io.out(showIdentity(root).trimEnd());
@@ -652,6 +660,7 @@ async function run(root: string, mode: RunMode, io: Io, channelsOff: RunChannel[
   }
   if (!json) {
     if (url) io.out(`Listening on ${url}  (health: /health/ready)`);
+    if (url && app.plugins.some((p) => p.spec.name === WEB_APP.plugin && p.status === 'loaded')) io.out(webAppLine(app.config, url));
     if (app.adminToken.created) io.out(`Admin token created: ${app.paths.adminTokenFile} (shown once here; keep it private)`);
     io.out(`Instance: ${app.paths.root}   Mode: ${mode}${mode === 'desktop' ? '   Press Ctrl+C to stop.' : ''}`);
   }

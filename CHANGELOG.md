@@ -31,6 +31,11 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 
 - A web app: chat, approvals, scheduled tasks, logs and settings in the browser. `agento plugin add @oneagento/web`, restart,
   and open the agent's address. The same pages can be hosted on a site of your own. See "Use the web app".
+- `agento pair` makes a one-time code that signs in a browser or phone, for chatting only or with `--admin` for full control.
+  The device gets access of its own, so the admin token stays where it is. `agento devices` lists the devices and signs them
+  out. With the `personal` profile the web app needs no sign-in on the computer of the agent.
+- In the `personal` profile, a paired device on the computer of the agent now has the access it was given; before, it had
+  yours. An `auth.authenticators` list of your own stays as it is; there, put `device_token` before `local`.
 - `skills/oneagento-config`: a skill for Claude Code that sets up, changes and repairs the configuration of your agent. It
   brings ten ready-made agents, for example for Telegram, company policies, a website, research and uptime. See
   `skills/README.md`.
