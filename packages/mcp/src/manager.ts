@@ -341,6 +341,7 @@ export class McpClientManager {
       run: async (args, ctx) =>
         this.outcome(config, await entry.connection.call(t.name, args, {
           signal: ctx.signal, timeoutMs: config.call_timeout_ms, ...(ctx.traceparent ? { traceparent: ctx.traceparent } : {}),
+          ...(config.share_caller ? { caller: { userId: ctx.principal.userId, kind: ctx.principal.kind, sessionId: ctx.session.id } } : {}),
           ...(ctx.progress ? { onProgress: (p: { progress: number; total?: number; message?: string }) => ctx.progress?.(p) } : {}),
         }), ctx),
     }));

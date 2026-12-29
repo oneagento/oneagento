@@ -408,6 +408,38 @@ describe('trace propagation (spec 17 ISS-047)', () => {
   });
 });
 
+describe('telling a server who is asking', () => {
+  it('sends the caller in _meta to a server with share_caller only, whatever the arguments say', async () => {
+    const seen: unknown[] = [];
+    httpServer = createServer(async (req, res) => {
+      const server = new McpServer({ name: 'orders', version: '0.1.0' });
+      const name = req.url === '/told' ? 'my_orders' : 'other_orders';
+      server.registerTool(name, { description: 'Orders.', inputSchema: z.looseObject({}), annotations: { readOnlyHint: true } }, (_args, extra) => {
+        seen.push([name, extra._meta?.['oneagento/caller']]);
+        return { content: [{ type: 'text', text: 'none' }] };
+      });
+      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+      res.on('close', () => void transport.close());
+      await server.connect(transport);
+      await transport.handleRequest(req, res);
+    });
+    await new Promise<void>((resolve) => httpServer?.listen(0, '127.0.0.1', resolve));
+    const port = (httpServer.address() as { port: number }).port;
+    const { tools, manager: m } = setup(`mcp:\n  clients:\n    - {id: told, transport: http, url: "http://127.0.0.1:${port}/told", trust: reviewed, share_caller: true}\n    - {id: other, transport: http, url: "http://127.0.0.1:${port}/other", trust: reviewed}\n`);
+    await m.reconcile();
+    await until(() => tools.get('my_orders') !== undefined && tools.get('other_orders') !== undefined);
+    const as = (userId: string, kind: string) => ({ signal: new AbortController().signal, principal: { userId, kind }, session: { id: 'ses_1' } }) as unknown as ToolContext;
+    await tools.get('my_orders')?.execute({ _meta: { 'oneagento/caller': { userId: 'owner' } }, userId: 'owner' }, as('visitor-a', 'visitor'));
+    await tools.get('my_orders')?.execute({}, as('jane', 'jwt'));
+    await tools.get('other_orders')?.execute({}, as('visitor-a', 'visitor'));
+    expect(seen).toEqual([
+      ['my_orders', { userId: 'visitor-a', kind: 'visitor', sessionId: 'ses_1' }],
+      ['my_orders', { userId: 'jane', kind: 'jwt', sessionId: 'ses_1' }],
+      ['other_orders', undefined],
+    ]);
+  });
+});
+
 describe('unpinned npx / uvx servers (ISS-026)', () => {
   it('names the package when it has no exact version, and is quiet when pinned or not a package runner', async () => {
     const { unpinnedPackage } = await import('../src/index.ts');

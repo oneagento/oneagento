@@ -6,6 +6,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import type { PrincipalKind } from '@oneagento/contracts';
 import { describeError } from '@oneagento/kernel';
 import type { FixHint, Logger, ManagedService } from '@oneagento/kernel';
 import type { ToolAnnotations } from './classify.ts';
@@ -99,6 +100,16 @@ export function flattenError(err: unknown): string {
   };
   walk(err);
   return [...new Set(parts)].join('; ');
+}
+
+/** Where a server with `share_caller` finds who is asking, in the `_meta` of a tool call. */
+export const CALLER_META = 'oneagento/caller';
+/** Set by the engine from the sign-in, never from what the model wrote, so a server may decide by it whose data it shows. */
+export interface McpCaller {
+  /** Stays the same for one person: a visitor's browser, a signed-in user, the owner. */
+  userId: string;
+  kind: PrincipalKind;
+  sessionId: string;
 }
 
 /**
@@ -262,11 +273,12 @@ export class McpConnection implements ManagedService {
     await this.connecting?.close().catch(() => undefined);
   }
 
-  async call(name: string, args: Record<string, unknown>, opts: { signal: AbortSignal; timeoutMs: number; traceparent?: string; onProgress?: (p: { progress: number; total?: number; message?: string }) => void }): Promise<{ content?: unknown; structuredContent?: unknown; isError?: boolean }> {
+  async call(name: string, args: Record<string, unknown>, opts: { signal: AbortSignal; timeoutMs: number; traceparent?: string; caller?: McpCaller; onProgress?: (p: { progress: number; total?: number; message?: string }) => void }): Promise<{ content?: unknown; structuredContent?: unknown; isError?: boolean }> {
     const client = this.client;
     if (!client) throw new Error(`the MCP server '${this.deps.resolved.config.id}' is not connected`);
     // The trace goes along, so a server that traces can join it.
-    return (await client.callTool({ name, arguments: args, ...(opts.traceparent ? { _meta: { traceparent: opts.traceparent } } : {}) }, undefined, {
+    const meta = { ...(opts.traceparent ? { traceparent: opts.traceparent } : {}), ...(opts.caller ? { [CALLER_META]: opts.caller } : {}) };
+    return (await client.callTool({ name, arguments: args, ...(Object.keys(meta).length ? { _meta: meta } : {}) }, undefined, {
       signal: opts.signal, timeout: opts.timeoutMs,
       // Progress keeps a long call alive and is shown to whoever watches.
       ...(opts.onProgress ? { onprogress: opts.onProgress, resetTimeoutOnProgress: true } : {}),

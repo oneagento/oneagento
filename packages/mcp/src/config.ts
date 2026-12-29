@@ -34,6 +34,7 @@ export const McpClientConfig = z
     enabled: z.boolean().default(true).meta(meta({ description: 'Off: the server is kept in the list but not connected.' })),
     description: z.string().default('').meta(meta({ description: 'What the server is for. For a worker, the agent sees it with each tool.' })),
     trust: z.enum(['untrusted', 'reviewed']).default('untrusted').meta(meta({ description: '`untrusted`: tools that are not read-only need approval, and results are shown to the model as outside data. `reviewed`: you vouch for this server.' })),
+    share_caller: z.boolean().default(false).meta(meta({ description: 'Tell the server with each tool call who is asking (user id, kind such as `visitor`, conversation id), in the `_meta` field `oneagento/caller`. The model can neither see nor change it. For your own servers that keep things per person, such as orders.' })),
     namespace: z.boolean().default(false).meta(meta({ description: 'Put `<id>__` in front of tool names, so two servers can offer tools with the same name.' })),
     disabled_tools: z.array(z.string()).default([]).meta(meta({ description: 'Tools of this server that are not offered.' })),
     expose_resources: z.boolean().default(true).meta(meta({ description: 'When the server has resources: offer `<id>__list_resources` and `<id>__read_resource` (read-only).' })),
