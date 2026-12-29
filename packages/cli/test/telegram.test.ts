@@ -164,9 +164,9 @@ describe('Telegram end to end (P6-01)', () => {
 
   it('webhook mode: Telegram posts to the public listener with the bot\'s secret; switching back to polling removes the webhook', async () => {
     tg = new FakeTelegram();
-    const [port, publicPort] = await freePorts(2);
+    const [ownPort, publicPort] = await freePorts(2);
     await boot(`
-server: {port: ${port}, public: {enabled: true, port: ${publicPort}}}
+server: {port: ${ownPort}, public: {enabled: true, port: ${publicPort}}}
 channels:
   telegram: {enabled: true, allowed_chat_ids: [100], mode: webhook, webhook_url: "https://bot.example.test/"}
 `, [{ text: 'Hi over a webhook.' }], undefined, { listen: true });
