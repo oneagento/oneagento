@@ -4,8 +4,6 @@
  */
 import { createHmac } from 'node:crypto';
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +13,7 @@ import { FaultModelServer } from '@oneagento/testkit';
 import type { ModelRequest, ModelStep } from '@oneagento/testkit';
 import { builtinProfiles, createApp, main } from '../src/index.ts';
 import type { App } from '../src/index.ts';
+import { freePorts } from './ports.ts';
 
 const EXAMPLES = fileURLToPath(new URL('../../../examples/', import.meta.url));
 const NAMES = readdirSync(EXAMPLES, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
@@ -55,14 +54,6 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function freePort(): Promise<number> {
-  const s = createServer();
-  await new Promise<void>((resolve) => s.listen(0, '127.0.0.1', resolve));
-  const { port } = s.address() as AddressInfo;
-  await new Promise((r) => s.close(r));
-  return port;
-}
-
 const copyOf = (name: string) => {
   const root = join(mkdtempSync(join(tmpdir(), 'agento-example-')), name);
   cpSync(join(EXAMPLES, name), root, { recursive: true });
@@ -83,7 +74,7 @@ async function start(name: string, play: Play, env: Record<string, string> = {})
   model = new FaultModelServer(play);
   clock = new MovedClock();
   home = copyOf(name);
-  const [port, publicPort] = [await freePort(), await freePort()];
+  const [port, publicPort] = await freePorts(2);
   const started = await createApp({
     root: home, mode: 'server', clock, logSink: () => undefined,
     env: {
