@@ -31,7 +31,11 @@ async function answer(run: () => Promise<ToolOutput>): Promise<ToolOutput> {
  * The agent's memory tools (spec 13 MEM-130..133, 138). They only translate: every decision
  * about who may read or write what is the memory service's.
  */
-export function memoryTools(memory: () => MemoryService | undefined, store: () => ConversationStore | undefined): ToolDefinition[] {
+export function memoryTools(
+  memory: () => MemoryService | undefined, store: () => ConversationStore | undefined,
+  /** The background task of this conversation that a text names, if any. */
+  taskNamed: (sessionId: string, text: string) => { id: string; running: boolean } | undefined = () => undefined,
+): ToolDefinition[] {
   const svc = () => {
     const m = memory();
     if (!m) throw new MemoryDenied('Memory is not available on this instance.');
@@ -56,24 +60,42 @@ export function memoryTools(memory: () => MemoryService | undefined, store: () =
     }) as ToolDefinition,
     defineTool({
       name: 'memory_save',
-      description: 'Remember a fact about this user for later conversations: a preference, a name, a decision, a setting they will mention again. One short sentence per fact. Never store passwords, keys or other secrets.',
-      input: z.object({ fact: z.string().min(1).max(2000).describe('The fact, as one short sentence.') }),
+      description:
+        'Remember something about this user. keep "always": a lasting fact for all later conversations (a preference, a name, a decision, a setting they will mention again). ' +
+        'keep "this_conversation": what matters only here (how to answer in this conversation, what it works towards); it is given to you with each message here and goes with the conversation. ' +
+        'One short sentence each. Not for errands: what to do when a running command ends belongs to that command, what to do at a certain time to a schedule. Never store passwords, keys or other secrets.',
+      input: z.object({
+        fact: z.string().min(1).max(2000).describe('What to remember, as one short sentence.'),
+        keep: z.enum(['always', 'this_conversation']).describe('"always" only if it will still be true and useful in a different conversation next month.'),
+      }),
       meta: { group: 'memory', modes: ['w'], criticality: 'mid', permission: 'auto' },
-      execute: ({ fact }, ctx) => answer(async () => (await svc().saveFact(callerOf(ctx), fact)).message),
+      approvalPolicy: ({ fact, keep }, ctx) => (keep === 'always' && memory()?.askFirst && !taskNamed(ctx.session.id, fact) ? 'ask' : 'skip'),
+      execute: ({ fact, keep }, ctx) => answer(async () => {
+        const task = taskNamed(ctx.session.id, fact);
+        if (task) {
+          return failure(task.running
+            ? `Not saved: this is about the task ${task.id}, and would stay in memory after it has ended. Call when_command_done with task_id "${task.id}" and what to do then; you are given it back when the task ends.`
+            : `Not saved: this is about the task ${task.id}, which has ended. If something is still to be done, do it now.`);
+        }
+        return (await (keep === 'always' ? svc().saveFact(callerOf(ctx), fact) : svc().saveNote(callerOf(ctx), fact))).message;
+      }),
     }) as ToolDefinition,
     defineTool({
       name: 'memory_list',
-      description: 'List the facts remembered about this user, newest first, with their ids (for memory_forget).',
+      description: 'List what is remembered: the facts about this user, newest first, and the notes of this conversation, with their ids (for memory_forget).',
       input: z.object({ limit: z.number().int().min(1).max(200).default(30) }),
       meta: { group: 'memory', modes: ['r'], criticality: 'low', permission: 'auto', idempotent: true },
       execute: ({ limit }, ctx) => answer(async () => {
         const facts = await svc().listFacts(callerOf(ctx), limit);
-        return facts.length ? facts.map((f) => `- [id: ${f.id}] ${f.text}`).join('\n') : 'No facts saved yet.';
+        const notes = await svc().listNotes(callerOf(ctx));
+        const lines = (hits: typeof facts) => hits.map((f) => `- [id: ${f.id}] ${f.text}`).join('\n');
+        const kept = facts.length ? lines(facts) : 'No facts saved yet.';
+        return notes.length ? `${kept}\n\nOnly for this conversation:\n${lines(notes)}` : kept;
       }),
     }) as ToolDefinition,
     defineTool({
       name: 'memory_forget',
-      description: 'Forget one remembered fact, by the id memory_list or memory_search shows. Use it when the user asks you to forget something or a fact is wrong.',
+      description: 'Forget one remembered fact or note, by the id memory_list or memory_search shows. Use it when the user asks you to forget something or a fact is wrong.',
       input: z.object({ fact_id: z.string().min(1) }),
       meta: { group: 'memory', modes: ['w'], criticality: 'mid', permission: 'auto' },
       execute: ({ fact_id }, ctx) => answer(async () => ((await svc().forget(callerOf(ctx), fact_id)) ? `Forgot fact ${fact_id}.` : failure(`No fact with id ${fact_id} belongs to this user.`))),

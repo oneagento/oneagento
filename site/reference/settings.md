@@ -331,6 +331,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `memory.auto_feed.all_facts_up_to` | `10` | at once | While someone has at most this many facts, all are offered with each message, also those that do not match its words (0 = only matching ones). |
 | `memory.facts.reconcile` | `similarity` | at once | `similarity`: a new fact that means nearly the same as a stored one replaces it. `llm`: the summarizer model decides (add, update, replace a contradicted fact, or keep); falls back to similarity if its answer is unusable. `off`: always add. |
 | `memory.facts.duplicate_threshold` | `0.92` | at once | similarity: how alike two facts must be (0 to 1) for the new one to replace the old. |
+| `memory.facts.ask_first` | `false` | at once | Ask the person before a lasting fact about them is saved. Facts are then not taken from conversation summaries either. |
 | `memory.from_summaries.save_summary` | `true` | at once | Keep each conversation summary as a searchable memory. |
 | `memory.from_summaries.extract_facts` | `true` | at once | Ask the summarizer model for lasting facts in each summary (never from outside content). |
 | `memory.vector_store` | `sqlite` | restart | Where vectors are kept: `sqlite` (in the instance database, SQLite or Postgres), or a kind a plugin adds. |

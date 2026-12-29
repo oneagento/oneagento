@@ -1,10 +1,11 @@
 # What it remembers
 
-An agent has four kinds of memory, for different purposes.
+An agent has five kinds of memory, for different purposes.
 
 | | Holds | Lasts |
 |---|---|---|
 | **Conversation** | Everything said and done in it | Until you delete it, or as long as `retention` says |
+| **Notes** | What matters in one conversation only: "answer in French here" | As long as the conversation |
 | **Facts** | Short things about a person: "allergic to peanuts" | Until forgotten |
 | **Summaries** | What longer conversations were about | Like facts |
 | **Knowledge bases** | Your documents | As long as the files exist |
@@ -18,6 +19,28 @@ With every message, OneAgento looks up what fits and gives it to the model. Whil
 them go along. No search would see that a question about snacks has to do with an allergy.
 
 You can ask "What do you remember about me?" and "Forget the …".
+
+To confirm every fact yourself before it is saved:
+
+```yaml [agento.yaml]
+memory: { facts: { ask_first: true } }
+```
+
+Facts are then no longer taken from summaries, since nobody could be asked.
+
+## Notes
+
+A note belongs to one conversation. It goes along with every message there, also after the older part was shortened, and is
+deleted with the conversation. No other conversation sees it. The agent chooses between a note and a fact each time it saves
+something; "only for this conversation" or "for good" decides it.
+
+## Errands are not memory
+
+"Send me a message when the build is done" is over once it is done, so it does not belong in memory. The agent attaches it
+to the running command and gets it back when the command ends. For a time, such as "tomorrow at 9", it uses a
+[schedule](../how-to/automation.md). A fact or note that names a running command is not saved.
+
+Commands in the background end when the agent is stopped, and what was attached to them goes too.
 
 ## Whose memory it is
 

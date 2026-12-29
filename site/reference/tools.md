@@ -29,6 +29,7 @@ Group `shell`.
 | `list_commands` | List the background tasks of this conversation and their status. | r | low | no |
 | `monitor_command` | Start a command and receive its output lines as they appear (batched messages), for example to watch a log, a test run or a dev server. | r, w, x | high | depends |
 | `run_command` | Run a shell command. | r, w, x | high | depends |
+| `when_command_done` | Note what to do when a background task that is running now ends, for example "tell the user the result". | w | low | no |
 
 ## Files in the workspace
 
@@ -99,9 +100,9 @@ Group `memory`.
 | Tool | What it does | Can | Risk | Asks first |
 |---|---|---|---|---|
 | `history_search` | Search the words of this user's past conversations (exact wording, unlike memory_search). | r | low | no |
-| `memory_forget` | Forget one remembered fact, by the id memory_list or memory_search shows. | w | mid | no |
-| `memory_list` | List the facts remembered about this user, newest first, with their ids (for memory_forget). | r | low | no |
-| `memory_save` | Remember a fact about this user for later conversations: a preference, a name, a decision, a setting they will mention again. | w | mid | no |
+| `memory_forget` | Forget one remembered fact or note, by the id memory_list or memory_search shows. | w | mid | no |
+| `memory_list` | List what is remembered: the facts about this user, newest first, and the notes of this conversation, with their ids (for memory_forget). | r | low | no |
+| `memory_save` | Remember something about this user. | w | mid | no |
 | `memory_search` | Search what you remember about this user: facts saved earlier and summaries of past conversations. | r | low | no |
 
 ## Other agents (A2A)

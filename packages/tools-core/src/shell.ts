@@ -181,6 +181,7 @@ export function shellTools(options: ShellOptions, sessions: ShellSessions, tasks
       description: z.string().default('').describe('A few words on what this command is for, shown to the user.'),
       timeout_ms: z.number().int().nullable().optional().describe(`Default ${options.defaultTimeoutMs}, maximum ${options.maxTimeoutMs}.`),
       run_in_background: z.boolean().default(false).describe('Start it and return at once; you are told when it exits. Use for servers, builds and anything slow.'),
+      when_done: z.string().max(1000).default('').describe('With run_in_background: what to do when it ends, if anything ("send the user the result"). You get it back with the end of the command.'),
     }),
     meta: { group: 'shell', modes: ['r', 'w', 'x'], criticality: 'high', permission: 'approval_required' },
     timeoutMs: options.maxTimeoutMs + 10_000,
@@ -190,11 +191,11 @@ export function shellTools(options: ShellOptions, sessions: ShellSessions, tasks
       if (!run_in_background && options.blockForegroundSleep && isBlockingSleep(command)) return 'skip';
       return isAutoApproved(command, options.autoApprove, sessions.current(ctx.session.id, ctx.principal).cwd, sessions.jail(ctx.principal)) ? 'skip' : 'ask';
     },
-    preview: ({ command, description, timeout_ms, run_in_background }, ctx) => ({
+    preview: ({ command, description, timeout_ms, run_in_background, when_done }, ctx) => ({
       command, ...(description ? { description } : {}), cwd: sessions.current(ctx.session.id, ctx.principal).cwd,
-      ...(run_in_background ? { run_in_background: true } : { timeout_ms: clamp(timeout_ms) }),
+      ...(run_in_background ? { run_in_background: true, ...(when_done ? { when_done } : {}) } : { timeout_ms: clamp(timeout_ms) }),
     }),
-    async execute({ command, description, timeout_ms, run_in_background }, ctx) {
+    async execute({ command, description, timeout_ms, run_in_background, when_done }, ctx) {
       if (!command.trim()) return { status: 'error', content: 'Error: command must not be empty.' };
       const rule = deniedBy(command, options.deny);
       if (rule) return { status: 'error', content: `Error: refused — command matches command_tools.deny rule '${rule}'.` };
@@ -206,7 +207,7 @@ export function shellTools(options: ShellOptions, sessions: ShellSessions, tasks
       const { cwd, note } = sessions.current(ctx.session.id, ctx.principal);
       const notes = note ? [note] : [];
       if (run_in_background && tasks) {
-        const started = tasks.start({ sessionId: ctx.session.id, command, description, cwd, env: baseEnv, shell, notify: (text) => ctx.inject('background_command', text) });
+        const started = tasks.start({ sessionId: ctx.session.id, command, description, cwd, env: baseEnv, shell, whenDone: when_done, notify: (text) => ctx.inject('background_command', text) });
         return { content: [started, ...notes].join('\n'), ledger: [{ kind: 'command_run', detail: `(background) ${command.slice(0, 180)}` }] };
       }
       const result = await runForeground(shell, command, cwd, baseEnv, timeout, ctx.signal);
@@ -238,6 +239,7 @@ export function shellTools(options: ShellOptions, sessions: ShellSessions, tasks
             command: z.string(),
             description: z.string().default('').describe('A few words on what is being watched.'),
             timeout_ms: z.number().int().nullable().optional().describe('Stop after this long. Empty: run until it exits.'),
+            when_done: z.string().max(1000).default('').describe('What to do when it ends, if anything. You get it back with the end of the command.'),
           }),
           meta: { group: 'shell', modes: ['r', 'w', 'x'] as ('r' | 'w' | 'x')[], criticality: 'high' as const, permission: 'approval_required' as const },
           approvalPolicy: ({ command }, ctx) => {
@@ -245,13 +247,13 @@ export function shellTools(options: ShellOptions, sessions: ShellSessions, tasks
             return isAutoApproved(command, options.autoApprove, sessions.current(ctx.session.id, ctx.principal).cwd, sessions.jail(ctx.principal)) ? 'skip' : 'ask';
           },
           preview: ({ command, description, timeout_ms }, ctx) => ({ command, ...(description ? { description } : {}), cwd: sessions.current(ctx.session.id, ctx.principal).cwd, ...(timeout_ms ? { timeout_ms } : {}) }),
-          execute({ command, description, timeout_ms }, ctx) {
+          execute({ command, description, timeout_ms, when_done }, ctx) {
             if (!command.trim()) return { status: 'error', content: 'Error: command must not be empty.' };
             const rule = deniedBy(command, options.deny);
             if (rule) return { status: 'error', content: `Error: refused — command matches command_tools.deny rule '${rule}'.` };
             const { cwd } = sessions.current(ctx.session.id, ctx.principal);
             const started = tasks.startMonitor({
-              sessionId: ctx.session.id, command, description, cwd, env: baseEnv, shell, notify: (text) => ctx.inject('monitor', text),
+              sessionId: ctx.session.id, command, description, cwd, env: baseEnv, shell, whenDone: when_done, notify: (text) => ctx.inject('monitor', text),
               ...(timeout_ms && timeout_ms > 0 ? { timeoutMs: Math.min(timeout_ms, options.maxTimeoutMs * 60) } : {}), batchSeconds: monitorSettings.batchSeconds, maxEvents: monitorSettings.maxEvents,
             });
             return { content: started, ledger: [{ kind: 'command_run', detail: `(monitor) ${command.slice(0, 180)}` }] };
@@ -269,6 +271,15 @@ export function shellTools(options: ShellOptions, sessions: ShellSessions, tasks
       meta: { ...own, modes: ['r'] },
       timeoutMs: 610_000,
       execute: ({ task_id, block, timeout_ms, filter }, ctx) => tasks.output(ctx.session.id, task_id, { block, timeoutMs: timeout_ms, filter }),
+    }),
+    defineTool({
+      name: 'when_command_done',
+      description:
+        'Note what to do when a background task that is running now ends, for example "tell the user the result". You are given it back once, together with the end of the task. ' +
+        'Use this, not memory_save, when the user asks for something once a running command is done. It replaces an earlier note; empty removes it.',
+      input: z.object({ task_id: z.string(), do: z.string().max(1000).describe('What to do then, in your own words.') }),
+      meta: { ...own, modes: ['w'] },
+      execute: ({ task_id, do: text }, ctx) => tasks.setWhenDone(ctx.session.id, task_id, text),
     }),
     defineTool({
       name: 'kill_command',

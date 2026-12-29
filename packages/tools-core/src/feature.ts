@@ -145,10 +145,11 @@ export function toolsCoreFeature(options: ToolsCoreOptions): Feature {
         ctx.onStart(() => {
           const config = ctx.services.get(CONFIG);
           const registry = ctx.services.get(TOOLS);
+          let shellTasks: ShellTasks | undefined;
           registry.add(httpCheckTool(egressGuard(config)), { source: 'builtin:utility', priority: 30 });
           // Memory tools exist only where the memory feature is loaded; the service decides who may use them.
           if (ctx.services.has(MEMORY)) {
-            for (const t of memoryTools(() => ctx.services.tryGet(MEMORY), () => ctx.services.tryGet(CONVERSATIONS))) registry.add(t, { source: 'builtin:memory', priority: 15 });
+            for (const t of memoryTools(() => ctx.services.tryGet(MEMORY), () => ctx.services.tryGet(CONVERSATIONS), (sessionId, text) => shellTasks?.mentioned(sessionId, text))) registry.add(t, { source: 'builtin:memory', priority: 15 });
           }
           // knowledge_search exists while bases are configured; its description lists them, so it is rebuilt when they change.
           if (ctx.services.has(KNOWLEDGE)) {
@@ -221,6 +222,7 @@ export function toolsCoreFeature(options: ToolsCoreOptions): Feature {
               // Killed before the HTTP drain, so no shell outlives a slow shutdown.
               ctx.onDrain(() => tasks.killAll());
               closeTasks = (sessionId) => tasks.killAll(sessionId);
+              shellTasks = tasks;
             }
             const tools = shellTools(
               {

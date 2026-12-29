@@ -5,7 +5,7 @@ import { Principal } from '@oneagento/contracts';
 import type { SessionCommand } from '@oneagento/contracts';
 import { ConversationStore, JobQueue, NotificationsRepo, migrate, openDb } from '@oneagento/store';
 import type { Db } from '@oneagento/store';
-import { DELIVER_JOB, Notifier, alertText, webhookSink } from '../src/notifier.ts';
+import { DELIVER_JOB, Notifier, alertText, notifyTool, webhookSink } from '../src/notifier.ts';
 import { signatureValid } from '../src/inbound.ts';
 import { notifierSettings, v1Notification } from '../src/notifier-feature.ts';
 import type { NotifierSettings, NotifySink, SinkFactory } from '../src/notifier.ts';
@@ -209,6 +209,22 @@ describe('notifier (spec 15 §4.5)', () => {
     // Someone else's alert is not found, unless they may see all conversations.
     await expect(notifier.continue(notification.id, person('u2'))).rejects.toThrow(/not found/);
     expect((await notifier.continue(notification.id, person('u2', { scopes: ['sessions:all', 'chat:send'] }))).sessionId).toBe(first.sessionId);
+  });
+
+  it('does not send an alert again from the conversation that was opened from it', async () => {
+    const { notification } = await notifier.notify({ userId: 'u1', source: 'agent', level: 'info', text: 'hello joy!', handover: 'Send the user "hello joy".' });
+    const { sessionId } = await notifier.continue(notification.id, person('u1'));
+    expect(JSON.stringify(submitted[0]?.command)).toContain('answer here; do not alert them again');
+    const tool = notifyTool(() => notifier);
+    const send = async (text: string, id = sessionId) => tool.execute(tool.input.parse({ user_notify_text: text }), { session: await store.getSession(id), principal: person('u1') } as never);
+    const before = pushed.length;
+    expect(await send('Hello Joy')).toMatchObject({ status: 'error' });
+    expect(pushed).toHaveLength(before);
+    // Something else that comes up there later is news.
+    expect(await send('The disk is full again.')).toMatch(/^Alert sent/);
+    // The same words from another conversation too.
+    const other = await store.createSession({ ownerUserId: 'u1', agent: 'assistant' });
+    expect(await send('hello joy', other.id)).toMatch(/^Alert sent/);
   });
 
   it('a second click that read the claim before the conversation existed does not deliver the alert again', async () => {

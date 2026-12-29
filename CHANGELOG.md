@@ -24,6 +24,14 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
   still there after a reload; the conversation stays at its end when a permission question appears.
 - When another agent cancels a task over A2A, the work really stops. Before, it went on unseen.
 - "Use the web app" says how to open it on your phone at home.
+- **"Send me … when it is done" is no longer saved as a fact.** It is attached to the running command (`when_done`, or
+  `when_command_done` for one that runs already), and the agent gets it back when the command ends. Saving a text that names a
+  background command is refused with a pointer to this.
+- **Notes for one conversation:** `memory_save` now asks how long to keep something, `always` or `this_conversation`. A note is
+  given to the agent with every message of its conversation, survives shortening, and is deleted with it.
+- `memory.facts.ask_first: true` asks you before a fact about you is saved.
+- An opened alert is not sent again to the person who reads it.
+- Background commands have ids such as `bg_k3f9` instead of `bg_1`, so an old id never means a new command.
 
 ### New in 1.0.0-rc.3
 

@@ -115,6 +115,7 @@ export function registerMemorySchema(registry: Parameters<NonNullable<Feature['s
           .object({
             reconcile: z.enum(['similarity', 'llm', 'off']).default('similarity').meta(meta({ description: '`similarity`: a new fact that means nearly the same as a stored one replaces it. `llm`: the summarizer model decides (add, update, replace a contradicted fact, or keep); falls back to similarity if its answer is unusable. `off`: always add.' })),
             duplicate_threshold: z.number().min(0).max(1).default(0.92).meta(meta({ description: 'similarity: how alike two facts must be (0 to 1) for the new one to replace the old.' })),
+            ask_first: z.boolean().default(false).meta(meta({ description: 'Ask the person before a lasting fact about them is saved. Facts are then not taken from conversation summaries either.' })),
           })
           .prefault({}),
         from_summaries: z
@@ -141,7 +142,7 @@ interface MemoryConfig {
   enabled: boolean;
   max_save_length: number;
   auto_feed: { top_k: number; min_score: number; category: 'all' | 'facts' | 'history'; all_facts_up_to: number };
-  facts: { reconcile: 'similarity' | 'llm' | 'off'; duplicate_threshold: number };
+  facts: { reconcile: 'similarity' | 'llm' | 'off'; duplicate_threshold: number; ask_first: boolean };
   from_summaries: { save_summary: boolean; extract_facts: boolean };
   vector_store: string;
   pgvector: boolean;
@@ -154,7 +155,7 @@ export function memorySettings(m: MemoryConfig): MemorySettings {
   return {
     enabled: m.enabled, maxSaveLength: m.max_save_length,
     autoFeed: { topK: m.auto_feed.top_k, minScore: m.auto_feed.min_score, category: m.auto_feed.category, allUpTo: m.auto_feed.all_facts_up_to },
-    facts: { reconcile: m.facts.reconcile, duplicateThreshold: m.facts.duplicate_threshold },
+    facts: { reconcile: m.facts.reconcile, duplicateThreshold: m.facts.duplicate_threshold, askFirst: m.facts.ask_first },
     fromSummaries: { saveSummary: m.from_summaries.save_summary, extractFacts: m.from_summaries.extract_facts },
   };
 }

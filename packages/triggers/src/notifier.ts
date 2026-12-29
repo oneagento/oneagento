@@ -217,6 +217,13 @@ export class Notifier {
     return n;
   }
 
+  /** Whether the conversation was opened from an alert with these words. */
+  async openedWith(sessionId: string, text: string): Promise<boolean> {
+    const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const alert = await this.deps.repo.openedAs(sessionId);
+    return alert !== undefined && words(alert.text) === words(text);
+  }
+
   /**
    * Continue an alert (NTF-060, spec 15 Q7): the first call opens an incident conversation owned
    * by the caller and gives the agent the handover; later calls (or a second click at the same
@@ -250,7 +257,7 @@ export class Notifier {
     }
     const header = `[Alert ${n.id} — ${n.level}, raised by ${n.source} at ${isoSeconds(n.createdAt)}${n.originSessionId ? ` in conversation ${n.originSessionId}` : ''}]`;
     const body = n.handover || n.text;
-    const text = `${header}\nThe user opened this alert to deal with it. Alert: ${n.text}${n.handover ? `\n\nWhat you noted for this moment:\n${body}` : ''}\n\nBring the user up to date and help them act on it.`;
+    const text = `${header}\nThe user opened this alert to deal with it. Alert: ${n.text}${n.handover ? `\n\nWhat you noted for this moment:\n${body}` : ''}\n\nThe user reads this conversation now, so answer here; do not alert them again. Bring them up to date and help them act on it.`;
     await this.deps.submit(sessionId, { t: 'trigger_fire', jobId: n.id, source: 'notification', content: [{ type: 'text', text }], trust: principal.trust, principal }, `continue:${n.id}`);
     if (opts.wait === false) return { sessionId, alreadyActioned: false, reply: null };
     await withTimeout(this.deps.idle(sessionId), this.deps.settings().continueWaitMs, 'the agent').catch(() => undefined);
@@ -324,6 +331,9 @@ export function notifyTool(notifier: () => Notifier | undefined): ToolDefinition
     execute: async (input, ctx) => {
       const n = notifier();
       if (!n) return failure('Alerts are unavailable on this instance.');
+      if (ctx.session.kind === 'incident' && (await n.openedWith(ctx.session.id, input.user_notify_text))) {
+        return failure('Not sent again: the user opened this very alert and is reading here. Tell them in your answer.');
+      }
       const source = ctx.session.kind === 'heartbeat' ? 'heartbeat' : ctx.session.kind === 'incident' ? 'incident' : 'agent';
       const r = await n.notify({ userId: ctx.principal.userId, source, level: input.level, text: input.user_notify_text, handover: input.agent_handover_prompt, originSessionId: ctx.session.id });
       const where = !r.routed ? 'stored for the user to see in the app; nothing is set up to push it' : r.sent.length ? `pushed to ${r.sent.join(', ')}`

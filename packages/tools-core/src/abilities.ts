@@ -24,7 +24,7 @@ export function memoryAbility(s: ServiceContainer): Ability {
         on: true,
         ...(has('memory') ? { always: `Your memory: nothing is lost when a conversation ends. ${mode === 'read_only' ? '' : 'Facts saved with memory_save are there in all later conversations, for as long as nobody has them forgotten. '}All past conversations are stored too${days > 0 ? ` for ${days} days` : ''}, and history_search finds what was said in them, also what was not saved as a fact.` } : {}),
         detail: [
-          mode === 'read_only' ? 'Here you may look things up, but save nothing.' : 'A fact you save with memory_save is kept for ALL later conversations, also after a restart, until somebody has it forgotten (memory_forget).',
+          mode === 'read_only' ? 'Here you may look things up, but save nothing.' : 'What you save with memory_save and keep "always" is kept for ALL later conversations, also after a restart, until somebody has it forgotten (memory_forget). With "this_conversation" it is kept for this one only and goes with it.',
           'Saved facts that fit are given to you with each message, and memory_search finds the others.',
           ...(kept?.save_summary || kept?.extract_facts ? [`When a long conversation is shortened, ${[...(kept.save_summary ? ['its summary'] : []), ...(kept.extract_facts ? ['lasting facts from it'] : [])].join(' and ')} are kept too.`] : []),
           `Past conversations are stored${days > 0 ? ` for ${days} days after their last use` : ' until they are deleted'}, and history_search finds what was said in them.`,

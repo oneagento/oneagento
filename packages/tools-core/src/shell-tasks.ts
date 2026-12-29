@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { randomInt } from 'node:crypto';
 import type { ChildProcess } from 'node:child_process';
 import { appendFileSync, closeSync, mkdtempSync, openSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,6 +25,8 @@ interface Task {
   readOffset: number;
   /** The agent read the output after the task ended, so no completion notice is needed. */
   completionSeen: boolean;
+  /** What the agent set out to do when the task ends. Told with the end of the task, then gone. */
+  whenDone: string;
   done: Promise<void>;
 }
 
@@ -37,7 +40,6 @@ export class ShellTasks {
   private readonly dir = mkdtempSync(join(tmpdir(), 'agento-bg-'));
   private readonly maxPerSession: number;
   private readonly maxOutputChars: number;
-  private counter = 0;
 
   constructor(opts: { maxPerSession: number; maxOutputChars: number }) {
     this.maxPerSession = opts.maxPerSession;
@@ -54,12 +56,44 @@ export class ShellTasks {
     return t && t.sessionId === sessionId ? t : undefined;
   }
 
-  start(opts: { sessionId: string; command: string; description: string; cwd: string; env: Record<string, string>; shell: string; notify: (text: string) => void }): string {
+  /** Not a count from 1: after a restart, a number that something still refers to would mean another task. */
+  private newId(prefix: string): string {
+    for (;;) {
+      const id = `${prefix}_${randomInt(36 ** 3, 36 ** 4).toString(36)}`;
+      if (!this.tasks.has(id)) return id;
+    }
+  }
+
+  /** The task of this conversation whose id occurs in the text. */
+  mentioned(sessionId: string, text: string): { id: string; running: boolean } | undefined {
+    const words = new Set(text.toLowerCase().match(/[a-z]+_[a-z0-9]+/g) ?? []);
+    const task = [...this.tasks.values()].find((t) => t.sessionId === sessionId && words.has(t.id));
+    return task && { id: task.id, running: task.status === 'running' };
+  }
+
+  /** Sets, or with an empty text removes, what is to be done when a running task ends. */
+  setWhenDone(sessionId: string, id: string, whenDone: string): string {
+    const task = this.own(sessionId, id);
+    if (!task) throw new Error(`no task '${id}' in this session (see list_commands).`);
+    const text = whenDone.trim();
+    if (task.status !== 'running') return `Task ${id} has already ended (${task.status}${task.exitCode !== null ? `, exit ${task.exitCode}` : ''}), so nothing will remind you.${text ? ` Do it now: ${text}` : ''}`;
+    task.whenDone = text;
+    return text ? `Noted. When ${id} ends, you are told, together with this: ${text}` : `Nothing is planned for the end of ${id} any more.`;
+  }
+
+  /** Told once: with the end of the task, or with its output if the agent reads that first. */
+  private takeWhenDone(task: Task): string {
+    const text = task.whenDone;
+    task.whenDone = '';
+    return text ? `\nWhat you set out to do when it ends: ${text}` : '';
+  }
+
+  start(opts: { sessionId: string; command: string; description: string; cwd: string; env: Record<string, string>; shell: string; whenDone?: string; notify: (text: string) => void }): string {
     const running = [...this.tasks.values()].filter((t) => t.sessionId === opts.sessionId && t.status === 'running').length;
     if (running >= this.maxPerSession) {
       throw new Error(`${running} background tasks already running in this session — wait for one to finish or kill_command() one first.`);
     }
-    const id = `bg_${++this.counter}`;
+    const id = this.newId('bg');
     const log = join(this.dir, `${id}.log`);
     const fd = openSync(log, 'w');
     let child: ChildProcess;
@@ -72,7 +106,7 @@ export class ShellTasks {
     const done = new Promise<void>((r) => (finish = r));
     const task: Task = {
       id, kind: 'background', sessionId: opts.sessionId, command: opts.command, description: opts.description, log, child, status: 'running', exitCode: null,
-      startedAt: Date.now(), readOffset: 0, completionSeen: false, done,
+      startedAt: Date.now(), readOffset: 0, completionSeen: false, whenDone: opts.whenDone?.trim() ?? '', done,
     };
     this.tasks.set(id, task);
     const ended = (code: number | null) => {
@@ -87,7 +121,7 @@ export class ShellTasks {
         const tail = text.length > TAIL_CHARS ? `...${text.slice(-TAIL_CHARS)}` : text;
         opts.notify(
           `[Background command ${id}${task.description ? ` (${task.description})` : ''} finished: exit ${code ?? 'unknown'} in ${((task.endedAt ?? Date.now()) - task.startedAt) / 1000}s]\n` +
-            `${tail.trimEnd() || '(no output)'}\nUse get_command_output('${id}') for the full output.`,
+            `${tail.trimEnd() || '(no output)'}\nUse get_command_output('${id}') for the full output.${this.takeWhenDone(task)}`,
         );
       }, NOTIFY_GRACE_MS).unref();
     };
@@ -103,11 +137,11 @@ export class ShellTasks {
    */
   startMonitor(opts: {
     sessionId: string; command: string; description: string; cwd: string; env: Record<string, string>; shell: string; notify: (text: string) => void;
-    timeoutMs?: number; batchSeconds: number; maxEvents: number;
+    whenDone?: string; timeoutMs?: number; batchSeconds: number; maxEvents: number;
   }): string {
     const running = [...this.tasks.values()].filter((t) => t.sessionId === opts.sessionId && t.status === 'running').length;
     if (running >= this.maxPerSession) throw new Error(`${running} background tasks already running in this session — wait for one to finish or kill_command() one first.`);
-    const id = `mon_${++this.counter}`;
+    const id = this.newId('mon');
     const log = join(this.dir, `${id}.log`);
     closeSync(openSync(log, 'w', 0o600));
     const child = spawn(opts.shell, ['-c', opts.command], { cwd: opts.cwd, env: opts.env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -115,7 +149,7 @@ export class ShellTasks {
     const done = new Promise<void>((r) => (finish = r));
     const task: Task = {
       id, kind: 'monitor', sessionId: opts.sessionId, command: opts.command, description: opts.description, log, child, status: 'running', exitCode: null,
-      startedAt: Date.now(), readOffset: 0, completionSeen: false, done,
+      startedAt: Date.now(), readOffset: 0, completionSeen: false, whenDone: opts.whenDone?.trim() ?? '', done,
     };
     this.tasks.set(id, task);
     const label = `[Monitor ${id}${opts.description ? ` (${opts.description})` : ''}]`;
@@ -166,7 +200,7 @@ export class ShellTasks {
       flush();
       if (task.status === 'killed') return;
       const took = ((task.endedAt - task.startedAt) / 1000).toFixed(1);
-      opts.notify(timedOut ? `${label} timed out after ${opts.timeoutMs} ms.` : `${label} exited with code ${code ?? 'unknown'} after ${took}s.`);
+      opts.notify(`${timedOut ? `${label} timed out after ${opts.timeoutMs} ms.` : `${label} exited with code ${code ?? 'unknown'} after ${took}s.`}${this.takeWhenDone(task)}`);
     };
     child.once('error', () => ended(null));
     child.once('close', (code) => ended(code));
@@ -209,10 +243,11 @@ export class ShellTasks {
       text = (await PatternMatcher.once('regex', opts.filter, lines)).map((i) => lines[i]).join('\n');
     }
     task.readOffset = end;
-    if (task.status !== 'running') task.completionSeen = true;
+    const ended = task.status !== 'running';
+    if (ended) task.completionSeen = true;
     const runtime = (((task.endedAt ?? Date.now()) - task.startedAt) / 1000).toFixed(1);
     const head = `Task ${id} [${task.kind}] status=${task.status}${task.exitCode !== null ? ` exit_code=${task.exitCode}` : ''} runtime=${runtime}s`;
-    return `${head}\n${truncateMiddle(text, this.maxOutputChars).trimEnd() || '(no new output)'}`;
+    return `${head}\n${truncateMiddle(text, this.maxOutputChars).trimEnd() || '(no new output)'}${ended ? this.takeWhenDone(task) : ''}`;
   }
 
   private terminate(task: Task): void {
@@ -235,14 +270,16 @@ export class ShellTasks {
     if (!task) throw new Error(`no task '${id}' in this session (see list_commands).`);
     if (task.status !== 'running') return `Task ${id} already finished (${task.status}).`;
     this.terminate(task);
-    return `Killed task ${id} (${task.command.slice(0, 80)}).`;
+    const dropped = task.whenDone;
+    task.whenDone = '';
+    return `Killed task ${id} (${task.command.slice(0, 80)}).${dropped ? ` What you set out to do at its end is dropped: ${dropped}` : ''}`;
   }
 
   list(sessionId: string): string {
     const mine = [...this.tasks.values()].filter((t) => t.sessionId === sessionId).sort((a, b) => a.startedAt - b.startedAt);
     if (mine.length === 0) return 'No background tasks in this session.';
     return mine
-      .map((t) => `Task ${t.id} [${t.kind}] status=${t.status}${t.exitCode !== null ? ` exit_code=${t.exitCode}` : ''}${t.description ? ` — ${t.description}` : ''}\n    $ ${t.command.slice(0, 120)}`)
+      .map((t) => `Task ${t.id} [${t.kind}] status=${t.status}${t.exitCode !== null ? ` exit_code=${t.exitCode}` : ''}${t.description ? ` — ${t.description}` : ''}\n    $ ${t.command.slice(0, 120)}${t.whenDone ? `\n    when it ends: ${t.whenDone}` : ''}`)
       .join('\n');
   }
 

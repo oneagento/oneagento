@@ -15,7 +15,8 @@ export interface MemoryCaller {
   trust: TrustLevel;
 }
 
-export type MemoryKind = 'fact' | 'history';
+/** `note`: belongs to one conversation, is offered only there, and goes with it. */
+export type MemoryKind = 'fact' | 'history' | 'note';
 export type MemoryCategory = 'all' | 'facts' | 'history';
 export type MemoryScope = 'session' | 'user';
 
@@ -35,7 +36,8 @@ export interface MemorySettings {
   maxSaveLength: number;
   /** `allUpTo`: with at most this many facts, all of them are offered, matching or not. */
   autoFeed: { topK: number; minScore: number; category: MemoryCategory; allUpTo: number };
-  facts: { reconcile: 'similarity' | 'llm' | 'off'; duplicateThreshold: number };
+  /** `askFirst`: a person confirms each lasting fact, so none are taken from summaries either. */
+  facts: { reconcile: 'similarity' | 'llm' | 'off'; duplicateThreshold: number; askFirst?: boolean };
   /** After a conversation is compacted: keep its summary, and pull lasting facts out of it. */
   fromSummaries: { saveSummary: boolean; extractFacts: boolean };
 }
@@ -53,6 +55,9 @@ export interface MemoryServiceDeps {
 
 export const MEMORY_COLLECTION = 'memory';
 
+/** Notes one conversation may have: they go along with every message in it. */
+export const MAX_NOTES = 20;
+
 /** Refused by policy, with a reason the agent (and a person) can read. */
 export class MemoryDenied extends Error {
   constructor(message: string) {
@@ -62,6 +67,7 @@ export class MemoryDenied extends Error {
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+const cut = (text: string) => (text.length > 4000 ? `${text.slice(0, 3999)}…` : text);
 const normal = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
 
 /**
@@ -137,14 +143,33 @@ export class MemoryService {
    */
   async recall(caller: MemoryCaller, message: string): Promise<string | undefined> {
     const s = this.settings();
-    if (this.readProblem(caller) || s.autoFeed.topK <= 0 || !message.trim()) return undefined;
+    if (this.readProblem(caller)) return undefined;
+    const notes = await this.recallNotes(caller);
+    if (s.autoFeed.topK <= 0 || !message.trim()) return notes;
+    const found = await this.recallFacts(caller, message);
+    return [notes, found].filter(Boolean).join('\n') || undefined;
+  }
+
+  /** The notes of this conversation, all of them, as lines for `<turn_context>`. */
+  async recallNotes(caller: MemoryCaller): Promise<string | undefined> {
+    if (this.readProblem(caller)) return undefined;
+    try {
+      const notes = await this.ownNotes(caller);
+      return notes.length ? cut(notes.map((n) => `- [note for this conversation] ${n.text.trim().replace(/\s+/g, ' ')}`).join('\n')) : undefined;
+    } catch (err) {
+      this.deps.logger.warn('the notes of the conversation could not be read; the turn goes ahead without them', { error: describeError(err) });
+      return undefined;
+    }
+  }
+
+  private async recallFacts(caller: MemoryCaller, message: string): Promise<string | undefined> {
+    const s = this.settings();
     try {
       const hits = (await this.search(caller, message, { category: s.autoFeed.category, topK: s.autoFeed.topK })).filter((h) => h.score >= s.autoFeed.minScore);
       const few = s.autoFeed.category === 'history' ? [] : await this.ownFacts(caller, s.autoFeed.allUpTo + 1);
       const lines = [...hits, ...(few.length > s.autoFeed.allUpTo ? [] : few.filter((f) => !hits.some((h) => h.id === f.id)))];
       if (!lines.length) return undefined;
-      const text = lines.map((h) => `- [${h.kind}] ${h.text.trim().replace(/\s+/g, ' ')}`).join('\n');
-      return text.length > 4000 ? `${text.slice(0, 3999)}…` : text;
+      return cut(lines.map((h) => `- [${h.kind}] ${h.text.trim().replace(/\s+/g, ' ')}`).join('\n'));
     } catch (err) {
       this.deps.logger.warn('memory recall failed; the turn goes ahead without it', { error: describeError(err) });
       return undefined;
@@ -200,6 +225,43 @@ export class MemoryService {
   }
 
   /**
+   * Keeps something for this conversation only: offered with each message in it, also after its
+   * older part was summarized, and deleted with it.
+   */
+  async saveNote(caller: MemoryCaller, note: string): Promise<{ status: 'added' | 'unchanged'; id: string; message: string }> {
+    const denied = this.writeProblem(caller);
+    if (denied) throw new MemoryDenied(denied);
+    if (!caller.sessionId) throw new MemoryDenied('There is no conversation to keep this for.');
+    const text = note.trim().slice(0, this.settings().maxSaveLength);
+    if (!text) throw new MemoryDenied('There is nothing to save.');
+    const notes = await this.ownNotes(caller);
+    const same = notes.find((n) => normal(n.text) === normal(text));
+    if (same) return { status: 'unchanged', id: same.id, message: `Already noted for this conversation: ${text.slice(0, 100)}` };
+    if (notes.length >= MAX_NOTES) throw new MemoryDenied(`This conversation has ${notes.length} notes, which is the most it can have. Forget one that is no longer needed first (memory_list, memory_forget).`);
+    const [id = ''] = await this.deps.rag.ingestText(MEMORY_COLLECTION, text, { kind: 'note', user_id: caller.userId, session_id: caller.sessionId });
+    return { status: 'added', id, message: `Noted for this conversation: ${text.slice(0, 100)}` };
+  }
+
+  private async ownNotes(caller: MemoryCaller): Promise<(MemoryHit & { updatedAt: number })[]> {
+    if (!caller.sessionId) return [];
+    const where: Where = { and: [{ field: 'kind', op: 'eq', value: 'note' }, { field: 'user_id', op: 'eq', value: caller.userId }, { field: 'session_id', op: 'eq', value: caller.sessionId }] };
+    const rows = await this.deps.rag.store.get(MEMORY_COLLECTION, { where });
+    return rows.map((r) => ({ id: r.id, kind: 'note' as const, text: r.text, score: 1, createdAt: r.createdAt, updatedAt: r.updatedAt, shared: false })).sort((a, b) => a.createdAt - b.createdAt);
+  }
+
+  /** The notes of this conversation, oldest first. */
+  async listNotes(caller: MemoryCaller): Promise<MemoryHit[]> {
+    const denied = this.readProblem(caller);
+    if (denied) throw new MemoryDenied(denied);
+    return this.ownNotes(caller);
+  }
+
+  /** Whether a person confirms lasting facts before they are saved. */
+  get askFirst(): boolean {
+    return this.settings().facts.askFirst === true;
+  }
+
+  /**
    * Asks the summarizer model what to do with a new fact given the nearest stored ones (spec 13
    * MEM-063..064). Throws on anything it cannot trust; the caller falls back to similarity.
    */
@@ -235,12 +297,12 @@ export class MemoryService {
     return rows.map((r) => ({ id: r.id, kind: 'fact' as const, text: r.text, score: 1, createdAt: r.createdAt, updatedAt: r.updatedAt, shared: r.meta.shared === true }));
   }
 
-  /** Deletes one of the caller's own facts (spec 13 MEM-051). */
+  /** Deletes one of the caller's own facts or notes (spec 13 MEM-051). */
   async forget(caller: MemoryCaller, id: string): Promise<boolean> {
     const denied = this.writeProblem(caller);
     if (denied) throw new MemoryDenied(denied);
     const [row] = await this.deps.rag.store.get(MEMORY_COLLECTION, { ids: [id] });
-    if (!row || row.meta.kind !== 'fact' || str(row.meta.user_id) !== caller.userId) return false;
+    if (!row || (row.meta.kind !== 'fact' && row.meta.kind !== 'note') || str(row.meta.user_id) !== caller.userId) return false;
     return (await this.deps.rag.store.delete(MEMORY_COLLECTION, { ids: [id] })) > 0;
   }
 
@@ -254,7 +316,7 @@ export class MemoryService {
     const s = this.settings();
     if (this.writeProblem(caller)) return { facts: [] };
     const history = s.fromSummaries.saveSummary ? await this.saveHistory(caller, summary, { task: 'Conversation summary' }) : undefined;
-    if (!s.fromSummaries.extractFacts || opts.containsUntrusted || !this.deps.llm || !this.deps.factModel) return { ...(history ? { history } : {}), facts: [] };
+    if (!s.fromSummaries.extractFacts || this.askFirst || opts.containsUntrusted || !this.deps.llm || !this.deps.factModel) return { ...(history ? { history } : {}), facts: [] };
     const facts: string[] = [];
     try {
       const r = await this.deps.llm.generate({
@@ -272,11 +334,11 @@ export class MemoryService {
   }
 
   /**
-   * What a deleted conversation leaves in memory: its summaries. Facts learned in it stay — they
+   * What goes from memory with a deleted conversation: its summaries and notes. Facts learned in it stay — they
    * are the user's, listed and forgotten on their own (memory_list / memory_forget).
    */
   async eraseSession(sessionId: string): Promise<number> {
-    return this.deps.rag.store.delete(MEMORY_COLLECTION, { where: { and: [{ field: 'session_id', op: 'eq', value: sessionId }, { field: 'kind', op: 'eq', value: 'history' }] } });
+    return this.deps.rag.store.delete(MEMORY_COLLECTION, { where: { and: [{ field: 'session_id', op: 'eq', value: sessionId }, { field: 'kind', op: 'in', value: ['history', 'note'] }] } });
   }
 
   /** Everything stored for a user (spec 13 D20, right to erasure). Returns how many records went. */

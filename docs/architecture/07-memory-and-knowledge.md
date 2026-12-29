@@ -17,7 +17,7 @@ Status: **BUILT** (design; ADRs override it) · Replaces: spec 13 structure · A
 ```ts
 interface MemoryRecord {
   id: string;                       // deterministic hash for idempotent re-ingest
-  kind: 'fact' | 'chunk' | 'summary';
+  kind: 'fact' | 'note' | 'chunk' | 'summary';   // note: one conversation only (ADR 0043)
   text: string;
   owner: { userId?: UserId; sessionId?: SessionId; kbId?: string };
   visibility: 'private' | 'shared' | 'global';

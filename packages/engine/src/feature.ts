@@ -509,7 +509,10 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
             store, pending: c.get(PENDING_CALLS), events: sinkOf(c), llm: c.get(LLM), registry, approvals, context: c.get(CONTEXT), stages: () => orderStages(stages.entries()),
             promptSections: (session) => promptSectionsFor(promptSectionRegistry.entries(), session.surface),
             // Auto-feed (spec 13 MEM-140): the memory service decides who may be given what.
-            recall: async ({ session, principal, trust, text }) => c.tryGet(MEMORY)?.recall({ userId: principal.userId, sessionId: session.id, mode: principal.memoryMode, trust }, text),
+            recall: async ({ session, principal, trust, text, notesOnly }) => {
+              const caller = { userId: principal.userId, sessionId: session.id, mode: principal.memoryMode, trust };
+              return notesOnly ? c.tryGet(MEMORY)?.recallNotes(caller) : c.tryGet(MEMORY)?.recall(caller, text);
+            },
             pipeline: new ToolPipeline({ registry, approvals, clock, redact: redactor ? (t) => redactor.text(t) : undefined, maxResultChars: Number(config.get('engine.max_tool_result_chars')), tracer }),
             tracer,
             agents: c.get(AGENTS), clock, logger: ctx.logger, staleAfterMs: Number(config.get('engine.recover_within_minutes')) * 60_000,

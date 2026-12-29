@@ -148,7 +148,7 @@ describe('every example', () => {
 
 describe('what each example promises', () => {
   it('personal-assistant: its own prompt, memory, a skill, and a briefing every weekday at eight', async () => {
-    await start('personal-assistant', (r) => (last(r).includes('green tea') ? use('memory_save', { content: 'The owner likes green tea.' }) : text('Done.')));
+    await start('personal-assistant', (r) => (last(r).includes('green tea') ? use('memory_save', { content: 'The owner likes green tea.', keep: 'always' }) : text('Done.')));
     expect((await say('Remember that I like green tea')).json).toMatchObject({ status: 'ok', text: 'Done.' });
     const [first] = requests();
     expect(all(first as ModelRequest)).toContain("You are a private assistant on the owner's own computer.");

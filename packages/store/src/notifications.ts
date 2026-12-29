@@ -87,6 +87,12 @@ export class NotificationsRepo {
     return r ? toNotification(r) : undefined;
   }
 
+  /** The alert this conversation was opened from. */
+  async openedAs(sessionId: string): Promise<Notification | undefined> {
+    const r = await this.db.selectFrom('notifications').selectAll().where('session_id', '=', sessionId).orderBy('created_at', 'desc').limit(1).executeTakeFirst();
+    return r ? toNotification(r) : undefined;
+  }
+
   /** Newest first (NTF-137). */
   async list(filter: { userId?: string; status?: NotificationStatus; source?: string; limit?: number; offset?: number; before?: { at: number; id: string } } = {}): Promise<{ items: Notification[]; total: number }> {
     let q = this.db.selectFrom('notifications');

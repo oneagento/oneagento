@@ -318,8 +318,8 @@ describe('memory and knowledge config (spec 13 §5)', () => {
   it('parses memory.facts reconcile and duplicate_threshold', async () => {
     const built = await build('memory:\n  facts:\n    reconcile: llm\n    duplicate_threshold: 0.85\n');
     expect(built.issues.filter((i) => i.severity === 'error')).toEqual([]);
-    expect((built.config.memory as { facts: unknown }).facts).toEqual({ reconcile: 'llm', duplicate_threshold: 0.85 });
-    expect(((await build('')).config.memory as { facts: unknown }).facts).toEqual({ reconcile: 'similarity', duplicate_threshold: 0.92 });
+    expect((built.config.memory as { facts: unknown }).facts).toEqual({ reconcile: 'llm', duplicate_threshold: 0.85, ask_first: false });
+    expect(((await build('')).config.memory as { facts: unknown }).facts).toEqual({ reconcile: 'similarity', duplicate_threshold: 0.92, ask_first: false });
     expect((await build('memory:\n  facts:\n    reconcile: sometimes\n')).issues.map((i) => i.path)).toContain('memory.facts.reconcile');
   });
 

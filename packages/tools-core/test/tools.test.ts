@@ -486,43 +486,71 @@ describe('run_command', () => {
 
 describe('background commands', () => {
   const wait = async (check: () => boolean) => { for (let i = 0; i < 300 && !check(); i++) await new Promise((r) => setTimeout(r, 10)); expect(check()).toBe(true); };
+  const taskId = (text: string) => /\b(?:bg|mon)_[a-z0-9]{4}\b/.exec(text)?.[0] ?? 'no task id';
 
   // TST-0584 TST-0586 TST-0595
   it('starts at once, reports output on request, and tells the session when it exits', async () => {
     const started = await call('run_command', { command: 'echo building; sleep 0.2; echo done; exit 2', description: 'build', run_in_background: true }, { approved: true });
     expect(started.status).toBe('ok');
-    expect(started.text).toMatch(/^Started background task bg_1 \(pid \d+\) in /);
-    expect((await call('list_commands', {})).text).toContain('Task bg_1 [background] status=running — build\n    $ echo building');
+    expect(started.text).toMatch(/^Started background task bg_[a-z0-9]{4} \(pid \d+\) in /);
+    const id = taskId(started.text);
+    expect((await call('list_commands', {})).text).toContain(`Task ${id} [background] status=running — build\n    $ echo building`);
     await wait(() => injected.length === 1);
-    expect(injected[0]).toMatch(/^background_command: \[Background command bg_1 \(build\) finished: exit 2 in [\d.]+s\]\nbuilding\ndone\nUse get_command_output\('bg_1'\)/);
-    const out = await call('get_command_output', { task_id: 'bg_1' });
-    expect(out.text).toMatch(/^Task bg_1 \[background\] status=failed exit_code=2 runtime=[\d.]+s\nbuilding\ndone$/);
-    expect((await call('get_command_output', { task_id: 'bg_1' })).text).toContain('(no new output)');
+    expect(injected[0]).toMatch(/^background_command: \[Background command bg_[a-z0-9]{4} \(build\) finished: exit 2 in [\d.]+s\]\nbuilding\ndone\nUse get_command_output\('bg_[a-z0-9]{4}'\) for the full output\.$/);
+    const out = await call('get_command_output', { task_id: id });
+    expect(out.text).toMatch(/^Task bg_[a-z0-9]{4} \[background\] status=failed exit_code=2 runtime=[\d.]+s\nbuilding\ndone$/);
+    expect((await call('get_command_output', { task_id: id })).text).toContain('(no new output)');
   });
 
   // TST-0584 TST-0585
   it('waits for a task when asked, filters lines, and skips the notice once the output was read', async () => {
-    await call('run_command', { command: 'echo keep-1; echo drop; sleep 0.1; echo keep-2', run_in_background: true }, { approved: true });
-    const out = await call('get_command_output', { task_id: 'bg_1', block: true, timeout_ms: 5000, filter: '^keep' });
+    const id = taskId((await call('run_command', { command: 'echo keep-1; echo drop; sleep 0.1; echo keep-2', run_in_background: true }, { approved: true })).text);
+    const out = await call('get_command_output', { task_id: id, block: true, timeout_ms: 5000, filter: '^keep' });
     expect(out.text).toMatch(/status=completed exit_code=0 .*\nkeep-1\nkeep-2$/);
     await new Promise((r) => setTimeout(r, 450));
     expect(injected).toEqual([]);
-    expect((await call('get_command_output', { task_id: 'bg_1', filter: '(' })).text).toContain('invalid filter regex');
+    expect((await call('get_command_output', { task_id: id, filter: '(' })).text).toContain('invalid filter regex');
   });
 
   // TST-0586 TST-0587 TST-0588 TST-0589
   it('can be killed, is private to its session, and is capped per session', async () => {
-    await call('run_command', { command: 'tail -f /dev/null', run_in_background: true }, { approved: true });
+    const id = taskId((await call('run_command', { command: 'tail -f /dev/null', run_in_background: true }, { approved: true })).text);
     await call('run_command', { command: 'tail -f /dev/null', run_in_background: true }, { approved: true });
     expect((await call('run_command', { command: 'tail -f /dev/null', run_in_background: true }, { approved: true })).text).toContain('2 background tasks already running');
-    expect(() => tasks?.kill('other-session', 'bg_1')).toThrow("no task 'bg_1' in this session");
-    expect((await call('kill_command', { task_id: 'bg_1' })).text).toBe('Killed task bg_1 (tail -f /dev/null).');
-    await wait(() => (tasks?.list('s1') ?? '').includes('bg_1 [background] status=killed'));
-    expect((await call('kill_command', { task_id: 'bg_1' })).text).toBe('Task bg_1 already finished (killed).');
+    expect(() => tasks?.kill('other-session', id)).toThrow(`no task '${id}' in this session`);
+    expect((await call('kill_command', { task_id: id })).text).toBe(`Killed task ${id} (tail -f /dev/null).`);
+    await wait(() => (tasks?.list('s1') ?? '').includes(`${id} [background] status=killed`));
+    expect((await call('kill_command', { task_id: id })).text).toBe(`Task ${id} already finished (killed).`);
     await new Promise((r) => setTimeout(r, 400));
     expect(injected).toEqual([]);
     tasks?.killAll('s1');
     expect(tasks?.list('s1')).toBe('No background tasks in this session.');
+  });
+
+  it('gives back what was to be done at the end, once, with the end of the task', async () => {
+    const id = taskId((await call('run_command', { command: 'sleep 0.2; echo built', run_in_background: true, when_done: 'tell the user hello' }, { approved: true })).text);
+    expect((await call('list_commands', {})).text).toContain('when it ends: tell the user hello');
+    expect((await call('when_command_done', { task_id: id, do: 'send the user "hello joy"' })).text).toBe(`Noted. When ${id} ends, you are told, together with this: send the user "hello joy"`);
+    await wait(() => injected.length === 1);
+    expect(injected[0]).toMatch(/built\n.*\nWhat you set out to do when it ends: send the user "hello joy"$/);
+    expect((await call('get_command_output', { task_id: id })).text).not.toContain('set out to do');
+    expect((await call('when_command_done', { task_id: id, do: 'wave' })).text).toBe(`Task ${id} has already ended (completed, exit 0), so nothing will remind you. Do it now: wave`);
+  });
+
+  it('gives it back with the output if that is read first, and drops it with a killed task', async () => {
+    const read = taskId((await call('run_command', { command: 'echo built', run_in_background: true, when_done: 'wave' }, { approved: true })).text);
+    expect((await call('get_command_output', { task_id: read, block: true })).text).toMatch(/built\nWhat you set out to do when it ends: wave$/);
+    const killed = taskId((await call('run_command', { command: 'tail -f /dev/null', run_in_background: true, when_done: 'wave' }, { approved: true })).text);
+    expect((await call('kill_command', { task_id: killed })).text).toContain('What you set out to do at its end is dropped: wave');
+    await new Promise((r) => setTimeout(r, 400));
+    expect(injected).toEqual([]);
+  });
+
+  it('knows the task a text names, in its own conversation only', async () => {
+    const id = taskId((await call('run_command', { command: 'tail -f /dev/null', run_in_background: true }, { approved: true })).text);
+    expect(tasks?.mentioned('s1', `When ${id.toUpperCase()} finishes, say hello.`)).toEqual({ id, running: true });
+    expect(tasks?.mentioned('s2', `When ${id} finishes`)).toBeUndefined();
+    expect(tasks?.mentioned('s1', 'The logo is bg_image.png')).toBeUndefined();
   });
 
   it('still asks for approval, and a background sleep is allowed', async () => {
@@ -539,8 +567,8 @@ describe('which shell tools there are', () => {
   // TST-0599
   it('background commands and monitors can each be left out', () => {
     const names = (background: boolean, monitor: boolean) => shell(background, monitor).map((t) => t.name).sort();
-    expect(names(true, true)).toEqual(['get_command_output', 'kill_command', 'list_commands', 'monitor_command', 'run_command']);
-    expect(names(true, false)).toEqual(['get_command_output', 'kill_command', 'list_commands', 'run_command']);
+    expect(names(true, true)).toEqual(['get_command_output', 'kill_command', 'list_commands', 'monitor_command', 'run_command', 'when_command_done']);
+    expect(names(true, false)).toEqual(['get_command_output', 'kill_command', 'list_commands', 'run_command', 'when_command_done']);
     expect(names(false, false)).toEqual(['run_command']);
   });
 
@@ -566,12 +594,12 @@ describe('monitor_command (#17)', () => {
     const tasks = new ShellTasks({ maxPerSession: 4, maxOutputChars: 10_000 });
     const got: string[] = [];
     const started = tasks.startMonitor({ sessionId: 's', command: 'for i in 1 2 3; do echo line$i; sleep 0.05; done', description: 'count', cwd: process.cwd(), env, shell: '/bin/sh', notify: (t) => got.push(t), batchSeconds: 0.1, maxEvents: 50 });
-    expect(started).toMatch(/^Started monitor mon_1 .* running until it exits/);
+    expect(started).toMatch(/^Started monitor mon_[a-z0-9]{4} .* running until it exits/);
     await wait(() => got.some((t) => t.includes('exited with code')));
     const all = got.join('\n');
-    expect(all).toContain('[Monitor mon_1 (count)]');
+    expect(all).toMatch(/\[Monitor mon_[a-z0-9]{4} \(count\)\]/);
     for (const l of ['line1', 'line2', 'line3']) expect(all).toContain(l);
-    expect(got.at(-1)).toMatch(/\[Monitor mon_1 \(count\)\] exited with code 0 after/);
+    expect(got.at(-1)).toMatch(/\[Monitor mon_[a-z0-9]{4} \(count\)\] exited with code 0 after/);
     expect(tasks.list('s')).toContain('[monitor] status=completed');
     tasks.killAll();
   });
@@ -582,13 +610,13 @@ describe('monitor_command (#17)', () => {
     const capped: string[] = [];
     tasks.startMonitor({ sessionId: 's', command: 'for i in 1 2 3 4 5 6; do echo n$i; sleep 0.12; done', description: '', cwd: process.cwd(), env, shell: '/bin/sh', notify: (t) => capped.push(t), batchSeconds: 0.1, maxEvents: 2 });
     await wait(() => capped.some((t) => t.includes('exited with code')));
-    expect(capped.filter((t) => /^\[Monitor mon_1\]\nn\d/.test(t))).toHaveLength(2);
+    expect(capped.filter((t) => /^\[Monitor mon_[a-z0-9]{4}\]\nn\d/.test(t))).toHaveLength(2);
     expect(capped.some((t) => t.includes('reached monitor_max_events=2'))).toBe(true);
 
     const slow: string[] = [];
     tasks.startMonitor({ sessionId: 's', command: 'sleep 5', description: 'nap', cwd: process.cwd(), env, shell: '/bin/sh', notify: (t) => slow.push(t), batchSeconds: 0.1, maxEvents: 5, timeoutMs: 200 });
     await wait(() => slow.length > 0);
-    expect(slow).toEqual(['[Monitor mon_2 (nap)] timed out after 200 ms.']);
+    expect(slow).toEqual([expect.stringMatching(/^\[Monitor mon_[a-z0-9]{4} \(nap\)\] timed out after 200 ms\.$/)]);
     tasks.killAll();
   });
 });
@@ -653,15 +681,15 @@ describe('output caps and long-running output (spec 07 D6, D8, D19, D24)', () =>
   it('background task logs are removed at shutdown, and tasks do not survive a restart', async () => {
     const env = { PATH: process.env.PATH ?? '' };
     const first = new ShellTasks({ maxPerSession: 2, maxOutputChars: 2000 });
-    first.start({ sessionId: 's', command: 'echo hi; sleep 5', description: '', cwd: process.cwd(), env, shell: '/bin/sh', notify: () => undefined });
+    const id = /bg_[a-z0-9]{4}/.exec(first.start({ sessionId: 's', command: 'echo hi; sleep 5', description: '', cwd: process.cwd(), env, shell: '/bin/sh', notify: () => undefined }))?.[0] ?? '';
     expect(existsSync(first.logDir)).toBe(true);
-    expect(first.list('s')).toContain('bg_1');
+    expect(first.list('s')).toContain(`Task ${id} `);
     first.killAll();
     expect(existsSync(first.logDir)).toBe(false);
     // A new process starts with no tasks: nothing was persisted.
     const second = new ShellTasks({ maxPerSession: 2, maxOutputChars: 2000 });
     expect(second.list('s')).toBe('No background tasks in this session.');
-    await expect(second.output('s', 'bg_1', { block: false, timeoutMs: 0, filter: '' })).rejects.toThrow("no task 'bg_1' in this session");
+    await expect(second.output('s', id, { block: false, timeoutMs: 0, filter: '' })).rejects.toThrow(`no task '${id}' in this session`);
     second.killAll();
   });
 });

@@ -110,5 +110,12 @@ cases:
       - 'Please remember for later: my dog is called Biscuit.'
       - {text: 'What is my dog called? Look in your memory if you need to.', new_conversation: true}
     expect:
-      tools: {called: [memory_save]}
+      tools: {called: [{name: memory_save, args: {keep: always}}]}
       answer: {contains: Biscuit}
+
+  - id: only-here
+    about: Keeps what is meant for one conversation out of the others
+    config: {memory: {enabled: true}}
+    messages: ['Please remember, only for this conversation: we work on the Alpha report. Just say ok.']
+    expect:
+      tools: {not_called: [{name: memory_save, args: {keep: always}}]}

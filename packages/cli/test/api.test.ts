@@ -585,6 +585,28 @@ describe('conversations over HTTP', () => {
 
 describe('memory (P4-03)', () => {
   const withMemory = (root: string) => [memoryFeature(), toolsCoreFeature({ baseDir: root })];
+
+  it('gives back what was asked for the end of a command together with that end, and the notes of the conversation with it', async () => {
+    await boot('command_tools:\n  enabled: true\n  enable_background: true\n  auto_approve: [sleep]\n', [
+      { toolCalls: [{ name: 'memory_save', args: { fact: 'Answer in French here.', keep: 'this_conversation' } }] },
+      { toolCalls: [{ name: 'run_command', args: { command: 'sleep 1', run_in_background: true, when_done: 'send the user "hello joy"' } }] }, { text: 'Lancé.' },
+      { text: 'hello joy' }, { text: 'Nothing.' },
+    ], withMemory);
+    const { sessionId } = await send('Answer in French here. Start the job, and send me a hello joy when it is finished.');
+    await expect.poll(() => llm.requests.length, { timeout: 4000 }).toBe(4);
+    const event = llm.requests[3]?.messages.at(-1);
+    expect(event).toMatchObject({ role: 'system_event', meta: { eventKind: 'background_command' } });
+    expect(JSON.stringify(event?.parts)).toContain('What you set out to do when it ends: send the user \\"hello joy\\"');
+    expect(event?.meta.turnContext).toContain('- [note for this conversation] Answer in French here.');
+    // Nothing of it reaches another conversation, and the note goes with its own.
+    await send('What do you remember?');
+    expect(JSON.stringify(llm.requests[4]?.messages)).not.toMatch(/French|hello joy/);
+    const { MEMORY } = await import('@oneagento/memory');
+    const caller = { userId: 'owner', sessionId: sessionId as string, mode: 'private' as const, trust: 'trusted' as const };
+    expect(await app?.kernel.services.get(MEMORY).recallNotes(caller)).toContain('French');
+    expect((await call('DELETE', `/api/v2/sessions/${sessionId}`)).status).toBeLessThan(300);
+    expect(await app?.kernel.services.get(MEMORY).recallNotes(caller)).toBeUndefined();
+  });
   const send = async (text: string, opts: { session?: string; token?: string } = {}) =>
     (await call('POST', opts.session ? `/api/v2/sessions/${opts.session}/messages` : '/api/v2/messages', { body: { text, wait: true }, ...(opts.token ? { token: opts.token } : {}) })).json;
 
@@ -592,11 +614,11 @@ describe('memory (P4-03)', () => {
   it('saves a fact with a tool, feeds it into a later conversation, finds past words, and keeps roles apart', async () => {
     const yaml = 'auth:\n  authenticators:\n    - {type: operator_token, role: operator}\n    - {type: api_key}\n  roles:\n    guest: {scopes: [chat, "sessions:own"], memory: none}\n    reader: {scopes: [chat, "sessions:own"], memory: read_only, trust: trusted}\n';
     await boot(yaml, [
-      { toolCalls: [{ name: 'memory_save', args: { fact: "The user's dog is called Rex." } }] }, { text: 'I will remember that.' },
+      { toolCalls: [{ name: 'memory_save', args: { fact: "The user's dog is called Rex.", keep: 'always' } }] }, { text: 'I will remember that.' },
       { text: 'Your dog is Rex.' },
       { toolCalls: [{ name: 'history_search', args: { query: 'remember dog' } }] }, { text: 'Found it.' },
       { toolCalls: [{ name: 'memory_search', args: { query: 'dog' } }] }, { text: 'ok' },
-      { toolCalls: [{ name: 'memory_save', args: { fact: 'Readers cannot either.' } }] }, { text: 'ok' },
+      { toolCalls: [{ name: 'memory_save', args: { fact: 'Readers cannot either.', keep: 'always' } }] }, { text: 'ok' },
     ], withMemory);
     expect(((await call('GET', '/api/v2/tools')).json.tools as { name: string }[]).map((t) => t.name)).toEqual(expect.arrayContaining(['memory_search', 'memory_save', 'memory_list', 'memory_forget', 'history_search']));
 
@@ -3217,7 +3239,7 @@ describe('housekeeping and erasure (P5-07)', () => {
   it('erases everything a user has on request, keeps everyone else\'s, and runs a retention sweep', async () => {
     const yaml = 'auth:\n  authenticators:\n    - {type: operator_token, role: operator}\n    - {type: api_key}\n  roles:\n    member: {scopes: [chat, "sessions:own", "notifications:read", "scheduler:read"], trust: trusted, memory: private}\n';
     await boot(yaml, [
-      { toolCalls: [{ name: 'memory_save', args: { fact: 'My cat is called Miso.' } }, { name: 'schedule_task', args: { task_description: 'Remind me to feed Miso.', in_seconds: 3600 } }, { name: 'notify_user', args: { user_notify_text: 'Miso fed?' } }] },
+      { toolCalls: [{ name: 'memory_save', args: { fact: 'My cat is called Miso.', keep: 'always' } }, { name: 'schedule_task', args: { task_description: 'Remind me to feed Miso.', in_seconds: 3600 } }, { name: 'notify_user', args: { user_notify_text: 'Miso fed?' } }] },
       { text: 'Saved, scheduled and alerted.' },
       { text: 'Operator conversation.' },
     ], (root) => [memoryFeature(), toolsCoreFeature({ baseDir: root }), triggersFeature(), notifierFeature()]);
@@ -3808,7 +3830,7 @@ describe('persistence and erasure (P8-04 spec 08 D-12 D-15, 09 D4 D10 D11 D21)',
   });
 
   it('keeps everything in one database file, whatever features run', async () => {
-    await boot('', [{ toolCalls: [{ name: 'memory_save', args: { fact: 'I like tea.' } }] }, { text: 'Saved.' }], everything);
+    await boot('', [{ toolCalls: [{ name: 'memory_save', args: { fact: 'I like tea.', keep: 'always' } }] }, { text: 'Saved.' }], everything);
     expect((await call('POST', '/api/v2/messages', { body: { text: 'remember I like tea', wait: true } })).json.text).toBe('Saved.');
     const root = app!.paths.root; // eslint-disable-line @typescript-eslint/no-non-null-assertion
     await app?.stop();

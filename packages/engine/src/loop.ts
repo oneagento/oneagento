@@ -46,7 +46,7 @@ export interface TurnDeps {
   /** Plugin prompt sections for this session's surface (PROMPT_SECTIONS), after the agent's instruction. */
   promptSections?: (session: Session) => readonly string[];
   /** Memories for this message, for its `<turn_context>` (auto-feed). Absent or undefined = none. */
-  recall?: (input: { session: Session; principal: Principal; trust: TrustLevel; text: string }) => Promise<string | undefined>;
+  recall?: (input: { session: Session; principal: Principal; trust: TrustLevel; text: string; notesOnly?: boolean }) => Promise<string | undefined>;
   /** Spans for the turn and each model call. Default: none recorded. */
   tracer?: Tracer;
 }
@@ -270,11 +270,12 @@ export async function runTurn(deps: TurnDeps, given: TurnInput): Promise<TurnOut
         // A command re-run after a crash must not store its input twice.
         if (item.id && (await store.getMessage(item.id))) continue;
         // Per-turn facts travel with the input (stored, so later calls send the same bytes), never in the system prompt.
-        const memory = item.role === 'user' && deps.recall
-          ? await deps.recall({ session, principal: input.principal, trust: input.trust, text: item.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n') }).catch(() => undefined)
+        // An engine event says nothing that memory could be searched for; the notes of the conversation hold there too.
+        const memory = deps.recall
+          ? await deps.recall({ session, principal: input.principal, trust: input.trust, notesOnly: item.role !== 'user', text: item.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n') }).catch(() => undefined)
           : undefined;
         const note = item.role === 'user' ? removedKeyNote(item.parts) : undefined;
-        const turnContext = item.role === 'user' || item.withContext ? renderTurnContext({ now: clock.now(), ...(deps.timezone ? { timezone: deps.timezone() } : {}), surface: item.surface, ...(memory ? { memory } : {}), ...(note ? { note } : {}) }) : undefined;
+        const turnContext = item.role === 'user' || item.withContext || memory ? renderTurnContext({ now: clock.now(), ...(deps.timezone ? { timezone: deps.timezone() } : {}), surface: item.surface, ...(memory ? { memory } : {}), ...(note ? { note } : {}) }) : undefined;
         await save(
           item.role === 'user'
             ? { id: item.id, role: 'user', parts: item.parts, author: item.author ?? { kind: 'human', principalId: input.principal.id }, meta: { trust: input.trust, ...(turnContext ? { turnContext } : {}) } }
