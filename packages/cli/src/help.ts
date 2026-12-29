@@ -5,7 +5,7 @@ import { builtinProfiles } from './app.ts';
 export const COMMANDS: readonly (readonly [usage: string, description: string])[] = [
   ['setup', 'Choose a model, try it and get started: asks a few questions (--here: keep the agent in this folder instead of your user folder)'],
   ['run', 'Start the instance (default)'],
-  ['chat', 'Talk to the agent in this terminal'],
+  ['chat', 'Talk to the agent in this terminal; Esc or Ctrl+C stops an answer'],
   ['tui', 'The full-screen terminal app (optional @oneagento/tui); --connect URL --token T for another agent, --theme dark, light, terminal or mono'],
   ['task "<text>"', 'Run one request and print the answer (exit code 1 if it failed)'],
   ['init', 'Create an instance folder with a starter agento.yaml'],

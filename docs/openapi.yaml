@@ -8491,6 +8491,8 @@ components:
               required:
                 - inputTokens
                 - outputTokens
+            stopped:
+              type: boolean
             trust:
               type: string
               enum:

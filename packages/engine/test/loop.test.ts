@@ -7,7 +7,7 @@ import { ConversationStore, migrate, openDb } from '@oneagento/store';
 import type { Db } from '@oneagento/store';
 import { FakeClock, FakeLlm, operator, visitor, testDsn } from '@oneagento/testkit';
 import type { ScriptStep } from '@oneagento/testkit';
-import { EventBus, EventSink, MemoryApprovalGate, ToolPipeline, ToolRegistry, computeToolView, contentChars, defineTool, promptSectionsFor, runTurn } from '../src/index.ts';
+import { EventBus, EventSink, INTERRUPTED, MemoryApprovalGate, ToolPipeline, ToolRegistry, computeToolView, contentChars, defineTool, promptSectionsFor, runTurn } from '../src/index.ts';
 import type { TurnInput } from '../src/index.ts';
 
 let db: Db;
@@ -355,7 +355,33 @@ describe('failures and cancellation', () => {
     const second = turn([{ text: 'Back.' }], { input: [{ role: 'user', parts: [{ type: 'text', text: 'still there?' }] }] });
     expect((await second.outcome).status).toBe('ok');
     const sent = second.llm.requests[0]?.messages.map((m) => m.role);
-    expect(sent).toEqual(['system_prompt', 'user', 'assistant', 'tool', 'user']);
+    expect(sent).toEqual(['system_prompt', 'user', 'assistant', 'tool', 'system_event', 'user']);
+  });
+
+  it('what was written before a stop stays, marked, and the next turn knows that it was stopped there', async () => {
+    const controller = new AbortController();
+    const off = bus.subscribeAll((e) => { if (e.type === 'text.delta' && e.payload.text.includes('two')) controller.abort(); });
+    const first = turn([{ text: 'one, two, three, four', chunkSize: 5 }], { signal: controller.signal });
+    expect((await first.outcome).status).toBe('cancelled');
+    off();
+    const stored = await store.loadMessages(session.id);
+    expect(stored.map((m) => m.role)).toEqual(['user', 'assistant', 'system_event']);
+    expect(stored[1]).toMatchObject({ parts: [{ type: 'text', text: 'one, two, ' }], meta: { stopped: true } });
+    expect(stored[2]?.meta.eventKind).toBe('stopped');
+    expect(events.find((e) => e.type === 'turn.cancelled')?.payload).toEqual({ text: 'one, two, ', messageId: stored[1]?.id });
+
+    const second = turn([{ text: 'Fine.' }], { input: [{ role: 'user', parts: [{ type: 'text', text: 'shorter please' }] }] });
+    expect((await second.outcome).status).toBe('ok');
+    expect(second.llm.requests[0]?.messages.map((m) => m.role)).toEqual(['system_prompt', 'user', 'assistant', 'system_event', 'user']);
+  });
+
+  it('a turn the engine cuts off itself keeps no half answer: it is run again', async () => {
+    const controller = new AbortController();
+    const off = bus.subscribeAll((e) => { if (e.type === 'text.delta') controller.abort(INTERRUPTED); });
+    expect((await turn([{ text: 'one, two, three', chunkSize: 5 }], { signal: controller.signal }).outcome).status).toBe('cancelled');
+    off();
+    expect((await store.loadMessages(session.id)).map((m) => m.role)).toEqual(['user']);
+    expect(events.find((e) => e.type === 'turn.cancelled')?.payload).toEqual({ reason: 'interrupted' });
   });
 });
 

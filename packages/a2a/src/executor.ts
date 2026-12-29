@@ -135,7 +135,7 @@ export class AgentoExecutor implements AgentExecutor {
     const entry = this.running.get(taskId);
     if (entry) {
       entry.cancelled = true;
-      if (entry.sessionId) await this.services.get(HUB).submit(entry.sessionId, { t: 'cancel', reason: 'cancelled by the A2A caller' }).catch(() => undefined);
+      if (entry.sessionId) await this.services.get(HUB).requestCancel(entry.sessionId).catch(() => undefined);
     }
     const contextId = entry?.contextId ?? '';
     bus.publish(AgentEvent.statusUpdate({ taskId, contextId, status: { state: TaskState.TASK_STATE_CANCELED, message: agentMessage(taskId, contextId, 'Cancelled.'), timestamp: new Date().toISOString() }, metadata: undefined }));

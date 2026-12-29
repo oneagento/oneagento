@@ -85,6 +85,14 @@ export interface TurnInput {
  */
 export const INTERRUPTED = Symbol('interrupted');
 
+export const STOPPED_KIND = 'stopped';
+
+/** What the model is told where someone stopped it, so that it neither goes on by itself nor wonders about the gap. */
+export const stoppedNote = (): Pick<NewMessage, 'role' | 'author' | 'meta' | 'parts'> => ({
+  role: 'system_event', author: { kind: 'engine' }, meta: { eventKind: STOPPED_KIND },
+  parts: [{ type: 'text', text: 'You were stopped here, before you had finished. Do not take this up again unless you are asked to.' }],
+});
+
 export interface TurnOutcome {
   turnId: string;
   status: 'ok' | 'error' | 'cancelled' | 'suspended';
@@ -214,6 +222,8 @@ export async function runTurn(deps: TurnDeps, given: TurnInput): Promise<TurnOut
   let steps = 0;
   let toolCalls = 0;
   let text = '';
+  /** The answer being written now, until it is stored. */
+  let partial: { id: string; text: string } | undefined;
 
   const save = (m: Omit<NewMessage, 'sessionId' | 'turnId'>) => events.saveMessage({ ...m, sessionId: session.id, turnId: turn.id });
   const tracer = deps.tracer ?? NOOP_TRACER;
@@ -363,13 +373,18 @@ export async function runTurn(deps: TurnDeps, given: TurnInput): Promise<TurnOut
       const stream = async (history: Message[], callSpan: Span) => {
         const asked = performance.now();
         let first = true;
+        partial = { id: messageId, text: '' };
         const stream = deps.llm.stream({ model, ...(fallback ? { fallback } : {}), messages: history, tools, signal, telemetry: { sessionId: session.id, turnId: turn.id, purpose: 'agent' } });
         for await (const chunk of stream) {
           if (first && chunk.type !== 'retry' && chunk.type !== 'fallback') {
             first = false;
             callSpan.set({ 'agento.first_output_ms': performance.now() - asked });
           }
-          if (chunk.type === 'text_delta') events.stream(session.id, 'text.delta', { messageId, text: chunk.text }, turn.id);
+          if (chunk.type === 'retry' || chunk.type === 'fallback') partial = { id: messageId, text: '' };
+          if (chunk.type === 'text_delta') {
+            partial.text += chunk.text;
+            events.stream(session.id, 'text.delta', { messageId, text: chunk.text }, turn.id);
+          }
           else if (chunk.type === 'reasoning_delta') events.stream(session.id, 'reasoning.delta', { messageId, text: chunk.text }, turn.id);
           else if (chunk.type === 'retry') {
             await events.emit({ sessionId: session.id, type: 'turn.retry', payload: { attempt: chunk.attempt, delayMs: chunk.delayMs, kind: chunk.error }, turnId: turn.id });
@@ -402,6 +417,7 @@ export async function runTurn(deps: TurnDeps, given: TurnInput): Promise<TurnOut
       const calls = forceAnswer ? [] : await ownIds(store, session.id, result.toolCalls, clock);
       const parts: Part[] = [...(result.text ? [{ type: 'text' as const, text: result.text }] : []), ...calls];
       const assistant = await save({ id: messageId, role: 'assistant', parts, author: { kind: 'agent' }, meta: { model: result.model, usage: result.usage } });
+      partial = undefined;
       text = result.text;
       if (toolCallsOf(assistant).length === 0) break;
 
@@ -500,7 +516,17 @@ export async function runTurn(deps: TurnDeps, given: TurnInput): Promise<TurnOut
       : caught;
     const error = raw instanceof LlmError ? raw : new LlmError('unknown', describeError(raw), { cause: raw });
     if (error.kind === 'cancelled' || cancelled.aborted) {
-      await tryEmit({ sessionId: session.id, type: 'turn.cancelled', payload: cancelled.reason === INTERRUPTED ? { reason: 'interrupted' } : {}, turnId: turn.id });
+      if (cancelled.reason === INTERRUPTED) {
+        // The engine stops, nobody asked for this: the command runs again from its beginning.
+        await tryEmit({ sessionId: session.id, type: 'turn.cancelled', payload: { reason: 'interrupted' }, turnId: turn.id });
+        return await finish('cancelled');
+      }
+      // What people saw being written stays, and the model is told why it ends there.
+      const kept = partial?.text.trim()
+        ? await save({ id: partial.id, role: 'assistant', parts: [{ type: 'text', text: partial.text }], author: { kind: 'agent' }, meta: { stopped: true } }).catch(() => undefined)
+        : undefined;
+      await save(stoppedNote()).catch(() => undefined);
+      await tryEmit({ sessionId: session.id, type: 'turn.cancelled', payload: kept && partial ? { text: partial.text, messageId: kept.id } : {}, turnId: turn.id });
       return await finish('cancelled');
     }
     if (!(raw instanceof LlmError)) deps.logger.error('turn failed unexpectedly', { sessionId: session.id, turnId: turn.id, error: describeError(raw) });

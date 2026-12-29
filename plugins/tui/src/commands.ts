@@ -57,10 +57,10 @@ export const COMMANDS: SlashCommand[] = [
   },
   { name: 'history', summary: 'Browse stored conversations: messages, stats, raw', run: (c) => c.open('history') },
   {
-    name: 'cancel', aliases: ['stop'], summary: 'Stop the answer being written',
+    name: 'stop', aliases: ['cancel'], summary: 'Stop the answer being written (Esc)',
     async run(c) {
       const id = c.sessionId();
-      c.print(id && (await c.client.cancel(id)) ? plain('Cancelling…') : plain('Nothing is running.'));
+      c.print(id && (await c.client.cancel(id)) ? plain('Stopping…') : plain('Nothing is running.'));
     },
   },
   {

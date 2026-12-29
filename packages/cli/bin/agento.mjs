@@ -4,7 +4,8 @@ import { main } from '../src/main.ts';
 // The reader went away (`agento config show | head`): nothing more to print, and no reason to fail or to stop a server.
 for (const stream of [process.stdout, process.stderr]) {
   stream.on('error', (err) => {
-    if (err.code !== 'EPIPE') throw err;
+    // macOS says ENOTCONN when the reader left between two writes.
+    if (err.code !== 'EPIPE' && err.code !== 'ENOTCONN') throw err;
   });
 }
 

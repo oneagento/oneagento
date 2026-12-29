@@ -474,6 +474,7 @@ export function App({ client, info, refreshSeconds = 5, onExit }: TuiProps): Rea
       return update((x) => (x.cursor === 0 ? {} : { value: x.value.slice(0, x.cursor - 1) + x.value.slice(x.cursor), cursor: x.cursor - 1 }));
     }
     if (key.ctrl && ch === 'u') return setText('');
+    if (key.escape && (chat.status.running || approvals.length)) return route('/stop');
     if (key.escape || key.tab || key.ctrl || !ch) return;
     // The one-key approval bar: with the input empty, y / s / n answer the newest request.
     const waiting = approvals.at(-1);

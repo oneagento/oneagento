@@ -48,8 +48,8 @@ const ToolCallCard: React.FC<{ call: ToolCall; awaitingApproval: boolean }> = ({
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const running = call.status === "running";
-  const tone = awaitingApproval ? "var(--warning)" : running ? "var(--accent-cyan)" : "var(--success)";
-  const toneBg = awaitingApproval ? "var(--warning-soft)" : running ? "rgba(34,211,238,.12)" : "var(--success-soft)";
+  const tone = awaitingApproval ? "var(--warning)" : running ? "var(--accent-cyan)" : call.failed ? "var(--text-muted)" : "var(--success)";
+  const toneBg = awaitingApproval ? "var(--warning-soft)" : running ? "rgba(34,211,238,.12)" : call.failed ? "rgba(255,255,255,.07)" : "var(--success-soft)";
   const status = awaitingApproval ? "Waiting for you" : running ? "Running…" : resultSummary(call.result) || "Done";
 
   return (
@@ -68,7 +68,7 @@ const ToolCallCard: React.FC<{ call: ToolCall; awaitingApproval: boolean }> = ({
         }}
       >
         <span style={{ flex: "0 0 20px", height: 20, borderRadius: 6, background: toneBg, color: tone, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          {awaitingApproval ? <Icon name="shield" size={12} strokeWidth={2.6} /> : running ? <Spinner size={11} /> : <Icon name="check" size={12} strokeWidth={3} />}
+          {awaitingApproval ? <Icon name="shield" size={12} strokeWidth={2.6} /> : running ? <Spinner size={11} /> : <Icon name={call.failed ? "close" : "check"} size={12} strokeWidth={3} />}
         </span>
         <span className="mono" style={{ color: "#E6E8EF", flexShrink: 0 }}>{call.name}</span>
         <span className="mono" style={{ color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0, flex: 1 }}>
@@ -167,6 +167,15 @@ export const MessageList: React.FC<MessageListProps> = ({
     }
   }, [messages, sessionKey]);
 
+  // An approval above the message box makes the conversation shorter: keep its end in view.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const watch = new ResizeObserver(() => { if (!scrolledUpRef.current) el.scrollTop = el.scrollHeight; });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+
   useEffect(() => {
     if (!zoom) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setZoom(null); };
@@ -208,9 +217,10 @@ export const MessageList: React.FC<MessageListProps> = ({
             <div key={msg.id} className="animate-rise" style={{
               alignSelf: "flex-end", maxWidth: "78%", padding: "11px 16px", borderRadius: "18px 18px 6px 18px",
               background: "rgba(139,92,246,0.18)", border: "1px solid rgba(139,92,246,0.30)",
-              whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 14.5,
+              whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 14.5, opacity: msg.waiting ? 0.65 : 1,
             }}>
               {msg.content}
+              {msg.waiting && <div style={{ marginTop: 4, fontSize: 12, color: "var(--text-muted)" }}>Waiting for the current answer</div>}
             </div>
           ) : (
             <div key={msg.id} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
@@ -243,6 +253,7 @@ export const MessageList: React.FC<MessageListProps> = ({
                     <Spinner size={13} /> {retryNote ?? (isBackendProcessing ? "Thinking…" : "Writing…")}
                   </div>
                 ) : null}
+                {msg.stopped && <div style={{ fontSize: 12.5, color: "var(--text-muted)" }}>Stopped</div>}
                 {!!msg.attachments?.length && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                     {msg.attachments.map(a => <Attachment key={a.media_id} a={a} onZoom={setZoom} />)}

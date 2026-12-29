@@ -107,6 +107,8 @@ export const Message = z
         eventKind: z.string().optional(),
         model: z.object({ id: z.string(), provider: z.string(), providerMessageId: z.string().optional() }).optional(),
         usage: Usage.optional(),
+        /** On an assistant message: someone stopped the answer here, so it is only the part that had been written. */
+        stopped: z.boolean().optional(),
         trust: TrustLevel.optional(),
         channelId: z.string().optional(),
         /** The `<turn_context>` block (time, surface, recalled memory) sent with this input to the model, not shown to people. */

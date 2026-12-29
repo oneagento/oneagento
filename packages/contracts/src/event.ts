@@ -26,7 +26,12 @@ const payloads = {
     suspended: z.boolean().default(false),
   }),
   'turn.failed': z.object({ kind: LlmErrorKind.or(z.literal('internal')), message: z.string(), transient: z.boolean(), attempts: z.number().int() }),
-  'turn.cancelled': z.object({ reason: z.string().optional() }),
+  'turn.cancelled': z.object({
+    reason: z.string().optional(),
+    /** What had been written when it was stopped. It is stored as `messageId`, marked as stopped. */
+    text: z.string().optional(),
+    messageId: z.string().optional(),
+  }),
   'turn.retry': z.object({ attempt: z.number().int(), delayMs: z.number(), kind: LlmErrorKind.or(z.literal('fallback')), detail: z.string().optional() }),
   'model.call': z.object({
     model: z.string(),
@@ -112,7 +117,7 @@ export const EVENT_DESCRIPTIONS: Record<EventType, string> = {
   'turn.started': 'The agent began to work on something.',
   'turn.completed': 'The agent finished; `text` is the whole answer. `suspended: true` means it is waiting and will go on by itself.',
   'turn.failed': 'The turn ended with an error. `transient`: trying again may help.',
-  'turn.cancelled': 'Someone stopped the turn.',
+  'turn.cancelled': 'Someone stopped the turn. `text` is the part of the answer that had been written, if any.',
   'turn.retry': 'A model call failed and is tried again, or with the next fallback model.',
   'model.call': 'One call to the model: what was sent, by role and size, and how it went.',
   'text.delta': 'The next piece of the answer.',

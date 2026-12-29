@@ -51,7 +51,7 @@ Only one program can read a bot's messages. If nothing arrives, stop the others.
 | Write | To |
 |---|---|
 | `/new` | Start a new conversation |
-| `/cancel` | Stop the answer that is being written |
+| `/stop` | Stop the answer that is being written, or a step that waits for your permission |
 | `/continue <id>` | Go on from an alert |
 | `/approve`, `/deny` | Answer a request without the buttons |
 | `/help` | See all commands |

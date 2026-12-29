@@ -26,7 +26,7 @@ export function plainText(parts: readonly ContentPart[]): string {
   return parts.map((p) => (p.type === 'text' ? p.text : p.type === 'data' ? (p.text ?? JSON.stringify(p.json ?? null)) : `[${p.kind}: ${p.mime}]`)).join('\n');
 }
 
-const STATE: Record<string, string> = { idle: 'idle', running: 'running', suspended: 'awaiting_approval', closed: 'closed' };
+export const STATE: Record<string, string> = { idle: 'idle', running: 'running', suspended: 'awaiting_approval', closed: 'closed' };
 
 /** Maps one v2 event to the v1 frame for it, or nothing when v1 had no such event. `args` supplies an approval's arguments. */
 /** v1 attachments for the media parts of a tool result. Links are signed when the frame is built, never stored. */
@@ -72,7 +72,7 @@ export function toV1(e: EngineEvent, ctx: { userId: string; channelId: string; a
     case 'turn.failed':
       return frame('error', { content: e.payload.message, error_kind: e.payload.kind, transient: e.payload.transient, attempts: e.payload.attempts }, { content: e.payload.message });
     case 'turn.cancelled':
-      return frame('done', { content: '', cancelled: true });
+      return frame('done', { content: e.payload.text ?? '', cancelled: true });
     case 'turn.retry':
       return frame('retry', { error_kind: e.payload.kind, attempt: e.payload.attempt, delay: e.payload.delayMs / 1000, content: e.payload.detail ?? '' });
     case 'approval.requested':
@@ -116,13 +116,17 @@ export function toV1History(messages: readonly Message[], channelId: string, tur
       const calls = m.parts.flatMap((p) => (p.type === 'tool_call' ? [{ name: p.name, args: p.args }] : []));
       if (calls.length) rows.push({ ...base, msg_id: `${m.id}:calls`, role: 'tool_call', content: JSON.stringify(calls), metadata: {} });
       const text = m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('');
-      if (text) rows.push({ ...base, msg_id: m.id, role: 'ai', content: text, metadata: {} });
+      if (text) rows.push({ ...base, msg_id: m.id, role: 'ai', content: text, metadata: m.meta.stopped ? { stopped: true } : {} });
     } else if (m.role === 'tool') {
       m.parts.forEach((p, i) => {
         if (p.type !== 'tool_result') return;
         const content = p.status === 'pending' ? `[waiting for ${p.pending?.kind ?? 'a result'}]` : plainText(p.content);
         rows.push({ ...base, msg_id: `${m.id}:${i}`, role: 'tool_result', content, metadata: { tool_name: p.name, call_id: p.callId, status: p.status } });
       });
+    } else if (m.role === 'system_event' && m.meta.eventKind === 'stopped') {
+      // Stopped before a word of the answer: something has to stand where the answer would be.
+      const last = rows.at(-1);
+      if (!(last?.role === 'ai' && last.metadata.stopped)) rows.push({ ...base, msg_id: m.id, role: 'ai', content: 'Stopped.', metadata: { stopped: true, empty: true } });
     } else if (m.role === 'system_event') {
       rows.push({ ...base, msg_id: m.id, role: m.meta.eventKind === 'summary' ? 'summary' : 'system', content: plainText(m.parts.filter((p): p is ContentPart => p.type !== 'tool_call' && p.type !== 'tool_result')), metadata: { kind: m.meta.eventKind ?? null } });
     }

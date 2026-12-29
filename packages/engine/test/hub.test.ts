@@ -347,6 +347,27 @@ describe('approvals, end to end', () => {
     await expect(approvals.resolve(approvalId, 'approve_once', operator())).rejects.toMatchObject({ code: 'already_resolved' });
   });
 
+  it('stopping while the approved step runs ends the turn: the model is not asked again', async () => {
+    let started!: () => void;
+    const running = new Promise<void>((r) => { started = r; });
+    tools.add(defineTool({
+      name: 'slow_deploy', description: 'Slow.', input: z.object({}), meta: { group: 'shell', modes: ['x'], criticality: 'high', permission: 'approval_required' },
+      execute: (_args, ctx) => new Promise<string>((_resolve, reject) => { started(); ctx.signal.addEventListener('abort', () => reject(new Error('aborted'))); }),
+    }));
+    script({ toolCalls: [{ name: 'slow_deploy', args: {}, callId: 'c1' }] });
+    const { sessionId } = await say('deploy slowly');
+    await hub.idle(sessionId);
+    const [request] = await approvals.list(operator());
+    await approvals.resolve(request?.ref ?? '', 'approve_once', operator());
+    await running;
+    expect(await hub.requestCancel(sessionId)).toBe(true);
+    await hub.idle(sessionId);
+    expect(llm.requests).toHaveLength(1);
+    expect(await roles(sessionId)).toEqual(['user', 'assistant', 'tool', 'system_event']);
+    expect((await store.getSession(sessionId))?.state).toBe('idle');
+    expect(events.filter((e) => e.type === 'turn.cancelled')).toHaveLength(1);
+  });
+
   it('a denial is told to the model, and nothing runs', async () => {
     const { sessionId, approvalId } = await askToDeploy();
     script({ text: 'Understood, I will not deploy.' });
@@ -355,6 +376,47 @@ describe('approvals, end to end', () => {
     expect(ran).toEqual([]);
     expect((await store.loadMessages(sessionId))[2]?.parts[0]).toMatchObject({ status: 'error', content: [{ text: 'The user denied this action.' }] });
     expect((await store.loadMessages(sessionId)).at(-1)?.parts[0]).toMatchObject({ text: 'Understood, I will not deploy.' });
+  });
+
+  it('a stop while it waits gives the request up: nothing runs, the model is not called, and the next message goes on', async () => {
+    const { sessionId, approvalId } = await askToDeploy();
+    events.length = 0;
+    expect(await hub.requestCancel(sessionId)).toBe(true);
+    await hub.idle(sessionId);
+    expect(ran).toEqual([]);
+    expect(llm.requests).toHaveLength(1);
+    expect((await store.getSession(sessionId))?.state).toBe('idle');
+    expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['approval.resolved', 'tool.resumed', 'turn.cancelled']));
+    expect(await approvals.list(operator())).toEqual([]);
+    await expect(approvals.resolve(approvalId, 'approve_once', operator())).rejects.toMatchObject({ code: 'already_resolved' });
+    expect(await hub.requestCancel(sessionId)).toBe(false);
+
+    script({ text: 'Not deploying.' });
+    await say('leave it', operator(), { target: { sessionId } });
+    await hub.idle(sessionId);
+    expect(await roles(sessionId)).toEqual(['user', 'assistant', 'tool', 'system_event', 'user', 'assistant']);
+    expect((await store.loadMessages(sessionId))[2]?.parts[0]).toMatchObject({ status: 'error', content: [{ text: 'Not run: the user stopped before allowing it.' }] });
+  });
+
+  it('a stop while it waits for a sub-agent stops the sub-agent too, and its late report starts nothing', async () => {
+    script({ text: 'ok' }, { toolCalls: [{ name: 'slow', args: { tag: 'child' } }] });
+    const parent = await say('hi');
+    await hub.idle(parent.sessionId);
+    const child = await say('work');
+    await until(() => gateOpen !== undefined);
+    await store.appendMessage({ sessionId: parent.sessionId, role: 'assistant', parts: [{ type: 'tool_call', callId: 'c9', name: 'spawn_agent', args: {} }], author: { kind: 'agent' } });
+    await store.appendMessage({ sessionId: parent.sessionId, role: 'tool', parts: [{ type: 'tool_result', callId: 'c9', name: 'spawn_agent', status: 'pending', content: [], pending: { kind: 'child', ref: child.sessionId } }], author: { kind: 'engine' } });
+    await pending.register({ sessionId: parent.sessionId, callId: 'c9', turnId: 'trn_9', tool: 'spawn_agent', kind: 'child', ref: child.sessionId, suspend: true, principal: operator(), trust: 'trusted' });
+    await store.updateSession(parent.sessionId, { state: 'suspended' });
+
+    expect(await hub.requestCancel(parent.sessionId)).toBe(true);
+    await hub.idle(parent.sessionId);
+    await hub.idle(child.sessionId);
+    expect(events.filter((e) => e.type === 'turn.cancelled').map((e) => e.sessionId).sort()).toEqual([parent.sessionId, child.sessionId].sort());
+    const calls = llm.requests.length;
+    await hub.submit(parent.sessionId, { t: 'tool_resume', callId: 'c9', outcome: { status: 'error', content: [{ type: 'text', text: 'cancelled' }] } });
+    await hub.idle(parent.sessionId);
+    expect(llm.requests).toHaveLength(calls);
   });
 
   it('only the session owner (or an operator over all sessions) with the scope may answer', async () => {

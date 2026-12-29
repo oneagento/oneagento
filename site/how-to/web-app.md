@@ -36,6 +36,14 @@ The first `agento pair` turns pairing on (`pairing.enabled`). A browser stays si
 
 Press **Turn on notifications** under **Settings → Notifications**. See [Get notified](notifications.md#in-the-web-app).
 
+## Stop an answer
+
+While the agent works, the button next to the message box stops it; so does Escape. What it had written stays, marked as
+stopped. If it was waiting for your permission, the step is not run.
+
+You can write the next message meanwhile. It is answered once the current answer is over, or, with
+[`engine.mid_turn: inject`](../reference/settings.md), the agent takes it into account while it works.
+
 ## Give access to others
 
 For a program or for somebody else, an [API key](clients.md) can allow exactly what they need. The app takes one under **Use a

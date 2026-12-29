@@ -11,7 +11,7 @@ import { ChatHeader, ModelEntry } from "./chat/ChatHeader";
 import { MessageList } from "./chat/MessageList";
 import { ApprovalTray } from "./chat/ApprovalTray";
 import { ToolsMenu } from "./chat/ToolsMenu";
-import { Icon } from "./ui/Icon";
+import { Icon, Spinner } from "./ui/Icon";
 
 interface ChatPageProps {
   apiBaseUrl: string;
@@ -35,6 +35,11 @@ function mediaByTurnId(media: SessionMediaItem[]): Map<string, SessionMediaItem[
   return map;
 }
 
+/** New messages go before those that still wait for their turn. */
+function beforeWaiting(messages: Message[], ...added: Message[]): Message[] {
+  return [...messages.filter(m => !m.waiting), ...added, ...messages.filter(m => m.waiting)];
+}
+
 type HistoryToolCall = NonNullable<Message["toolCalls"]>[number];
 
 // tool_call/tool_result rows aren't messages of their own — fold them onto
@@ -42,9 +47,20 @@ type HistoryToolCall = NonNullable<Message["toolCalls"]>[number];
 function historyRowsToMessages(rows: HistoryMessage[], mediaMap: Map<string, SessionMediaItem[]>): Message[] {
   const messages: Message[] = [];
   const toolCallsByTurn = new Map<string, HistoryToolCall[]>();
+  const answers = new Map<string, Message>();
+
+  // Steps with no answer after them (still waiting, or the person wrote on) are shown on their own.
+  const showSteps = () => {
+    for (const [turnId, toolCalls] of toolCallsByTurn) {
+      if (answers.has(turnId)) continue;
+      messages.push({ id: `steps-${turnId}`, role: "agent", content: "", toolCalls });
+      toolCallsByTurn.delete(turnId);
+    }
+  };
 
   for (const h of rows) {
     if (h.role === "human") {
+      showSteps();
       messages.push({ id: h.msg_id, role: "user", content: h.content });
     } else if (h.role === "tool_call" && h.turn_id) {
       let entries = toolCallsByTurn.get(h.turn_id);
@@ -60,19 +76,32 @@ function historyRowsToMessages(rows: HistoryMessage[], mediaMap: Map<string, Ses
       if (!entries) continue;
       const toolName = h.metadata?.tool_name;
       const fromEnd = [...entries].reverse().findIndex(e => e.status === "running" && (!toolName || e.name === toolName));
-      if (fromEnd !== -1) {
+      if (fromEnd !== -1 && h.metadata?.status !== "pending") {
         const idx = entries.length - 1 - fromEnd;
-        entries[idx] = { ...entries[idx], status: "done", result: h.content };
+        entries[idx] = { ...entries[idx], status: "done", result: h.content, failed: (h.metadata?.status ?? "ok") !== "ok" };
       }
     } else if (h.role === "ai") {
       const toolCalls = h.turn_id ? toolCallsByTurn.get(h.turn_id) : undefined;
-      messages.push({
-        id: h.msg_id, role: "agent", content: h.content,
+      const content = h.metadata?.empty ? "" : h.content;
+      const stopped = h.metadata?.stopped === true;
+      // An answer with words before and after its steps is one reply, as it was while it was written.
+      const begun = h.turn_id ? answers.get(h.turn_id) : undefined;
+      if (begun && begun === messages.at(-1)) {
+        begun.content = [begun.content, content].filter(Boolean).join("\n\n");
+        begun.stopped = begun.stopped || stopped;
+        begun.toolCalls = toolCalls?.length ? toolCalls : undefined;
+        continue;
+      }
+      const answer: Message = {
+        id: h.msg_id, role: "agent", content, stopped,
         toolCalls: toolCalls && toolCalls.length > 0 ? toolCalls : undefined,
         attachments: h.turn_id ? mediaMap.get(h.turn_id) : undefined,
-      });
+      };
+      messages.push(answer);
+      if (h.turn_id) answers.set(h.turn_id, answer);
     }
   }
+  showSteps();
   return messages;
 }
 
@@ -104,9 +133,14 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
   const [liveTokens, setLiveTokens] = useState<number | null>(null);
   const [summarizing, setSummarizing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [stopping, setStopping] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
   const streamingMsgIdRef = useRef<string | null>(null);
+  const messagesRef = useRef<Message[]>([]);
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
+  /** Messages sent while the agent was answering, oldest first. */
+  const waitingRef = useRef<{ id: string; text: string }[]>([]);
   const historyLoadedRef = useRef<string | null>(null);
   const currentSessionRef = useRef<string | null>(null);
   // This tab's own channel; a session is resumed onto it via ?resume=.
@@ -264,6 +298,21 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
       tellWatching();
     };
 
+    /** The agent has taken up a message that waited: its answer goes below it. */
+    const beginWaiting = (index: number) => {
+      const [begun] = waitingRef.current.splice(index, 1);
+      const before = streamingMsgIdRef.current;
+      const answerId = `answer-${begun.id}`;
+      streamingMsgIdRef.current = answerId;
+      setIsStreaming(true);
+      setIsBackendProcessing(true);
+      setMessages(prev => beforeWaiting(
+        prev.filter(m => m.id !== begun.id && !(m.id === before && !m.content && !m.toolCalls?.length)).map(m => m.id === before ? { ...m, isStreaming: false } : m),
+        { id: begun.id, role: "user", content: begun.text },
+        { id: answerId, role: "agent", content: "", toolCalls: [], isStreaming: true },
+      ));
+    };
+
     ws.onmessage = (event) => {
       let ev: ChatEvent;
       try { ev = JSON.parse(event.data); } catch { return; }
@@ -284,15 +333,21 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
           // Capture model from pre-warmed session (may arrive before DB row exists)
           const mid = (ev as { model_id?: unknown }).model_id || p.model_id;
           if (typeof mid === "string" && mid) setSessionReadyModelId(mid);
+          const state = (ev as { state?: unknown }).state;
+          if (typeof state === "string") setSessionState(state as SessionState);
           return;
         }
         case "session_not_found":
           setNotice("That conversation couldn't be resumed. Your next message starts a new one.");
           return;
-        case "message_saved":
+        case "message_saved": {
+          const i = waitingRef.current.findIndex(w => w.text === p.content);
+          if (i !== -1) beginWaiting(i);
           return;
+        }
         case "session_state":
           setSessionState((p.state as SessionState) ?? null);
+          if (p.state === "idle") setStopping(false);
           return;
         case "presence":
           setPresence(Array.isArray(p.endpoints) ? (p.endpoints as PresenceEndpoint[]) : []);
@@ -322,21 +377,40 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
           return;
       }
 
+      if (ev.type === "done" && p.cancelled) {
+        setStopping(false);
+        setPendingApprovals([]);
+      }
+      // What this tab sent while the agent was answering was refused: back into the box with it.
+      if (ev.type === "error" && !ev.event_id && waitingRef.current.length) {
+        const refused = waitingRef.current.pop() as { id: string; text: string };
+        setMessages(prev => prev.filter(m => m.id !== refused.id));
+        setInputMessage(prev => prev || refused.text);
+        setNotice(ev.content || "That message was not accepted.");
+        return;
+      }
+
       // Fix: when the agent resumes after an approval (or any other async
       // wake-up — scheduler, sub-agent reply, etc.) its events arrive while
       // streamingMsgIdRef.current is null because the *original* turn ended
       // with a "done" before the human could approve. Auto-create a new
       // streaming message so the continued turn is visible in the chat
       // instead of being silently dropped.
+      // A message that waited and was stored with other words (a pasted key is taken out) begins here.
+      if (!streamingMsgIdRef.current && waitingRef.current.length && (ev.type === "token" || ev.type === "tool_call")) beginWaiting(0);
       if (!streamingMsgIdRef.current && (ev.type === "token" || ev.type === "tool_call")) {
         const resumeId = `resume-${Date.now()}`;
         streamingMsgIdRef.current = resumeId;
         setIsStreaming(true);
         setIsBackendProcessing(false);
-        setMessages(prev => [
-          ...prev,
-          { id: resumeId, role: "agent" as const, content: "", toolCalls: [], isStreaming: true },
-        ]);
+        setMessages(prev => beforeWaiting(prev, { id: resumeId, role: "agent", content: "", toolCalls: [], isStreaming: true }));
+      }
+
+      // The conversation was opened while a step waited: its card came with the history.
+      if (!streamingMsgIdRef.current && (ev.type === "tool_result" || (ev.type === "done" && p.cancelled))) {
+        const runningIn = (m: Message) => m.toolCalls?.some(t => t.status === "running" && (ev.type === "done" || t.name === ev.name)) ?? false;
+        const waiting = [...messagesRef.current].reverse().find(runningIn);
+        if (waiting) streamingMsgIdRef.current = waiting.id;
       }
 
       const agentMsgId = streamingMsgIdRef.current;
@@ -365,7 +439,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
             if (fromEnd !== -1) {
               const i = msg.toolCalls.length - 1 - fromEnd;
               const resultVal = content || p.result;
-              msg.toolCalls[i] = { ...msg.toolCalls[i], status: "done", result: typeof resultVal === "string" ? resultVal : JSON.stringify(resultVal) };
+              msg.toolCalls[i] = { ...msg.toolCalls[i], status: "done", failed: p.success === false, result: typeof resultVal === "string" ? resultVal : JSON.stringify(resultVal) };
             }
             if (ev.attachments?.length) {
               msg.attachments = [...(msg.attachments || []), ...normalizeAttachments(ev.attachments, apiBaseUrl)];
@@ -379,6 +453,10 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
           case "done":
             setIsBackendProcessing(false);
             if (!msg.content && content) msg.content = content;
+            if (p.cancelled) {
+              msg.stopped = true;
+              msg.toolCalls = msg.toolCalls.map(tc => tc.status === "running" ? { ...tc, status: "done", failed: true, result: "Stopped." } : tc);
+            }
             msg.isStreaming = false;
             setIsStreaming(false);
             streamingMsgIdRef.current = null;
@@ -397,7 +475,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
       });
     };
 
-    const reset = () => { setIsStreaming(false); setIsBackendProcessing(false); setRetryNote(null); streamingMsgIdRef.current = null; };
+    const reset = () => { setStopping(false); setIsStreaming(false); setIsBackendProcessing(false); setRetryNote(null); streamingMsgIdRef.current = null; };
     ws.onerror = reset;
     ws.onclose = () => {
       if (wsRef.current === ws) wsRef.current = null;
@@ -411,6 +489,8 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
 
   const resetSessionView = () => {
     setMessages([]);
+    waitingRef.current = [];
+    setStopping(false);
     setPendingApprovals([]);
     setToolWarnings([]);
     setSessionState(null);
@@ -479,8 +559,23 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
     finally { setSummarizing(false); }
   };
 
+  // Also true for work this tab did not start, for example when the conversation was opened on another device.
+  const working = isStreaming || sessionState === "running" || sessionState === "awaiting_approval";
+
+  const stopAnswer = async () => {
+    const id = currentSessionRef.current;
+    if (!id || stopping) return;
+    setStopping(true);
+    try {
+      const r = await apiFetch(apiBaseUrl, adminToken, `/api/v2/sessions/${encodeURIComponent(id)}/cancel`, { method: "POST" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) setNotice("Couldn't stop the answer.");
+      if (!r.ok || !d.cancelled) setStopping(false);
+    } catch { setNotice("Couldn't reach the server."); setStopping(false); }
+  };
+
   const sendMessage = () => {
-    if (!inputMessage.trim() || isStreaming) return;
+    if (!inputMessage.trim()) return;
     const ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) {
       connectWs({ channelId: channelIdRef.current, resumeSessionId: currentSession || undefined });
@@ -489,6 +584,15 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
     }
     const text = inputMessage.trim();
     const userMsg: Message = { id: Date.now().toString(), role: "user", content: text };
+    if (working) {
+      // Stored by the server at once and answered after the current answer (or in it, with engine.mid_turn: inject).
+      waitingRef.current.push({ id: userMsg.id, text });
+      setMessages(prev => [...prev, { ...userMsg, waiting: true }]);
+      setInputMessage("");
+      setNotice(null);
+      ws.send(JSON.stringify({ message: text }));
+      return;
+    }
     const agentMsgId = (Date.now() + 1).toString();
     streamingMsgIdRef.current = agentMsgId;
     setMessages(prev => [...prev, userMsg, { id: agentMsgId, role: "agent", content: "", toolCalls: [], isStreaming: true }]);
@@ -622,8 +726,9 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
                     onChange={e => setInputMessage(e.target.value)}
                     onKeyDown={e => {
                       if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendMessage(); }
+                      if (e.key === "Escape" && working) { e.preventDefault(); stopAnswer(); }
                     }}
-                    placeholder={isStreaming ? "The agent is working…" : "Message the agent… (Enter to send, Shift+Enter for a new line)"}
+                    placeholder={working ? "Your next message… (Esc stops the answer)" : "Message the agent… (Enter to send, Shift+Enter for a new line)"}
                     style={{ resize: "none", background: "transparent", border: 0, outline: "none", fontSize: 14.5, lineHeight: 1.5, maxHeight: 220, minHeight: 44 }}
                   />
                   <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -642,10 +747,20 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
                     ) : wsConnected ? (
                       <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>Starting session…</span>
                     ) : null}
-                    <button type="submit" aria-label="Send message" disabled={!inputMessage.trim() || isStreaming}
-                      className="btn btn-primary btn-icon" style={{ marginLeft: "auto", width: 38, height: 38, borderRadius: 12 }}>
-                      <Icon name="send" size={16} strokeWidth={2.4} />
-                    </button>
+                    <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+                      {working && (
+                        <button type="button" aria-label="Stop the answer" title="Stop the answer (Esc)" disabled={stopping || !currentSession} onClick={stopAnswer}
+                          className="btn btn-ghost btn-icon" style={{ width: 38, height: 38, borderRadius: 12 }}>
+                          {stopping ? <Spinner size={15} /> : <Icon name="stop" size={16} strokeWidth={2.4} />}
+                        </button>
+                      )}
+                      {(!working || !!inputMessage.trim()) && (
+                        <button type="submit" aria-label="Send message" disabled={!inputMessage.trim()}
+                          className="btn btn-primary btn-icon" style={{ width: 38, height: 38, borderRadius: 12 }}>
+                          <Icon name="send" size={16} strokeWidth={2.4} />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </form>
               </div>

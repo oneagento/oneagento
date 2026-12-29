@@ -5,14 +5,17 @@ import type { ApprovalDecision, ReplyFile } from '@oneagento/engine';
 import { MEDIA, PENDING_CALLS } from '@oneagento/store';
 import { NOTIFICATIONS } from '@oneagento/triggers';
 import type { App } from './app.ts';
+import type { Keyboard } from './keyboard.ts';
 
 export interface ChatIo {
   /** Prints a full line. */
   out(text: string): void;
   /** Prints text without a newline (streamed model output). */
   write(text: string): void;
-  /** What the person types, one line at a time. */
-  lines: AsyncIterator<string>;
+  /** What is typed, one line at a time, when it comes from a pipe. */
+  lines?: AsyncIterator<string>;
+  /** Someone at a terminal: they can also type, and stop the agent, while it works. */
+  keyboard?: Keyboard;
 }
 
 /** How many missed alerts a chat starts with. */
@@ -149,7 +152,7 @@ export function localBackend(app: App): ChatBackend {
     settled: (sessionId) => services.get(HUB).idle(sessionId),
     approvals: async (sessionId) => (await services.get(APPROVALS).list(principal, sessionId)).map((p) => ({ id: p.ref, tool: p.tool, preview: p.preview ?? p.args })),
     resolve: (approvalId, decision) => services.get(APPROVALS).resolve(approvalId, decision, principal),
-    cancel: (sessionId) => Promise.resolve(services.get(HUB).cancel(sessionId)),
+    cancel: (sessionId) => services.get(HUB).requestCancel(sessionId),
     filePath: async (mediaId) => services.tryGet(MEDIA)?.localPath(mediaId),
   };
 }
@@ -157,7 +160,7 @@ export function localBackend(app: App): ChatBackend {
 /**
  * Interactive chat in the terminal. Model output streams as it arrives; tool calls are
  * shown; steps that need approval ask before running.
- * Commands: /new (fresh conversation), /cancel, /exit.
+ * Commands: /new (fresh conversation), /stop, /exit. At a terminal, Escape or Ctrl+C stops an answer.
  */
 export async function runChat(target: App | ChatBackend, io: ChatIo): Promise<number> {
   const backend = 'kernel' in target ? localBackend(target) : target;
@@ -208,7 +211,7 @@ export async function runChat(target: App | ChatBackend, io: ChatIo): Promise<nu
       io.out(`✗ ${e.payload.message}`);
     } else if (e.type === 'turn.cancelled') {
       endLine();
-      io.out('(cancelled)');
+      io.out('(stopped)');
     } else if (e.type === 'turn.completed') {
       endLine();
       // A video finished in the background: its follow-up was shown, and so are its files, now.
@@ -223,14 +226,20 @@ export async function runChat(target: App | ChatBackend, io: ChatIo): Promise<nu
   });
 
   const leave = backend.showing?.(() => sessionId);
-  const next = async (prompt: string): Promise<string | undefined> => {
+  const { keyboard, lines } = io;
+  const next = async (prompt: string, question = false): Promise<string | undefined> => {
+    if (keyboard) return keyboard.ask(prompt, { question });
     io.write(prompt);
-    const { value, done } = await io.lines.next();
+    const { value, done } = (await lines?.next()) ?? { value: undefined, done: true };
     return done ? undefined : String(value).trim();
   };
+  /** Typed while the agent was working: sent, in order, once it is done. */
+  const ahead: string[] = [];
+  const stop = (id: string) => backend.cancel(id).catch(() => false);
+  const isStop = (line: string | undefined) => line === '/stop' || line === '/cancel';
 
   try {
-    io.out('Type a message. /new starts over, /exit quits.');
+    io.out(`Type a message. ${keyboard ? 'Esc stops an answer, ' : ''}/new starts over, /exit quits.`);
     const missed = await backend.alerts?.unread(MISSED_SHOWN).catch(() => undefined);
     if (missed?.alerts.length) {
       io.out('\nWhile you were away:');
@@ -241,7 +250,9 @@ export async function runChat(target: App | ChatBackend, io: ChatIo): Promise<nu
       if (missed.more) io.out(`  (and ${missed.more} older)`);
     }
     for (;;) {
-      const line = await next('\n> ');
+      const typed = ahead.shift();
+      if (typed) io.out(`\n> ${typed}`);
+      const line = typed ?? (await next('\n> '));
       if (line === undefined || line === '/exit' || line === '/quit') break;
       if (line === '') continue;
       if (line === '/new') {
@@ -249,22 +260,39 @@ export async function runChat(target: App | ChatBackend, io: ChatIo): Promise<nu
         io.out('Started a new conversation.');
         continue;
       }
-      if (line === '/cancel') {
-        io.out(sessionId && (await backend.cancel(sessionId)) ? 'Cancelling…' : 'Nothing is running.');
+      if (isStop(line)) {
+        io.out(sessionId && (await stop(sessionId)) ? 'Stopping…' : 'Nothing is running.');
         continue;
       }
       if (line.startsWith('/')) {
-        io.out(`Unknown command ${line}. Commands: /new, /cancel, /exit.`);
+        io.out(`Unknown command ${line}. Commands: /new, /stop, /exit.`);
         continue;
       }
 
       early = [];
       busy = true;
+      let stopping = false;
+      let gone: () => void = () => undefined;
+      const left = new Promise<'left'>((resolve) => (gone = () => resolve('left')));
+      /** Asked for before the turn has begun, a stop finds nothing yet: it is asked again until the answer is over. */
+      const stopNow = async () => {
+        stopping = true;
+        while (busy && !(sessionId && (await stop(sessionId)))) await new Promise((r) => setTimeout(r, 50));
+      };
+      const quiet = keyboard?.during({
+        stop: () => void stopNow(),
+        leave: () => gone(),
+        line: (text) => {
+          if (isStop(text)) void (stopping || stopNow());
+          else if (text) ahead.push(text);
+        },
+      });
       try {
         sessionId = (await backend.send(line, sessionId)).sessionId;
       } catch (err) {
         io.out(`✗ ${err instanceof Error ? err.message : String(err)}`);
         busy = false;
+        quiet?.();
         continue;
       } finally {
         const held = early;
@@ -273,17 +301,22 @@ export async function runChat(target: App | ChatBackend, io: ChatIo): Promise<nu
       }
 
       // The turn may stop for approvals several times before it finishes.
+      let leaving = false;
       for (;;) {
-        await backend.settled(sessionId);
+        if ((await Promise.race([backend.settled(sessionId), left])) === 'left') {
+          leaving = true;
+          break;
+        }
         const waiting = await backend.approvals(sessionId);
         if (waiting.length === 0) break;
         let answered = true;
         for (const request of waiting) {
           endLine();
           io.out(`The agent wants to run ${request.tool}:\n  ${brief(request.preview, 400)}`);
-          const answer = (await next('Allow? [y] once  [s] for this conversation  [n] no: '))?.toLowerCase();
-          if (answer === undefined) {
-            answered = false;
+          const answer = (await next('Allow? [y] once  [s] for this conversation  [n] no: ', true))?.toLowerCase();
+          if (answer === undefined || isStop(answer)) {
+            // At a terminal, leaving the question open would leave the conversation stuck on it: nothing runs, and it goes on from here.
+            answered = (keyboard !== undefined || answer !== undefined) && (await stop(sessionId));
             break;
           }
           await backend.resolve(request.id, answer === 'y' || answer === 'yes' ? 'approve_once' : answer === 's' ? 'approve_session' : 'deny');
@@ -291,8 +324,10 @@ export async function runChat(target: App | ChatBackend, io: ChatIo): Promise<nu
         if (!answered) break;
       }
       endLine();
-      await listFiles();
       busy = false;
+      quiet?.();
+      if (leaving) break;
+      await listFiles();
     }
     return 0;
   } finally {

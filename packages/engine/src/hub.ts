@@ -10,7 +10,7 @@ import type { ApprovalService } from './approvals.ts';
 import type { EventSink } from './events.ts';
 import { coreSet, describeLoad, exposeTools } from './exposure.ts';
 import type { DeferredSettings, LoadRequest } from './exposure.ts';
-import { INTERRUPTED, modelFor, runTurn, shorten } from './loop.ts';
+import { INTERRUPTED, STOPPED_KIND, modelFor, runTurn, shorten, stoppedNote } from './loop.ts';
 import type { TurnDeps, TurnOutcome } from './loop.ts';
 import type { ToolPipeline } from './pipeline.ts';
 import { computeToolView } from './tools.ts';
@@ -177,13 +177,15 @@ class SessionActor {
   private readonly inject: NonNullable<TurnDeps['inject']>;
   private readonly compactions: Waiters<CompactResult>;
   private readonly halted: () => boolean;
+  private readonly stopOther: (sessionId: string) => Promise<boolean>;
 
-  constructor(deps: HubDeps, sessionId: string, inject: NonNullable<TurnDeps['inject']>, compactions: Waiters<CompactResult>, halted: () => boolean) {
+  constructor(deps: HubDeps, sessionId: string, inject: NonNullable<TurnDeps['inject']>, compactions: Waiters<CompactResult>, halted: () => boolean, stopOther: (sessionId: string) => Promise<boolean>) {
     this.deps = deps;
     this.sessionId = sessionId;
     this.inject = inject;
     this.compactions = compactions;
     this.halted = halted;
+    this.stopOther = stopOther;
     this.lastActiveAt = deps.clock.now();
   }
 
@@ -405,7 +407,7 @@ class SessionActor {
     if (!last) return false;
     if (last.role === 'assistant') return !last.parts.some((p) => p.type === 'tool_call');
     if (last.role === 'tool') return last.parts.some((p) => p.type === 'tool_result' && p.status === 'pending');
-    return last.meta.eventKind === 'error_note';
+    return last.meta.eventKind === 'error_note' || last.meta.eventKind === STOPPED_KIND;
   }
 
   /** A command run again whose input is stored already and dealt with. */
@@ -429,6 +431,26 @@ class SessionActor {
       payload: { callId, name: part?.type === 'tool_result' ? part.name : 'unknown', status: outcome.status, content: shorten(outcome.content) },
     });
     return true;
+  }
+
+  /**
+   * Gives up what the conversation waits for (an approval, a sub-agent). None of it runs, and the
+   * model is not called. `turnId`: the turn that was stopped, when it is known.
+   */
+  private async stopWaiting(session: Session, turnId?: string): Promise<void> {
+    const { pending, events } = this.deps;
+    const waiting = (await pending.waiting({ sessionId: session.id })).filter((p) => p.suspend);
+    for (const call of waiting) {
+      await this.resume(session, call.callId, { status: 'error', content: [{ type: 'text', text: call.kind === 'approval' ? 'Not run: the user stopped before allowing it.' : 'The user stopped before this had finished.' }] });
+      await pending.finish(session.id, call.callId, 'cancelled');
+      if (call.kind === 'approval') await events.emit({ sessionId: session.id, type: 'approval.resolved', turnId: call.turnId, payload: { approvalId: call.ref, decision: 'deny' } });
+      if (call.kind === 'child') await this.stopOther(call.ref);
+    }
+    const last = turnId ?? waiting.at(-1)?.turnId;
+    const stopped = { sessionId: session.id, ...(last ? { turnId: last } : {}) };
+    await events.saveMessage({ ...stoppedNote(), ...stopped });
+    await this.setState('idle');
+    await events.emit({ ...stopped, type: 'turn.cancelled', payload: {} });
   }
 
   /** Runs one command. Returns what a caller on another replica may wait for (compaction's result). */
@@ -498,6 +520,7 @@ class SessionActor {
           return;
         }
         let outcome: { status: 'ok' | 'error'; content: ContentPart[] };
+        let stopped = false;
         if (command.decision === 'deny') {
           // A denial with a note is the person answering instead: the agent should take the note into account.
           const text = command.note ? `The user did not allow this action and replied: "${command.note}". Adjust your approach accordingly.` : 'The user denied this action.';
@@ -511,7 +534,7 @@ class SessionActor {
           }
           // Used up before the tool runs, so a crash while it runs cannot run it a second time.
           await pending.finish(session.id, call.callId, 'resolved');
-          this.abort = new AbortController();
+          const stop = (this.abort = new AbortController());
           await this.setState('running');
           try {
             // Runs exactly the arguments that were shown to the approver.
@@ -520,7 +543,7 @@ class SessionActor {
               { type: 'tool_call', callId: call.callId, name: call.tool, args: call.args },
               view,
               {
-                session, turnId: call.turnId, principal: call.principal, trust: call.trust, signal: this.abort.signal, logger, clock: this.deps.clock,
+                session, turnId: call.turnId, principal: call.principal, trust: call.trust, signal: stop.signal, logger, clock: this.deps.clock,
                 inject: (kind, text) => this.inject(session.id, kind, text, call.trust),
               },
               { approved: true, ...(call.source ? { approvedSource: call.source } : {}) },
@@ -529,6 +552,7 @@ class SessionActor {
               ran.result.status === 'pending'
                 ? { status: 'error', content: [{ type: 'text', text: `'${call.tool}' started something that finishes later, which is not supported after an approval yet.` }] }
                 : { status: ran.result.status, content: ran.result.content };
+            stopped = stop.signal.aborted && stop.signal.reason !== INTERRUPTED;
           } finally {
             this.abort = undefined;
           }
@@ -536,7 +560,8 @@ class SessionActor {
         await pending.finish(session.id, call.callId, command.decision === 'expired' ? 'expired' : 'resolved');
         await events.emit({ sessionId: session.id, type: 'approval.resolved', turnId: call.turnId, payload: { approvalId: command.approvalId, decision: command.decision, ...(command.by ? { by: command.by } : {}) } });
         await this.resume(session, call.callId, outcome);
-        await this.continueIfReady(session, call.principal, call.trust);
+        if (stopped) await this.stopWaiting(session, call.turnId);
+        else await this.continueIfReady(session, call.principal, call.trust);
         return;
       }
 
@@ -553,7 +578,9 @@ class SessionActor {
         return;
 
       case 'cancel':
-        return; // cancellation is immediate (SessionHub.cancel); a queued cancel has nothing left to stop
+        // A running turn is stopped at once (SessionHub.cancel); this is for one that waits for something.
+        if (session.state === 'suspended') await this.stopWaiting(session);
+        return;
 
       case 'set_tools': {
         const view = (selector: ToolSelector | undefined) =>
@@ -778,7 +805,7 @@ export class SessionHub {
           this.deps.logger.warn('could not queue an engine event', { sessionId: sid, kind, error: describeError(err) }),
         );
       };
-      this.actors.set(sessionId, (a = new SessionActor(this.deps, sessionId, inject, this.compactions, () => this.stopping)));
+      this.actors.set(sessionId, (a = new SessionActor(this.deps, sessionId, inject, this.compactions, () => this.stopping, (id) => this.requestCancel(id))));
     }
     return a;
   }
@@ -829,16 +856,21 @@ export class SessionHub {
   }
 
   /**
-   * Stops the session's running turn wherever it runs. Another replica is asked through the
-   * session lease and stops it at its next renewal (within `leaseRenewMs`).
+   * Stops what the session is doing, wherever it runs: a turn, or waiting for an approval or a
+   * sub-agent. Another replica is asked through the session lease and stops its turn at its next
+   * renewal (within `leaseRenewMs`). False: there was nothing to stop.
    */
   async requestCancel(sessionId: string): Promise<boolean> {
     if (this.cancel(sessionId)) return true;
+    const state = (await this.deps.store.getSession(sessionId))?.state;
+    if (state === 'suspended') {
+      await this.submit(sessionId, { t: 'cancel' });
+      return true;
+    }
     const leases = this.deps.leases;
-    if (!leases) return false;
+    if (!leases || state !== 'running') return false;
     const holder = await leases.holder(sessionId);
     if (!holder || holder === leases.replica) return false;
-    if ((await this.deps.store.getSession(sessionId))?.state !== 'running') return false;
     return leases.requestCancel(sessionId);
   }
 

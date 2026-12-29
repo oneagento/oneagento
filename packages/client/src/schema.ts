@@ -2855,6 +2855,7 @@ export interface components {
                     cachedInputTokens?: number;
                     costUsd?: number;
                 };
+                stopped?: boolean;
                 /** @enum {string} */
                 trust?: "trusted" | "untrusted";
                 channelId?: string;

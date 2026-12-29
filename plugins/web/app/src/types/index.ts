@@ -51,6 +51,7 @@ export interface ChatEvent {
   user_id?: string;
   channel_id?: string;
   timestamp?: string;
+  /** Set on what happened in the conversation; a refusal of what this tab just sent has none. */
   event_id?: string;
 }
 
@@ -88,9 +89,15 @@ export interface Message {
     args: Record<string, unknown>;
     status: "running" | "done";
     result?: string;
+    /** Refused, stopped or ended with an error. */
+    failed?: boolean;
   }[];
   attachments?: MediaAttachment[];
   isStreaming?: boolean;
+  /** Sent while the agent was still answering; it has not begun with this one. */
+  waiting?: boolean;
+  /** Someone stopped this answer. */
+  stopped?: boolean;
 }
 
 export interface ExportMessageData {

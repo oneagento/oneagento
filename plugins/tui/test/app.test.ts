@@ -99,6 +99,29 @@ describe('agento tui', () => {
     expect(client.calls).toContainEqual({ method: 'PUT', path: '/api/v2/sessions/ses_new/model', body: { modelId: 'fast' } });
   });
 
+  it('Escape closes the menu first, stops an answer after that, and does nothing when none is running', async () => {
+    const { client, frame, type, enter } = await start();
+    const stops: string[] = [];
+    client.cancel = async (id?: string) => Boolean(stops.push(id ?? ''));
+    const escape = async () => { ui?.stdin.write('\u001b'); await tick(80); };
+    await escape();
+    await type('hello');
+    await enter();
+    client.emit('turn.started', { trigger: 'user', trust: 'trusted' });
+    client.emit('text.delta', { messageId: 'm', text: 'A long ans' });
+    await type('/mo');
+    await escape();
+    expect(stops).toEqual([]);
+    await escape();
+    expect(stops).toEqual(['ses_new']);
+    client.emit('turn.cancelled', { text: 'A long ans', messageId: 'm' });
+    await tick(60);
+    expect(frame()).toContain('A long ans');
+    expect(frame()).toContain('[stopped]');
+    await escape();
+    expect(stops).toHaveLength(1);
+  });
+
   it('F3 shows help, F5 lists conversations and switching replays one', async () => {
     const { client, frame, enter } = await start();
     ui?.stdin.write('\u001BOR');

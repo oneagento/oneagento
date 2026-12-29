@@ -1,5 +1,6 @@
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { PassThrough } from 'node:stream';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -15,6 +16,7 @@ import { authFeature } from '@oneagento/auth';
 import { serverFeature } from '@oneagento/server';
 import { NOTIFICATIONS, NOTIFIER, notifierFeature, triggersFeature } from '@oneagento/triggers';
 import { createApp, runChat, runTask } from '../src/index.ts';
+import { openKeyboard } from '../src/keyboard.ts';
 
 const ran: string[] = [];
 
@@ -81,6 +83,121 @@ function terminal(typed: string[]) {
     },
   };
 }
+
+/** A terminal of its own: what is typed goes in as keys, what is printed comes out as text. */
+function keysAndScreen() {
+  const input = new PassThrough();
+  let screen = '';
+  const term = openKeyboard({ input, write: (t) => void (screen += t), columns: () => 80 });
+  const shows = async (text: string, from = 0) => {
+    for (let i = 0; i < 400 && !screen.includes(text, from); i++) await new Promise((r) => setTimeout(r, 5));
+    expect(screen.slice(from)).toContain(text);
+    return screen.indexOf(text, from) + text.length;
+  };
+  return { term, input, shows, screen: () => screen };
+}
+
+/** A tool that runs until it is stopped. */
+const endlessPlugin: AgentoPlugin = {
+  name: 'test-endless',
+  requires: ['engine'],
+  setup(ctx) {
+    ctx.onStart(() => {
+      ctx.services.get(TOOLS).add(defineTool({
+        name: 'work_long', description: 'Work for long.', input: z.object({}), meta: { group: 'util', modes: ['r'], criticality: 'low', permission: 'auto' },
+        execute: (_args, tc) => new Promise((_resolve, reject) => tc.signal.addEventListener('abort', () => reject(new Error('stopped')))),
+      }));
+    });
+  },
+};
+
+describe('stopping an answer at the keyboard', () => {
+  const ESC = '\u001b';
+  const CTRL_C = '\u0003';
+  const chat = async (script: ScriptStep[], play: (t: ReturnType<typeof keysAndScreen>) => Promise<void>) => {
+    const { app, llm } = await start(script, [endlessPlugin]);
+    const t = keysAndScreen();
+    try {
+      const done = runChat(app, t.term);
+      await play(t);
+      expect(await done).toBe(0);
+      return { llm, screen: t.screen() };
+    } finally {
+      t.term.close();
+      await app.stop();
+    }
+  };
+
+  it.each([['Escape', ESC], ['Ctrl+C', CTRL_C], ['/stop', '/stop\r']])('%s stops it, and the chat goes on', async (_name, key) => {
+    const { llm } = await chat([{ toolCalls: [{ name: 'work_long', args: {} }] }, { text: 'Here again.' }], async (t) => {
+      await t.shows('> ');
+      t.input.write('start\r');
+      await t.shows('→ work_long');
+      t.input.write(key);
+      const at = await t.shows('(stopped)');
+      await t.shows('> ', at);
+      t.input.write('hello?\r');
+      await t.shows('Here again.');
+      t.input.write('/exit\r');
+    });
+    expect(llm.requests).toHaveLength(2);
+  });
+
+  it('a line typed meanwhile is sent once the answer is over; Ctrl+C twice, or at the prompt, leaves', async () => {
+    const { llm, screen } = await chat([{ toolCalls: [{ name: 'work_long', args: {} }] }, { text: 'Second answer.' }], async (t) => {
+      await t.shows('> ');
+      t.input.write('first\r');
+      await t.shows('→ work_long');
+      t.input.write('second\r');
+      t.input.write(ESC);
+      await t.shows('Second answer.');
+      t.input.write(CTRL_C);
+    });
+    expect(screen).toContain('> second');
+    expect(llm.requests[1]?.messages.at(-1)?.parts[0]).toMatchObject({ text: 'second' });
+    await chat([{ toolCalls: [{ name: 'work_long', args: {} }] }], async (t) => {
+      await t.shows('> ');
+      t.input.write('first\r');
+      await t.shows('→ work_long');
+      t.input.write(CTRL_C);
+      t.input.write(CTRL_C);
+    });
+  });
+
+  it('at a question, Escape gives the request up; what was half typed is not taken for the answer', async () => {
+    const { screen, llm } = await chat([{ toolCalls: [{ name: 'run_command', args: { command: 'rm x' } }] }, { text: 'Left it.' }], async (t) => {
+      await t.shows('> ');
+      t.input.write('clean up\r');
+      t.input.write('yes and then');
+      const at = await t.shows('[n] no: ');
+      await new Promise((r) => setTimeout(r, 30));
+      expect(t.screen().slice(at)).not.toContain('yes and then');
+      t.input.write(ESC);
+      await t.shows('(stopped)');
+      await t.shows('> yes and then');
+      t.input.write(' stop\r');
+      await t.shows('Left it.');
+      t.input.write('/exit\r');
+    });
+    expect(ran).toEqual([]);
+    expect(screen).toContain('(stopped)');
+    expect(llm.requests[1]?.messages.at(-1)?.parts[0]).toMatchObject({ text: 'yes and then stop' });
+  });
+
+  it('something printed while the prompt is open goes above it, and what was being typed stays', async () => {
+    const t = keysAndScreen();
+    const line = t.term.keyboard.ask('\n> ');
+    t.input.write('half a li');
+    await t.shows('half a li');
+    const at = t.screen().length;
+    t.term.out('🔔 Tea is ready');
+    await t.shows('> half a li', at);
+    expect(t.screen().slice(at)).toBe('\r\u001b[J🔔 Tea is ready\n' + t.screen().slice(at).split('\n')[1]);
+    t.input.write('ne\r');
+    expect(await line).toBe('half a line');
+    t.term.close();
+  });
+});
 
 describe('agento task', () => {
   it('answers using a built-in tool and exits 0', async () => {

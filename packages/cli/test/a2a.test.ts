@@ -28,6 +28,7 @@ const fakeLlmFeature = (llm: FakeLlm): Feature => ({
 
 /** `wait` runs until its turn is cancelled; `deploy` needs an operator's approval. */
 let waitStarted: () => void = () => undefined;
+let waitStopped = false;
 const toolsPlugin: AgentoPlugin = {
   name: 'a2a-test-tools', requires: ['engine'],
   setup(ctx) {
@@ -38,7 +39,7 @@ const toolsPlugin: AgentoPlugin = {
         meta: { group: 'utility', modes: ['r'], criticality: 'low', permission: 'auto' },
         execute: (_a, tctx) => new Promise<string>((resolve) => {
           waitStarted();
-          tctx.signal.addEventListener('abort', () => resolve('stopped'));
+          tctx.signal.addEventListener('abort', () => { waitStopped = true; resolve('stopped'); });
           setTimeout(() => resolve('waited'), 8000);
         }),
       }));
@@ -340,8 +341,9 @@ describe('A2A server (P6-05 step 1, ADR 0018)', () => {
     expect(cancel.json.result.status.state).toBe('TASK_STATE_CANCELED');
     const events = await streamed;
     expect(events.at(-1)?.result.statusUpdate.status.state).toBe('TASK_STATE_CANCELED');
-    // The turn really stopped: the model was never asked again.
+    // The turn really stopped: its tool was told so, and the model was never asked again.
     await new Promise((r) => setTimeout(r, 200));
+    expect(waitStopped).toBe(true);
     expect(llm.requests).toHaveLength(1);
     expect((await rpc('GetTask', { id: taskId }, token)).json.result.status.state).toBe('TASK_STATE_CANCELED');
   });

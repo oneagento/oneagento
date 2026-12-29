@@ -54,7 +54,7 @@ The exact shapes are in `docs/asyncapi.yaml` in the repository.
 | `turn.started` | The agent began to work on something. | `trigger`: string<br>`trust`: trusted \| untrusted |
 | `turn.completed` | The agent finished; `text` is the whole answer. `suspended: true` means it is waiting and will go on by itself. | `messageId`: string<br>`text`: string<br>`usage`: { inputTokens, outputTokens, cachedInputTokens, costUsd }<br>`steps`: number<br>`ledger`: list of { kind, detail, ok, exitCode }<br>`suspended`: boolean |
 | `turn.failed` | The turn ended with an error. `transient`: trying again may help. | `kind`: context_overflow \| tool_validation \| bad_request \| auth \| rate_limit \| server_error \| network \| cancelled \| budget \| unknown \| internal<br>`message`: string<br>`transient`: boolean<br>`attempts`: number |
-| `turn.cancelled` | Someone stopped the turn. | `reason?`: string |
+| `turn.cancelled` | Someone stopped the turn. `text` is the part of the answer that had been written, if any. | `reason?`: string<br>`text?`: string<br>`messageId?`: string |
 | `turn.retry` | A model call failed and is tried again, or with the next fallback model. | `attempt`: number<br>`delayMs`: number<br>`kind`: context_overflow \| tool_validation \| bad_request \| auth \| rate_limit \| server_error \| network \| cancelled \| budget \| unknown \| fallback<br>`detail?`: string |
 
 ### model

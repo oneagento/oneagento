@@ -19,7 +19,7 @@ import { refuse } from '../ws.ts';
 import type { UpgradeHandler } from '../ws.ts';
 import { WEB_SURFACE, modelOf, toolNames } from './state.ts';
 import type { CompatState } from './state.ts';
-import { toV1 } from './translate.ts';
+import { STATE, toV1 } from './translate.ts';
 
 export const V1_PROTOCOL = 'agento.v1';
 const PATH = /^\/engine\/ws\/([^/]+)$/;
@@ -117,7 +117,7 @@ class V1Connection {
     const count = session ? await this.store().messageCount(session.id) : 0;
     this.send({
       type: 'session_ready', session_id: this.sessionId, channel_id: this.channelId, message_count: count,
-      model_id: modelOf(this.deps.services, session), tools: toolNames(this.deps.services, this.principal, session?.agent),
+      model_id: modelOf(this.deps.services, session), state: STATE[session?.state ?? 'idle'] ?? 'idle', tools: toolNames(this.deps.services, this.principal, session?.agent),
       payload: { session_id: this.sessionId, tool_warnings: [] },
     });
     try {

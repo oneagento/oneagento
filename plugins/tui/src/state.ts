@@ -138,7 +138,7 @@ export function applyEvent(state: ChatState, e: EngineEvent): ChatState {
     case 'turn.failed':
       return { items: push(settle(items), { k: 'error', text: e.payload.message }), status: { ...status, running: false } };
     case 'turn.cancelled':
-      return { items: push(settle(items), { k: 'system', text: '[cancelled]' }), status: { ...status, running: false } };
+      return { items: push(settle(items), { k: 'system', text: '[stopped]' }), status: { ...status, running: false } };
     case 'turn.retry':
       return { ...state, items: push(items, { k: 'system', text: e.payload.kind === 'fallback' ? `[switching model: ${e.payload.detail ?? ''}]` : `[retrying after ${e.payload.kind}…]` }) };
     case 'compaction.completed':

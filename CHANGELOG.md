@@ -13,6 +13,16 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 - **Security:** with the `personal` profile and `server.host: 0.0.0.0`, a malicious website in a browser on the computer of the
   agent could act as you, unless `server.allowed_hosts` was set. Such requests now have to sign in. Agents that listen only on
   their own computer, the default, were not affected.
+- **Stop an answer** wherever you chat: a stop button in the web app, Escape or Ctrl+C in `agento chat`, Escape in `agento tui`,
+  and `/stop` everywhere. What the agent had written stays, marked as stopped, and it knows that you stopped it. Before, the web
+  app had no such button, and `agento chat` read `/cancel` only after the answer was over.
+- Write the next message while the agent still answers, in the web app and in `agento chat`. It is answered next.
+- Stopping also works while a step waits for your permission or a helper agent works: the step is not run, and the helper stops.
+- `agento chat`: Ctrl+C at the prompt leaves the chat, arrow keys bring back what you typed, and an alert no longer lands in the
+  middle of the line you are typing.
+- Web app: a step that failed, was refused or was stopped no longer shows a green tick; steps that wait for your permission are
+  still there after a reload; the conversation stays at its end when a permission question appears.
+- When another agent cancels a task over A2A, the work really stops. Before, it went on unseen.
 - "Use the web app" says how to open it on your phone at home.
 
 ### New in 1.0.0-rc.3

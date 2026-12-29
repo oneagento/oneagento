@@ -1825,6 +1825,32 @@ describe('compatibility with the existing web app (v1 routes and socket)', () =>
     expect((await call('GET', '/engine/db/sessions')).json.sessions).toEqual([]);
   });
 
+  it('stops while a step waits for a yes; a message sent meanwhile is answered next, and a new tab sees how it stands', async () => {
+    await boot('', [{ text: 'I will deploy.', toolCalls: [{ name: 'deploy', args: { target: 'prod' } }] }, { text: 'Fine, not today.' }, { toolCalls: [{ name: 'deploy', args: { target: 'b' } }] }]);
+    const tab = v1('web-stop');
+    const ready = await tab.frame('session_ready');
+    expect(ready.state).toBe('idle');
+    const sid = ready.session_id as string;
+    tab.send('deploy to prod');
+    await tab.frame('approval_requested');
+    const second = v1('web-stop-2', { resume: sid });
+    await expect.poll(async () => (await call('GET', `/api/v2/sessions/${sid}`)).json.state).toBe('suspended');
+    expect(['running', 'awaiting_approval']).toContain((await second.frame('session_ready')).state);
+    second.ws.close();
+
+    expect((await call('POST', `/api/v2/sessions/${sid}/cancel`)).json).toEqual({ cancelled: true });
+    expect((await tab.frame('done')).payload).toMatchObject({ cancelled: true });
+    expect(ran).toEqual([]);
+    expect((await call('GET', `/sessions/${sid}/approvals`)).json.pending).toEqual([]);
+    expect((await call('POST', `/api/v2/sessions/${sid}/cancel`)).json).toEqual({ cancelled: false });
+    tab.send('then not');
+    expect((await tab.frame('done', 2)).payload.content).toBe('Fine, not today.');
+    const rows = (await call('GET', `/engine/db/sessions/${sid}/messages?roles=human,ai,tool_call,tool_result`)).json.messages as { role: string; content: string; metadata: Record<string, unknown> }[];
+    expect(rows.map((r) => r.role)).toEqual(['human', 'tool_call', 'ai', 'tool_result', 'ai', 'human', 'ai']);
+    expect(rows[4]).toMatchObject({ content: 'Stopped.', metadata: { stopped: true, empty: true } });
+    tab.ws.close();
+  });
+
   it('shows approvals and takes the app\'s answers, including a custom reply', async () => {
     await boot('', [
       { toolCalls: [{ name: 'deploy', args: { target: 'prod' } }] }, { text: 'Deployed.' },

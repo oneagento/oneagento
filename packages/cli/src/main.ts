@@ -18,9 +18,10 @@ import { api, baseUrl, readServerInfo, remoteBackend } from './remote.ts';
 import { formatReport } from './report.ts';
 import { OPTIONAL_PLUGINS, WEB_APP, editPluginList, installPlugin, loadPlugins, outdatedPlugin, pluginDir, pluginName, resolvePlugin, runNpm, uninstallPlugin } from './plugins.ts';
 import { tuiCommand } from './tui.ts';
-import { EXIT, defaultIo, interactive, letGoOfKeyboard, readSecret, untilProcessSignal, usage, withApp, withLines, withPrompter } from './cli-io.ts';
+import { EXIT, defaultIo, interactive, letGoOfKeyboard, readSecret, untilProcessSignal, usage, withApp, withPrompter } from './cli-io.ts';
 import type { Io } from './cli-io.ts';
 import { evalCommand } from './eval/command.ts';
+import { withChatIo } from './keyboard.ts';
 import { HELP, closestCommand } from './help.ts';
 import { a2aCommand, p2pCommand } from './peer-commands.ts';
 import { setupCommand } from './setup.ts';
@@ -598,7 +599,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
           }
           io.out(`Connected to the agent running on port ${running.port} (pid ${running.pid}).`);
           const backend = await remoteBackend(baseUrl(running), token);
-          return await withLines(io, (lines) => runChat(backend, { out: io.out, write: io.write ?? ((t) => void process.stdout.write(t)), lines }));
+          return await withChatIo(io, (chat) => runChat(backend, chat));
         } catch (err) {
           io.err(`agento: ${err instanceof Error ? err.message : String(err)}`);
           return EXIT.fatal;
@@ -629,7 +630,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
           return EXIT.fatal;
         }
         if (command === 'task') return (await runTask(app, text, io)) === 0 ? EXIT.ok : EXIT.usage;
-        return await withLines(io, (lines) => runChat(app, { out: io.out, write: io.write ?? ((t) => void process.stdout.write(t)), lines }));
+        return await withChatIo(io, (chat) => runChat(app, chat));
       } catch (err) {
         if (err instanceof InstanceLockedError) {
           io.err(`agento: ${err.message}`);

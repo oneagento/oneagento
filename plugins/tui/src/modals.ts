@@ -54,7 +54,7 @@ const HELP = [
   '  Enter            send (or accept the highlighted / menu entry)',
   '  Shift+Enter      new line (also Alt+Enter, Ctrl+J; Shift+Enter needs a terminal that reports it)',
   '  Up / Down        earlier messages you typed; in the / menu: move',
-  '  Tab              accept the / menu entry   Esc  close the menu',
+  '  Tab              accept the / menu entry   Esc  close the menu, or stop the answer',
   '  PageUp/PageDown  scroll the chat',
   '  F2 / Ctrl+L      clear the chat log        F3  this help',
   '  F4               logs                      F5  your conversations',
