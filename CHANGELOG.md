@@ -8,7 +8,7 @@ versions follow [Semantic Versioning](https://semver.org).
 The first release of OneAgento, the successor of the Python AgentO, rebuilt for Node.js. The command, `agento.yaml` and the
 `.agento` folder keep their names.
 
-### Since 1.0.0-rc.3
+### New in 1.0.0-rc.4
 
 - **Security:** with the `personal` profile and `server.host: 0.0.0.0`, a malicious website in a browser on the computer of the
   agent could act as you, unless `server.allowed_hosts` was set. Such requests now have to sign in. Agents that listen only on
@@ -32,6 +32,9 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 - `memory.facts.ask_first: true` asks you before a fact about you is saved.
 - An opened alert is not sent again to the person who reads it.
 - Background commands have ids such as `bg_k3f9` instead of `bg_1`, so an old id never means a new command.
+- If a script or another program calls the tool `memory_save`, it now has to send `keep` as well.
+- To update: `npm install -g oneagento@next`, or the new image, then `agento plugin add` again for each plugin you use. Make a
+  backup first (`agento backup`). See "Back up and upgrade".
 
 ### New in 1.0.0-rc.3
 
@@ -67,8 +70,6 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
   and `agento plugin add` still understand `@agento/…`, the name in the first documentation.
 - `agento doctor` says so when `agento.yaml` changed after the running agent started. `agento validate` says what it does not
   check: keys, plugins and prompt files.
-- To update: `npm install -g oneagento@next`, or the new image, then `agento plugin add` again for each plugin you use. Make a
-  backup first (`agento backup`): the older version cannot be used on an updated database. See "Back up and upgrade".
 
 ### New in 1.0.0-rc.2
 

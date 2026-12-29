@@ -1,6 +1,6 @@
 # Recipes
 
-Each block is a complete part of `agento.yaml` for version 1.0.0-rc.3 or newer. Merge it into the sections that are
+Each block is a complete part of `agento.yaml` for version 1.0.0-rc.4 or newer. Merge it into the sections that are
 already there: every top-level name may appear only once.
 
 - [Models](#models)
