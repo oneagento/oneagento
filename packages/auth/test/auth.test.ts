@@ -522,4 +522,14 @@ describe('P8-04 posture rules and authenticator hardening (SEC-V11, SEC-V24, SEC
     expect(await local({ origin: 'null' })).toBeUndefined();
     expect(await auth.authenticate(httpContext({ host: '127.0.0.1:14014', origin: 'https://evil.example' }, '127.0.0.1', 'ws'))).toBeUndefined();
   });
+
+  it('local trust needs a Host that names this computer: a website can point its own name at 127.0.0.1', async () => {
+    const { auth } = make('server:\n  host: 0.0.0.0\n  allowed_hosts: ["agent.example.com"]\nauth:\n  authenticators:\n    - {type: local, role: operator}\n');
+    const from = (host: string, transport: 'http' | 'ws' = 'http') => auth.authenticate(httpContext({ host, origin: `http://${host}` }, '127.0.0.1', transport));
+    for (const host of ['evil.example:14014', 'agent.example.com', '192.168.1.20:14014', 'localhost.evil.example', '127.0.0.1.evil.example:14014']) {
+      expect(await from(host), host).toBeUndefined();
+      expect(await from(host, 'ws'), host).toBeUndefined();
+    }
+    for (const host of ['127.0.0.1:14014', 'LOCALHOST:14014', '[::1]:14014']) expect(await from(host), host).toMatchObject({ kind: 'local' });
+  });
 });

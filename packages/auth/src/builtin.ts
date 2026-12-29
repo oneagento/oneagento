@@ -34,6 +34,21 @@ export function isLoopback(host: string | undefined): boolean {
   return h === '::1';
 }
 
+const LOOPBACK_NAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+
+/** The name in a Host header, lower case and without the port. */
+export function hostName(header: string | undefined): string {
+  if (!header) return '';
+  const h = header.trim().toLowerCase();
+  if (h.startsWith('[')) return h.slice(0, h.indexOf(']') + 1);
+  return h.split(':')[0] ?? '';
+}
+
+/** A Host header that names this computer itself, which no website can have as its own name. */
+export function isLoopbackName(header: string | undefined): boolean {
+  return LOOPBACK_NAMES.has(hostName(header));
+}
+
 /** True when the request came from a page this server served itself: its Origin names the Host it was sent to. */
 function sameOrigin(origin: string, host: string | undefined): boolean {
   try {
@@ -48,14 +63,18 @@ function sameOrigin(origin: string, host: string | undefined): boolean {
  * (personal profile): behind a reverse proxy or tunnel every request arrives from loopback,
  * which is why any forwarding header disqualifies it. So does a browser page from another
  * origin, even one allowed by CORS: any page the browser opens could be that page, so it
- * signs in like everyone else (spec 12 SEC-V11).
+ * signs in like everyone else (spec 12 SEC-V11). The Host has to name this computer too: a
+ * website can point a name of its own at 127.0.0.1, and its page then arrives from here with
+ * an Origin that matches its Host (DNS rebinding). Listing a name in `server.allowed_hosts`
+ * lets it in; it does not make its requests the owner's.
  */
 export const local: AuthenticatorFactory = () => ({
   authenticate(ctx) {
     if (ctx.transport === 'channel' || !isLoopback(ctx.clientHost)) return undefined;
     if (FORWARDING_HEADERS.some((h) => h in ctx.headers)) return undefined;
-    const origin = ctx.headers.origin;
-    if (origin !== undefined && !sameOrigin(origin, ctx.headers.host)) return undefined;
+    const { origin, host } = ctx.headers;
+    if (host !== undefined && !isLoopbackName(host)) return undefined;
+    if (origin !== undefined && !sameOrigin(origin, host)) return undefined;
     return { kind: 'local', id: 'local' };
   },
 });

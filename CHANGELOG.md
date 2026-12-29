@@ -8,7 +8,14 @@ versions follow [Semantic Versioning](https://semver.org).
 The first release of OneAgento, the successor of the Python AgentO, rebuilt for Node.js. The command, `agento.yaml` and the
 `.agento` folder keep their names.
 
-### New since 1.0.0-rc.2
+### Since 1.0.0-rc.3
+
+- **Security:** with the `personal` profile and `server.host: 0.0.0.0`, a malicious website in a browser on the computer of the
+  agent could act as you, unless `server.allowed_hosts` was set. Such requests now have to sign in. Agents that listen only on
+  their own computer, the default, were not affected.
+- "Use the web app" says how to open it on your phone at home.
+
+### New in 1.0.0-rc.3
 
 - `agento setup` gets you started: it asks where your models come from, takes your key without showing it, lists the models
   (free ones first), and tries the one you choose. Nothing is saved before it has answered. Then it offers the web app and

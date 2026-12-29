@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 import Fastify from 'fastify';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
-import { httpContext, isLoopback } from '@oneagento/auth';
+import { hostName, httpContext, isLoopback, isLoopbackName } from '@oneagento/auth';
 import type { AuthService } from '@oneagento/auth';
 import { addressList, plainAddress } from '@oneagento/config';
 import type { ConfigService } from '@oneagento/config';
@@ -163,8 +163,6 @@ export interface HttpServerOptions {
   surface?: 'operator' | 'public';
 }
 
-const LOOPBACK_NAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
-
 /** Answers that are data, not pages: nothing may run, load or frame them. Pages and media set their own. */
 const SECURITY_HEADERS: Record<string, string> = {
   'x-content-type-options': 'nosniff',
@@ -172,13 +170,6 @@ const SECURITY_HEADERS: Record<string, string> = {
   'content-security-policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
   'referrer-policy': 'no-referrer',
 };
-
-function hostName(header: string | undefined): string {
-  if (!header) return '';
-  const h = header.trim().toLowerCase();
-  if (h.startsWith('[')) return h.slice(0, h.indexOf(']') + 1);
-  return h.split(':')[0] ?? '';
-}
 
 function zodErrors(error: z.ZodError): NonNullable<Problem['errors']> {
   return error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
@@ -266,7 +257,7 @@ export class HttpServer implements ManagedService {
   hostAllowed(host: string | undefined): boolean {
     const extra = this.opts.config.get<string[]>('server.allowed_hosts').map((h) => h.toLowerCase());
     const name = hostName(host);
-    if (LOOPBACK_NAMES.has(name) || extra.includes(name) || extra.includes('*')) return true;
+    if (isLoopbackName(host) || extra.includes(name) || extra.includes('*')) return true;
     // The public listener is what a tunnel exposes: the addresses the instance gives out as its own are its names.
     if (this.isPublic && this.opts.publicHosts?.().includes(name)) return true;
     // Bound beyond loopback with no list: the operator has not said which names are theirs, so any is accepted.

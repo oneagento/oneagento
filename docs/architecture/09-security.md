@@ -95,6 +95,7 @@ from the SecretStore), link codes). `SecretStore` chain per §03 §6. Token form
   before sign-in: a foreign Host answers 421, a foreign Origin 403 (WebSocket upgrades too).
   The `local` authenticator never trusts a request carrying another web origin's `Origin`
   (a page the server did not serve), even one CORS allows; it must sign in (P8-04).
+  Nor one whose Host is not a loopback name: a website can point its own name at 127.0.0.1.
 - Client address: the socket peer, unless it is in `server.trusted_proxies` (CIDRs, default
   empty); then X-Forwarded-For is read right to left past trusted hops. Per-address limits,
   visitor minting, P2P/DCR limits and the access log use it. 429s carry `Retry-After`.

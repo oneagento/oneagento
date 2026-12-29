@@ -46,8 +46,26 @@ that site something about your conversation.
 
 ## Reach it from another device
 
-The app is served where the API is, so the same rules apply: read [Run it on a server](server.md) before you open the agent to
-a network. The [public listener](server.md) for tunnels never serves the web app.
+By default only the computer of the agent can open the app. To use it from your phone at home, give the agent the network
+address of its computer (here `192.168.1.20`) and restart it:
+
+```yaml [agento.yaml]
+server:
+  host: 0.0.0.0
+  allowed_hosts: ["192.168.1.20"]
+```
+
+Then open `http://192.168.1.20:14014/ui/` on the phone and enter a code from `agento pair`. If it does not open, the firewall
+of the computer may be blocking incoming connections for `node`.
+
+- **Do this only in a network you trust.** It is plain HTTP: others in the same network could read along. For anything else put
+  HTTPS in front, see [Run it on a server](server.md).
+- **No notifications there.** Browsers allow them only over HTTPS, or on the computer itself.
+- **The address can change.** Give the computer a fixed one in your router, or change both places.
+- `agento doctor` then warns that requests from the computer itself are still trusted without a sign-in. That is fine as long
+  as no tunnel or proxy runs on it.
+
+The [public listener](server.md) for tunnels never serves the web app.
 
 ## Host the pages on a site of your own
 
