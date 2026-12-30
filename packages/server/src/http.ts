@@ -389,6 +389,10 @@ export class HttpServer implements ManagedService {
     router.module = undefined;
     this.routes = this.isPublic ? router.routes.filter((r) => r.surface === 'public') : router.routes;
 
+    // A text file is a file too; elsewhere (webhooks) text stays text.
+    const uploads = new Set(router.routes.filter((r) => r.consumes === 'application/octet-stream').map((r) => r.path));
+    app.removeContentTypeParser('text/plain');
+    app.addContentTypeParser('text/plain', { parseAs: 'buffer' }, (req, body, done) => done(null, uploads.has(req.routeOptions.url ?? '') ? body : body.toString()));
     for (const def of router.routes) {
       if (this.isPublic && def.surface !== 'public') continue;
       app.route({

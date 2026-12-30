@@ -31,8 +31,9 @@ export interface ChannelHostDeps {
   identify(platformRef: string): Promise<Identification>;
   /** The instance owner, speaking from this platform identity with this role. */
   owner(platformRef: string, role: string): Principal;
-  send(envelope: InboundEnvelope): Promise<{ sessionId: string }>;
-  open(principal: Principal, opts: { title?: string; surface?: string }): Promise<Session>;
+  /** `title`: give the conversation a title from this message if it has none. */
+  send(envelope: InboundEnvelope, opts: { title: boolean }): Promise<{ sessionId: string }>;
+  open(principal: Principal, opts: { surface?: string }): Promise<Session>;
   cancel(sessionId: string): Promise<boolean>;
   store: {
     bindSession(surface: string, ownerUserId: string, key: string, sessionId: string): Promise<void>;
@@ -172,7 +173,7 @@ export class ChannelHost {
     return this.deps.settings().sessionScope === 'per_chat' ? m.chatId : `${m.chatId}:${m.senderId}`;
   }
 
-  private control(principal: Principal, target: DeliveryTarget, key: string, title?: string): ChatControl {
+  private control(principal: Principal, target: DeliveryTarget, key: string): ChatControl {
     const bind = async (sessionId: string) => {
       this.track(principal.userId, key, sessionId, target);
       await this.deps.store.bindSession(this.type, principal.userId, key, sessionId);
@@ -183,7 +184,7 @@ export class ChannelHost {
         return s && s.state !== 'closed' ? s.id : undefined;
       },
       startNew: async () => {
-        const session = await this.deps.open(principal, { surface: this.type, ...(title ? { title } : {}) });
+        const session = await this.deps.open(principal, { surface: this.type });
         await bind(session.id);
         return session.id;
       },
@@ -215,7 +216,7 @@ export class ChannelHost {
     const text = m.text.trim();
     const parsed = parseCommand(text);
     const command = parsed ? this.router.find(parsed.name) : undefined;
-    const chat = this.control(principal, target, key, titleOf(text));
+    const chat = this.control(principal, target, key);
     if (parsed && command) {
       let reply: string;
       try {
@@ -241,7 +242,7 @@ export class ChannelHost {
       await this.deps.send({
         surface: this.type, principal, target: { sessionId, platformRef: m.senderId }, content, idempotencyKey: `${this.type}:${m.updateId}`,
         ...(m.isGroup && m.senderName ? { author: { kind: 'human' as const, displayName: m.senderName.slice(0, 100) } } : {}),
-      });
+      }, { title: true });
     } catch (err) {
       this.deps.logger.warn(`a ${this.type} message could not be delivered`, { chat: m.chatId, error: describeError(err) });
       await this.say(target, { kind: 'error', text: describeError(err) });
@@ -382,12 +383,6 @@ export class ChannelHost {
     if (this.sentFiles.size > 1000) this.sentFiles.delete(this.sentFiles.values().next().value as string);
     await this.say(target, { ...intent, filename: item.filename, mime: item.mime, media: item.kind });
   }
-}
-
-function titleOf(text: string): string | undefined {
-  const t = text.replace(/\s+/g, ' ').trim();
-  if (!t || t.startsWith('/')) return undefined;
-  return t.length > 80 ? `${t.slice(0, 79)}…` : t;
 }
 
 function mb(bytes: number): string {

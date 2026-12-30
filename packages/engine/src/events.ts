@@ -186,11 +186,12 @@ export class EventSink {
     return stored;
   }
 
-  /** Stores a message and its `message.saved` event together, then publishes the event. */
-  async saveMessage(input: NewMessage): Promise<Message> {
+  /** Stores a message and its `message.saved` event together, then publishes the event. `alongside` is stored with them or not at all. */
+  async saveMessage(input: NewMessage, alongside?: (tx: ConversationStore, message: Message) => Promise<void>): Promise<Message> {
     const { message, event } = await this.store.transaction(async (tx) => {
       const message = await tx.appendMessage(this.cleanMessage(input));
       const event = await tx.appendEvent(this.stamped({ sessionId: message.sessionId, type: 'message.saved', payload: { message }, turnId: message.turnId }));
+      await alongside?.(tx, message);
       return { message, event };
     });
     this.bus.publish(event as EngineEvent);

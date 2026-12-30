@@ -163,12 +163,27 @@ export class JobQueue {
     return (await q.orderBy('run_at').orderBy('id').execute()).map((r) => toJob<P>(r));
   }
 
+  /** Deletes jobs whose key begins like this, whatever their state. */
+  async removeKeys(prefix: string): Promise<number> {
+    const r = await this.db.deleteFrom('jobs').where(sql<boolean>`key like ${likePrefix(prefix)} escape '!'`).executeTakeFirst();
+    return Number(r.numDeletedRows);
+  }
+
+  /** Deletes jobs of kinds that begin like this and are none of `keep`, queued before the cutoff. */
+  async dropKinds(prefix: string, keep: readonly string[], olderThan: number): Promise<number> {
+    let q = this.db.deleteFrom('jobs').where(sql<boolean>`kind like ${likePrefix(prefix)} escape '!'`).where('created_at', '<', olderThan);
+    if (keep.length) q = q.where('kind', 'not in', [...keep]);
+    return Number((await q.executeTakeFirst()).numDeletedRows);
+  }
+
   /** Deletes finished jobs older than the cutoff. Returns how many were removed. */
   async prune(olderThan: number): Promise<number> {
     const r = await this.db.deleteFrom('jobs').where('status', 'in', ['done', 'dead', 'cancelled']).where('updated_at', '<', olderThan).executeTakeFirst();
     return Number(r.numDeletedRows);
   }
 }
+
+const likePrefix = (prefix: string): string => `${prefix.replace(/[!%_]/g, '!$&')}%`;
 
 function toJob<P>(row: { id: string; kind: string; key: string | null; payload: string; run_at: number; status: JobStatus; attempts: number; max_attempts: number; last_error: string | null }): Job<P> {
   return {

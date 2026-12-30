@@ -6,7 +6,7 @@ import type { ApprovalGate, ApprovalRequest } from './pipeline.ts';
 export type ApprovalDecision = 'approve_once' | 'approve_session' | 'deny';
 
 export class ApprovalError extends Error {
-  readonly code: 'not_found' | 'forbidden' | 'already_resolved' | 'not_connected';
+  readonly code: 'not_found' | 'forbidden' | 'already_resolved' | 'not_connected' | 'refused' | 'unavailable';
   constructor(code: ApprovalError['code'], message: string) {
     super(message);
     this.name = 'ApprovalError';
@@ -26,6 +26,8 @@ export interface ApprovalDeps {
   submit(sessionId: string, command: { t: 'approval_resolved'; approvalId: string; decision: ApprovalDecision | 'expired'; by?: string; note?: string }): Promise<void>;
   /** Tokens the page sent along with the answer, for the approved call (`PageSecrets.keep`). */
   keepSecrets?(approvalId: string, userId: string, values: Record<string, string>): void;
+  /** What may be kept of the words somebody denied with: they go to the model like a message. Throws `ApprovalError` when none of it. */
+  checkNote?(note: string, call: PendingCall, by: Principal): Promise<string>;
   /** Whether the person of this call has connected the account it needs by now. */
   connected?(call: PendingCall): Promise<boolean>;
   /** How long a request waits before it expires. Unset = never. */
@@ -93,8 +95,9 @@ export class ApprovalService implements ApprovalGate {
     if (call.status !== 'waiting') throw new ApprovalError('already_resolved', 'this approval request was already answered');
     const connect = decision === 'deny' ? undefined : (await this.asItIs(call)).account?.connect;
     if (connect !== undefined) throw new ApprovalError('not_connected', `connect your ${connect} account first; that also allows this step`);
+    const said = note && decision === 'deny' ? ((await this.deps.checkNote?.(note, call, by)) ?? note) : undefined;
     if (secrets && decision !== 'deny') this.deps.keepSecrets?.(approvalId, by.userId, secrets);
-    await this.deps.submit(call.sessionId, { t: 'approval_resolved', approvalId, decision, by: by.id, ...(note && decision === 'deny' ? { note } : {}) });
+    await this.deps.submit(call.sessionId, { t: 'approval_resolved', approvalId, decision, by: by.id, ...(said ? { note: said } : {}) });
   }
 
   /**

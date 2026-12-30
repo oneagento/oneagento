@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { hasScope } from '@oneagento/contracts';
 import type { Session } from '@oneagento/contracts';
 import { CONFIG } from '@oneagento/config';
-import { APPROVALS, CONTEXT, ENGINE, HUB, INGRESS } from '@oneagento/engine';
+import { APPROVALS, CONTEXT, ENGINE, HUB } from '@oneagento/engine';
 import { sessionTools } from '../routes/tools.ts';
 import { CONVERSATIONS, MEDIA, PENDING_CALLS } from '@oneagento/store';
 import { MEDIA_LINKS } from '../media.ts';
@@ -40,14 +40,11 @@ export function compatRoutes(state: CompatState): RouteModule {
       body: z.object({ channel_id: z.string().min(1).max(200), message: z.string().min(1), user_id: z.string().optional() }),
       handler: async ({ principal, body }) => {
         const actingAs = body.user_id && body.user_id !== principal.userId && hasScope(principal, 'sessions:all') ? { ...principal, userId: body.user_id } : principal;
-        let session = await store().boundSession(WEB_SURFACE, actingAs.userId, body.channel_id);
-        if (!session || session.state === 'closed') {
-          const text = body.message.trim();
-          session = await translate(() => services.get(INGRESS).open(actingAs, { title: text.length > 80 ? `${text.slice(0, 79)}…` : text }));
-          await store().bindSession(WEB_SURFACE, actingAs.userId, body.channel_id, session.id);
-        }
-        const target = session;
-        const receipt = await translate(() => services.get(ENGINE).send({ surface: 'api', principal: actingAs, target: { sessionId: target.id }, content: [{ type: 'text', text: body.message }] }));
+        const session = await store().boundSession(WEB_SURFACE, actingAs.userId, body.channel_id);
+        const target = session && session.state !== 'closed' ? { sessionId: session.id } : {};
+        const receipt = await translate(() => services.get(ENGINE).send({ surface: 'api', principal: actingAs, target, content: [{ type: 'text', text: body.message }] }, {
+          start: { created: (made) => store().bindSession(WEB_SURFACE, actingAs.userId, body.channel_id, made.id) },
+        }));
         return { msg_id: receipt.messageId, session_id: receipt.sessionId };
       },
     });

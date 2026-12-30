@@ -185,6 +185,31 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `compaction.by_channel.<name>.tail_percent` | *number* | at once | Instead of compaction.tail_percent. |
 | `compaction.by_channel.<name>.instructions` | *string* | at once | Added to compaction.instructions. |
 
+### message_hooks
+
+| Setting | Default | Applies | What it does |
+|---|---|---|---|
+| `message_hooks` | `[]` | at once | Your own system sees messages: it can check them before they are stored or answered, or get a copy. While an entry has a mistake, messages are refused, so that none passes unchecked. |
+| `message_hooks[].name` | *string* | at once | Your name for it. |
+| `message_hooks[].when` | *choice* | at once | `before_store`: a message of a person, before anything of it is kept; the address allows, replaces or refuses it. `before_answer`: the agent's answer, before the person sees it; it then appears at once, not word by word. `after_store`: a copy of each message, as stored; nothing waits for it. |
+| `message_hooks[].url` | *string* | at once | Where the messages go: https, or an address on this computer. |
+| `message_hooks[].auth.mode` | *choice* | at once | `signature`: signs each request (Standard Webhooks). `header`: a fixed key. `basic`: an id and a secret (HTTP Basic). `oauth_client`: a short-lived token from a login server. `identity`: a token signed with this agent's own key, checked with its public key. `none`: only for this computer. |
+| `message_hooks[].auth.secret` | *string* | at once | signature: the shared secret; make one with `agento auth new-secret`. |
+| `message_hooks[].auth.previous_secret` | *string* | at once | signature: the secret before, while the receiver changes to the new one. Requests carry both signatures. |
+| `message_hooks[].auth.name` | *string* | at once | header: its name, e.g. X-Api-Key. |
+| `message_hooks[].auth.value` | *string* | at once | header: its value. |
+| `message_hooks[].auth.token_url` | *string* | at once | oauth_client: where the login server gives out tokens. |
+| `message_hooks[].auth.client_id` | *string* | at once | basic, oauth_client: the id this agent has there. |
+| `message_hooks[].auth.client_secret` | *string* | at once | basic, oauth_client: its secret. |
+| `message_hooks[].auth.client_auth` | `basic` | at once | oauth_client: send id and secret in the Authorization header (`basic`) or in the form (`post`). |
+| `message_hooks[].auth.scope` | *string* | at once | oauth_client: the scope to ask for. |
+| `message_hooks[].auth.audience` | *string* | at once | identity: who the token is for (default: the address called). oauth_client: sent along when the login server wants one. |
+| `message_hooks[].on_error` | *choice* | at once | before_store, before_answer, needed there: what happens while the address does not answer. `refuse`: nobody can chat. `allow`: messages pass unchecked. |
+| `message_hooks[].timeout_seconds` | *number* | at once | How long to wait for an answer. Default: 2 for a check, 10 for a copy. |
+| `message_hooks[].agents` | *list* | at once | Only for these agents. Default: all. |
+| `message_hooks[].messages` | *list* | at once | after_store: which messages. Default: [user, assistant]. `tool` adds what tools gave back, which can hold data of other systems. |
+| `message_hooks[].refused_text` | *string* | at once | before_answer: what the person sees instead of a refused answer. Default: "I cannot give this answer." |
+
 ## Tools
 
 ### tools

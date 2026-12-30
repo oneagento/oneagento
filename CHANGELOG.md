@@ -28,12 +28,18 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
   `@oneagento/client` puts the button on your own website. `auth.provider` uses a login server from `auth.providers`, for one account per agent too.
 - **Customers confirm their own steps:** a person with the new right `connections:own` is asked before a tool changes something with their own account, and
   only they can answer. The operator cannot do it for them any more, unless it is their own conversation.
+- **Your own system sees the messages:** `message_hooks` asks an address of yours before a message is stored or an answer is shown, and it allows,
+  changes or refuses it. Or it sends copies of each message, tried again for a day, and says when something was erased. For plugins there is the
+  registry `message-hook`. A refused message is HTTP 422, and 503 when it could not be checked. See "Let your own system see the messages".
 - **A sign-in that cannot be checked just now is 503 instead of 401** (WebSockets close with 1013), so pages keep a token that is still good.
 - **Security:** a wrong or expired credential no longer falls back to `local`. A program on the computer of the agent that sends a wrong
   token gets 401; before, it was the owner. The web app drops such a token by itself.
 - **Security:** credentials that arrive on public addresses are no longer looked up there.
 - **For plugins:** a guide, "Write a plugin". A login provider of your own (`auth-provider`). Tools can read a token the page sent along (`ctx.pageSecret`). A sign-in can answer `{ refused: true }` or "cannot tell". Public routes use
   `await identify()` instead of `caller`.
+- **Web app:** your message is shown as it was stored, for example without a pasted key. A message that is not accepted goes back into the box, with the reason.
+- **Fixed:** a plain text file (`text/plain`) could not be uploaded with its own type.
+- **Fixed:** a message that was refused (too many, or over the daily allowance) no longer leaves an empty conversation with its first words as the title.
 - **Fixed:** with two mistakes in one list of `agento.yaml` (agents, MCP servers, alert targets …), a correct entry next to them could be
   left out as well, and the message named the wrong one.
 

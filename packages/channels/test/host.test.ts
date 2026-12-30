@@ -65,7 +65,7 @@ function makeHost(watchers: ChannelWatcher[] = [], extra: Partial<ChannelHostDep
       sent.push(envelope);
       return { sessionId: envelope.target.sessionId ?? '' };
     },
-    open: (p, opts) => store.createSession({ ownerUserId: p.userId, agent: 'default', ...(opts.title ? { title: opts.title } : {}) }),
+    open: (p) => store.createSession({ ownerUserId: p.userId, agent: 'default' }),
     cancel: () => Promise.resolve(true),
     store,
     subscribeAll: (l) => bus.subscribeAll(l),

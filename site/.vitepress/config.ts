@@ -39,6 +39,7 @@ export default defineConfig({
           { text: 'Connect agents to each other', link: '/how-to/other-agents' },
           { text: 'Let people sign in', link: '/how-to/sign-in' },
           { text: 'Prove it is your agent', link: '/how-to/prove-identity' },
+          { text: 'Let your system see the messages', link: '/how-to/message-hooks' },
           { text: 'Write a plugin', link: '/how-to/plugins' },
           { text: 'Test your agent', link: '/how-to/evals' },
           { text: 'Run it on a server', link: '/how-to/server' },

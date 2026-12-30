@@ -127,6 +127,11 @@ export class MediaStore {
     return this.removeRows(await this.db.selectFrom('media').select(['id', 'blob_key']).where('session_id', '=', sessionId).execute());
   }
 
+  /** Deletes one file (bytes and row). */
+  async remove(id: string): Promise<boolean> {
+    return (await this.removeRows(await this.db.selectFrom('media').select(['id', 'blob_key']).where('id', '=', id).execute())) > 0;
+  }
+
   /** Erasure: every file a user stored or was sent. */
   async removeForUser(userId: string): Promise<number> {
     return this.removeRows(await this.db.selectFrom('media').select(['id', 'blob_key']).where('owner_user_id', '=', userId).execute());

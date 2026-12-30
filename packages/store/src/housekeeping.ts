@@ -6,11 +6,14 @@ import { registryKind } from '@oneagento/kernel';
  * Memory, the scheduler, the notifier and the heartbeat register one each; a plugin that
  * stores per-user data registers its own so erasure reaches it.
  */
+/** `retention`: the settings say so; somebody who keeps a copy on purpose need not follow. */
+export type EraseReason = 'request' | 'retention';
+
 export interface Housekeeper {
   /** Removes everything this feature keeps for a user. Returns how many records went. */
   eraseUser?(userId: string): Promise<number>;
   /** Removes what this feature keeps for one conversation. */
-  eraseSession?(sessionId: string): Promise<number>;
+  eraseSession?(sessionId: string, reason: EraseReason): Promise<number>;
   /** Retention: removes what is older than the settings allow. */
   sweep?(now: number, settings: RetentionSettings): Promise<number>;
 }

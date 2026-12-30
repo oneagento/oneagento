@@ -188,6 +188,26 @@ also a customer whose role has `connections:own`, and nobody else can answer for
 account: { service: 'air_tickets', title: 'Air Tickets' },
 ```
 
+## See messages on their way
+
+The three moments of [`message_hooks`](message-hooks.md) are open to plugins too, without an address in between:
+
+```js
+import { MESSAGE_HOOKS } from '@oneagento/engine';
+
+ctx.register(MESSAGE_HOOKS, 'house-rules', {
+  // A person's message, before anything of it is kept. Return nothing to let it pass.
+  beforeStore: async (m) => (/\d{7,}/.test(m.text) ? { action: 'replace', text: m.text.replace(/\d{7,}/g, '[removed]') } : undefined),
+  // An answer, before the person sees it.
+  beforeAnswer: async (m) => (m.text.includes('guarantee') ? { action: 'refuse' } : undefined),
+  refusedText: 'I cannot promise that.',
+  // A copy. It is tried again for a day while this throws, so the same message can come twice.
+  afterStore: async (m) => records.add(m.id, m.sessionId, m.from, m.text),
+});
+```
+
+A check that throws, or takes longer than `timeoutMs` (30 seconds), lets nothing pass. `onError: 'allow'` changes that. Do not log what you see.
+
 ## Other things a plugin can add
 
 `ctx.register({ kind }, name, value)` works the same way for every kind of extension. The plugins of OneAgento are the examples to read,

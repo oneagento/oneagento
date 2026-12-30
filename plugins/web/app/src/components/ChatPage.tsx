@@ -141,6 +141,8 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   /** Messages sent while the agent was answering, oldest first. */
   const waitingRef = useRef<{ id: string; text: string }[]>([]);
+  /** What this tab sent last with nothing else going on, until the server has stored it. */
+  const sentRef = useRef<{ id: string; text: string } | null>(null);
   const historyLoadedRef = useRef<string | null>(null);
   const currentSessionRef = useRef<string | null>(null);
   // This tab's own channel; a session is resumed onto it via ?resume=.
@@ -347,6 +349,10 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
         case "message_saved": {
           const i = waitingRef.current.findIndex(w => w.text === p.content);
           if (i !== -1) beginWaiting(i);
+          // Shown as it was stored: a pasted key, or what the owner's own check changed, is gone from it.
+          const sent = sentRef.current;
+          sentRef.current = null;
+          if (sent && i === -1 && typeof p.content === "string" && p.content !== sent.text) setMessages(prev => prev.map(m => m.id === sent.id ? { ...m, content: p.content as string } : m));
           return;
         }
         case "session_state":
@@ -389,6 +395,19 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
       if (ev.type === "error" && !ev.event_id && waitingRef.current.length) {
         const refused = waitingRef.current.pop() as { id: string; text: string };
         setMessages(prev => prev.filter(m => m.id !== refused.id));
+        setInputMessage(prev => prev || refused.text);
+        setNotice(ev.content || "That message was not accepted.");
+        return;
+      }
+
+      if (ev.type === "error" && !ev.event_id && sentRef.current) {
+        const refused = sentRef.current;
+        const answerId = streamingMsgIdRef.current;
+        sentRef.current = null;
+        streamingMsgIdRef.current = null;
+        setIsStreaming(false);
+        setIsBackendProcessing(false);
+        setMessages(prev => prev.filter(m => m.id !== refused.id && m.id !== answerId));
         setInputMessage(prev => prev || refused.text);
         setNotice(ev.content || "That message was not accepted.");
         return;
@@ -494,6 +513,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
   const resetSessionView = () => {
     setMessages([]);
     waitingRef.current = [];
+    sentRef.current = null;
     setStopping(false);
     setPendingApprovals([]);
     setToolWarnings([]);
@@ -599,6 +619,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
     }
     const agentMsgId = (Date.now() + 1).toString();
     streamingMsgIdRef.current = agentMsgId;
+    sentRef.current = { id: userMsg.id, text };
     setMessages(prev => [...prev, userMsg, { id: agentMsgId, role: "agent", content: "", toolCalls: [], isStreaming: true }]);
     setInputMessage("");
     setIsStreaming(true);

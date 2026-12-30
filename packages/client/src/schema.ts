@@ -3144,6 +3144,8 @@ export interface components {
                 };
                 stopped?: boolean;
                 /** @enum {string} */
+                hook?: "replaced" | "refused";
+                /** @enum {string} */
                 trust?: "trusted" | "untrusted";
                 channelId?: string;
                 turnContext?: string;

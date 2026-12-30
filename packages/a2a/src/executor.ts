@@ -17,7 +17,7 @@ export const A2A_SURFACE = 'a2a';
 export const PRINCIPAL_KEY = 'agento.principal';
 
 /** Refusals that mean "this agent will not do it", not "it went wrong" (ADR 0018 §6). */
-const REFUSALS = new Set<IngressError['code']>(['forbidden', 'rate_limited', 'budget_exceeded', 'busy']);
+const REFUSALS = new Set<IngressError['code']>(['forbidden', 'rate_limited', 'budget_exceeded', 'busy', 'refused', 'unavailable']);
 
 const textPart = (text: string): Part => ({ content: { $case: 'text', value: text }, metadata: undefined, filename: '', mediaType: 'text/plain' });
 

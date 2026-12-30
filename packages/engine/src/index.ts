@@ -9,6 +9,7 @@ export * from './hub.ts';
 export * from './ingress.ts';
 export * from './pasted-keys.ts';
 export * from './page-secrets.ts';
+export * from './message-hooks.ts';
 export * from './feature.ts';
 export * from './exposure.ts';
 export * from './prompt.ts';

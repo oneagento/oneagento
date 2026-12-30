@@ -57,7 +57,7 @@ export const P2P_PROMPT = [
 /** D18: what a peer is told when a turn fails; never the internal error. */
 export const FAILED_TEXT = 'The agent could not answer this time.';
 /** Ingress refusals worth passing on as they are (they are written for callers). */
-const REFUSALS = new Set<IngressError['code']>(['forbidden', 'rate_limited', 'budget_exceeded', 'busy']);
+const REFUSALS = new Set<IngressError['code']>(['forbidden', 'rate_limited', 'budget_exceeded', 'busy', 'refused', 'unavailable']);
 
 interface State {
   closed: boolean;

@@ -310,7 +310,7 @@ class Connection {
               target: { ...(frame.sessionId ? { sessionId: frame.sessionId } : {}), ...(frame.agent ? { agent: frame.agent } : {}) },
               content: frame.content ?? [{ type: 'text', text: frame.text }],
               idempotencyKey: frame.idempotencyKey,
-            }, services.get(PAGE_SECRETS).pick(frame.headers ?? {})),
+            }, { secrets: services.get(PAGE_SECRETS).pick(frame.headers ?? {}) }),
           );
           ack({ ...receipt });
           // Whoever sends to a conversation follows it.

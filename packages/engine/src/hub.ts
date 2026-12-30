@@ -12,6 +12,8 @@ import { coreSet, describeLoad, exposeTools } from './exposure.ts';
 import type { DeferredSettings, LoadRequest } from './exposure.ts';
 import { INTERRUPTED, STOPPED_KIND, modelFor, runTurn, shorten, stoppedNote } from './loop.ts';
 import type { TurnDeps, TurnOutcome } from './loop.ts';
+import { forHooks, hookUser } from './message-hooks.ts';
+import type { MessageHooks } from './message-hooks.ts';
 import type { PageSecrets } from './page-secrets.ts';
 import type { ToolPipeline } from './pipeline.ts';
 import { computeToolView } from './tools.ts';
@@ -26,6 +28,7 @@ export interface HubDeps {
   pipeline: ToolPipeline;
   approvals: ApprovalService;
   pageSecrets?: PageSecrets;
+  hooks?: MessageHooks;
   agents: AgentCatalog;
   clock: Clock;
   logger: Logger;
@@ -314,8 +317,8 @@ class SessionActor {
   }
 
   private turnDeps(): TurnDeps {
-    const { llm, store, events, registry, pipeline, pending, clock, logger, capabilities, abilities, timezone, onInstruction, promptSections, context, recall, tracer } = this.deps;
-    return { llm, store, events, registry, pipeline, pending, clock, logger, capabilities, abilities, timezone, onInstruction, promptSections, context, recall, tracer, stages: () => this.stages(), inject: this.inject };
+    const { llm, store, events, registry, pipeline, pending, clock, logger, capabilities, abilities, timezone, onInstruction, promptSections, context, recall, tracer, hooks } = this.deps;
+    return { llm, store, events, registry, pipeline, pending, clock, logger, capabilities, abilities, timezone, onInstruction, promptSections, context, recall, tracer, hooks, stages: () => this.stages(), inject: this.inject };
   }
 
   private readonly pageSecret = (name: string): string | undefined => this.secrets?.[name.toLowerCase()];
@@ -436,6 +439,12 @@ class SessionActor {
   private async resume(session: Session, callId: string, outcome: { status: 'ok' | 'error'; content: ContentPart[] }): Promise<boolean> {
     const updated = await this.deps.store.resolveToolResult(session.id, callId, outcome);
     if (!updated) return false;
+    const { hooks } = this.deps;
+    if (hooks && forHooks(session.kind)) {
+      const { principal } = (await this.deps.pending.byCall(session.id, callId)) ?? { principal: systemPrincipal(session) };
+      await hooks.queue(this.deps.store, updated, { agent: session.agent, ...(session.surface ? { surface: session.surface } : {}), user: hookUser(principal), resolved: callId });
+      hooks.kick();
+    }
     const part = updated.parts.find((p) => p.type === 'tool_result' && p.callId === callId);
     await this.deps.events.emit({
       sessionId: session.id, type: 'tool.resumed', turnId: updated.turnId,

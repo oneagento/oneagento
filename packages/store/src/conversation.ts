@@ -3,6 +3,7 @@ import { EPHEMERAL_EVENTS, EVENT_VERSION, Message, Session, SessionCommand, newI
 import type { ContentPart, EngineEvent, EventPayload, EventType, LedgerEntry, SessionKind, SessionState, TrustLevel, TurnStatus, Usage, ToolSelector } from '@oneagento/contracts';
 import { dialectOf } from './driver.ts';
 import type { Db } from './driver.ts';
+import { JobQueue } from './jobs.ts';
 import { ftsWords, pgTsQuery } from './vectors.ts';
 import type { MessagesTable, SessionsTable } from './schema.ts';
 
@@ -118,6 +119,11 @@ export class ConversationStore {
   transaction<T>(fn: (store: ConversationStore) => Promise<T>): Promise<T> {
     if (this.db.isTransaction) return fn(this);
     return this.db.transaction().execute((trx) => fn(new ConversationStore(trx, this.now)));
+  }
+
+  /** The job queue of the same database. Inside a transaction, jobs are queued with it or not at all. */
+  jobs(): JobQueue {
+    return new JobQueue(this.db, { now: this.now });
   }
 
   // ── sessions ──────────────────────────────────────────────────────────────
@@ -352,6 +358,14 @@ export class ConversationStore {
   // ── messages ──────────────────────────────────────────────────────────────
 
   /** Stores a message at the next sequence number. Rejects messages that break role rules. */
+  /** Whether a message of this user's conversations names the file. */
+  async usesMedia(ownerUserId: string, mediaId: string): Promise<boolean> {
+    const row = await this.db
+      .selectFrom('messages').innerJoin('sessions', 'sessions.id', 'messages.session_id').select('messages.id')
+      .where('sessions.owner_user_id', '=', ownerUserId).where(sql<boolean>`messages.parts like ${`%"${mediaId}"%`}`).limit(1).executeTakeFirst();
+    return row !== undefined;
+  }
+
   async appendMessage(input: NewMessage): Promise<Message> {
     const now = this.now();
     return this.transaction(async (tx) => {

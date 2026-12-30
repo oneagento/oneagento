@@ -42,6 +42,7 @@ part that would be open in a dangerous way does not start, and says why. To run 
 
 ## What this does not do
 
+- It does not know the rules of your company. Your own system can [check messages and answers](../how-to/message-hooks.md).
 - It does not make a model truthful. Test your agent, and keep a person in the loop where it matters.
 - What you send to a model provider is subject to that provider's terms. Use a local model for things that must not leave.
 - An approval is only as good as the look you give it.

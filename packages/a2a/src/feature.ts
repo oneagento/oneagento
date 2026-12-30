@@ -1,11 +1,12 @@
+import { Role } from '@a2a-js/sdk';
 import { DefaultRequestHandler } from '@a2a-js/sdk/server';
-import type { A2ARequestHandler } from '@a2a-js/sdk/server';
+import type { A2ARequestHandler, TaskStore } from '@a2a-js/sdk/server';
 import { DatabaseTaskStore } from '@a2a-js/sdk/server/database';
 import { CLOCK, CONFIG, SECRETS } from '@oneagento/config';
 import type { Feature } from '@oneagento/config';
 import { POSTURE_RULES, postureBlocking, rolesOf } from '@oneagento/auth';
 import type { PostureRule } from '@oneagento/auth';
-import { ABILITIES, EVENT_BUS, TOOLS } from '@oneagento/engine';
+import { ABILITIES, EVENT_BUS, MESSAGE_CHECKS, TOOLS } from '@oneagento/engine';
 import { sharedLimiter, token } from '@oneagento/kernel';
 import { IDENTITY } from '@oneagento/network';
 import { HTTP_ROUTES, PUBLIC_ADDRESSES } from '@oneagento/server';
@@ -23,6 +24,18 @@ import { TokenSigner, tokenKeyPath } from './tokens.ts';
 
 /** The A2A request handler: one per instance, so running tasks can be cancelled or followed. */
 export const A2A_HANDLER = token<A2ARequestHandler>('a2a-handler');
+
+/**
+ * Tasks as the protocol library keeps them, which is before the agent sees them. While messages are
+ * checked first (message_hooks), what callers wrote is left out: a refused message would stay here.
+ */
+export function withoutUnchecked(store: TaskStore, checked: () => boolean): TaskStore {
+  return {
+    save: (task, context) => store.save(checked() ? { ...task, history: (task.history ?? []).filter((m) => m.role !== Role.ROLE_USER) } : task, context),
+    load: (id, context) => store.load(id, context),
+    list: (params, context) => store.list(params, context),
+  };
+}
 
 /** SEC-V25 (ADR 0018 §9): risks an A2A setup can add. auto_approve is an error (SEC-V03): not honoured unless accepted. */
 export const a2aPosture: PostureRule = ({ config }) => {
@@ -56,7 +69,7 @@ export function a2aFeature(options: { version: string; baseDir: string }): Featu
         const s = ctx.services;
         s.provide(A2A_HANDLER, (c) =>
           // Tasks are stored with the caller as owner (a2a_tasks, migration 0021).
-          new DefaultRequestHandler(currentCard(c, options.version), new DatabaseTaskStore(c.get(DB) as never, { tableName: 'a2a_tasks' }), new AgentoExecutor(c, ctx.logger)),
+          new DefaultRequestHandler(currentCard(c, options.version), withoutUnchecked(new DatabaseTaskStore(c.get(DB) as never, { tableName: 'a2a_tasks' }), () => c.get(MESSAGE_CHECKS).checks('before_store')), new AgentoExecutor(c, ctx.logger)),
         );
         s.provide(A2A_CLIENTS, (c) => new A2aClientStore(c.get(DB), () => c.get(CLOCK).now(), () => c.tryGet(CREDENTIALS)));
         // The token key is made the first time a token is minted or checked.

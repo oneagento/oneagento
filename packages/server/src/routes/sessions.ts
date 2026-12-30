@@ -19,9 +19,9 @@ import { Session } from '@oneagento/contracts';
 const INGRESS_STATUS: Record<IngressError['code'], [number, string]> = {
   forbidden: [403, 'Forbidden'], not_found: [404, 'Not Found'], closed: [409, 'Conflict'], invalid: [400, 'Bad Request'], rate_limited: [429, 'Too Many Requests'],
   budget_exceeded: [429, 'Too Many Requests'],
-  busy: [429, 'Too Many Requests'],
+  busy: [429, 'Too Many Requests'], refused: [422, 'Unprocessable Content'], unavailable: [503, 'Service Unavailable'],
 };
-const APPROVAL_STATUS: Record<ApprovalError['code'], [number, string]> = { not_found: [404, 'Not Found'], forbidden: [403, 'Forbidden'], already_resolved: [409, 'Conflict'], not_connected: [409, 'Conflict'] };
+const APPROVAL_STATUS: Record<ApprovalError['code'], [number, string]> = { not_found: [404, 'Not Found'], forbidden: [403, 'Forbidden'], already_resolved: [409, 'Conflict'], not_connected: [409, 'Conflict'], refused: [422, 'Unprocessable Content'], unavailable: [503, 'Service Unavailable'] };
 
 /** Turns engine refusals into HTTP answers. */
 export async function translate<T>(run: () => Promise<T>): Promise<T> {
@@ -79,8 +79,8 @@ export const sessionRoutes: RouteModule = (router, services) => {
       idempotencyKey: body.idempotencyKey ?? (typeof header === 'string' ? header : undefined),
     };
     const secrets = services.get(PAGE_SECRETS).pick(ctx.req.headers);
-    if (body.wait) return translate(() => services.get(ENGINE).ask(envelope, undefined, secrets));
-    const receipt = await translate(() => services.get(ENGINE).send(envelope, secrets));
+    if (body.wait) return translate(() => services.get(ENGINE).ask(envelope, undefined, { secrets }));
+    const receipt = await translate(() => services.get(ENGINE).send(envelope, { secrets }));
     void ctx.reply.status(202);
     return receipt;
   };

@@ -68,7 +68,8 @@ export function buildMcpServer(services: ServiceContainer, principal: Principal,
     | { method: 'notifications/progress'; params: { progressToken: string | number; progress: number; message: string } };
   type Extra = { signal: AbortSignal; _meta?: { progressToken?: string | number }; sendNotification: (n: Notification) => Promise<void> };
 
-  const ask = async (sessionId: string, message: string, opts: { progress: Progress; extra: Extra; agentName?: string; oneOff?: boolean }): Promise<Reply> => {
+  /** Without `sessionId`: a conversation for this one task; `started` is told which. */
+  const ask = async (sessionId: string | undefined, message: string, opts: { progress: Progress; extra: Extra; agentName?: string; started?: (id: string) => void }): Promise<Reply> => {
     // Log messages as Python sent them; a caller that asked with a progressToken also gets
     // spec progress notifications, counting up per step since the total is unknown.
     const token = opts.extra._meta?.progressToken;
@@ -86,18 +87,18 @@ export function buildMcpServer(services: ServiceContainer, principal: Principal,
       else if (e.type === 'approval.requested') notify(`[approval_needed] ${e.payload.tool}`);
     };
     const envelope = {
-      surface: MCP_SURFACE, principal, target: { sessionId }, content: [{ type: 'text', text: message }],
+      surface: MCP_SURFACE, principal, target: sessionId ? { sessionId } : {}, content: [{ type: 'text', text: message }],
       ...(opts.agentName ? { author: { kind: 'agent', displayName: opts.agentName } } : {}),
     };
     const timeoutMs = settings().reply_timeout_ms;
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<never>((_r, reject) => {
       // The turn keeps running; only this wait ends.
-      const next = opts.oneOff ? 'a one-off task has no session to ask again in, so pass a session_id for long tasks' : 'ask again with the same session_id';
+      const next = !sessionId ? 'a one-off task has no session to ask again in, so pass a session_id for long tasks' : 'ask again with the same session_id';
       timer = setTimeout(() => reject(new McpToolError(`timed out after ${waitText(timeoutMs)} waiting for a reply; the agent is still working — ${next}`)), timeoutMs);
     });
     try {
-      return await Promise.race([services.get(ENGINE).ask(envelope, onEvent), timeout]);
+      return await Promise.race([services.get(ENGINE).ask(envelope, onEvent, { start: { created: (s) => opts.started?.(s.id) } }), timeout]);
     } finally {
       clearTimeout(timer);
     }
@@ -126,11 +127,11 @@ export function buildMcpServer(services: ServiceContainer, principal: Principal,
     },
     async ({ task, session_id, progress }, extra) => {
       const p = progressOf(progress);
-      let oneShot: Session | undefined;
+      let oneShot: string | undefined;
       try {
         if (p !== 'none') await extra.sendNotification({ method: 'notifications/message', params: { level: 'info', data: `Starting orchestration (progress=${p})...` } });
-        const session = session_id ? await ensure(session_id) : (oneShot = await services.get(INGRESS).open(principal, { title: task.slice(0, 80), surface: MCP_SURFACE }));
-        return text(replyText(await ask(session.id, task, { progress: p, extra, oneOff: !session_id })));
+        const id = session_id ? (await ensure(session_id)).id : undefined;
+        return text(replyText(await ask(id, task, { progress: p, extra, started: (made) => { oneShot = made; } })));
       } catch (err) {
         // Python's `Error: …` text, now marked as an MCP error like every other tool's (D-MCP-ERR, spec 14 D11).
         return { ...text(`Error: ${err instanceof Error ? err.message : String(err)}`), isError: true };
@@ -138,7 +139,7 @@ export function buildMcpServer(services: ServiceContainer, principal: Principal,
         // Closed once its turn is over: a wait that timed out must not cut off the work still running (spec 14 D11).
         if (oneShot) {
           const hub = services.get(HUB);
-          const id = oneShot.id;
+          const id = oneShot;
           const close = () => hub.submit(id, { t: 'close', reason: 'one-off MCP task finished' }).catch(() => undefined);
           if (hub.isBusy(id)) void hub.idle(id).then(close);
           else await close();

@@ -41,6 +41,8 @@ interface Principal {
   the page sends with the message, kept in memory only); each person and conversation has a connection of its own (ADR 0047).
 - **People connect their own accounts** (`oauth` with `per: user`): the key lands only with the person who began, is encrypted per person and
   service, and is used for calls of that person only. Steps with somebody's own account are confirmed by that person alone (ADR 0048).
+- **A company can check messages** (`message_hooks`): before anything of a message is kept, and before anything of an answer is shown. A check that
+  does not work refuses or allows as the operator chose; a mistake in the setting refuses. The agent cannot change it (ADR 0049).
 
 ## 2. Scopes
 

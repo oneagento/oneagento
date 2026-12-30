@@ -53,7 +53,7 @@ async function withInstance<T>(yaml: string, start: boolean, use: (app: App) => 
 const TOPICS: [title: string, sections: string[]][] = [
   ['The file itself', ['apiVersion', 'kind', 'include', 'profile', 'plugins', 'locks', 'runtime_overlay']],
   ['Models', ['providers', 'models', 'positions', 'llm']],
-  ['Agents and conversations', ['agents', 'sub_agents', 'engine', 'compaction']],
+  ['Agents and conversations', ['agents', 'sub_agents', 'engine', 'compaction', 'message_hooks']],
   ['Tools', ['tools', 'workspace', 'file_ops_tools', 'command_tools', 'send_file_tool', 'egress', 'skills', 'mcp']],
   ['Memory and knowledge', ['memory', 'knowledge']],
   ['Who may use it', ['auth', 'identity', 'pairing', 'security']],

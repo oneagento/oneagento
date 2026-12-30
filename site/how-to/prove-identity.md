@@ -1,7 +1,8 @@
 # Prove to other systems that it is your agent
 
 When your agent calls another program, that program needs to know that the call really comes from your agent. Every such address
-in the settings takes the same `auth` block. Today that is the alert `webhook` and the [user service](sign-in.md#ask-your-user-service) that knows your users.
+in the settings takes the same `auth` block. Today that is the alert `webhook`, the [user service](sign-in.md#ask-your-user-service) that knows your users, and the system that
+[sees the messages](message-hooks.md).
 
 | `mode` | What the other side gets | Good for |
 |---|---|---|

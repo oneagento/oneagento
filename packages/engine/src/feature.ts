@@ -2,10 +2,10 @@ import { isAbsolute, resolve } from 'node:path';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { AUTH, AUTH_SERVICES, isOwnToken } from '@oneagento/auth';
+import { AUTH, AUTH_SERVICES, OUTBOUND, isOwnToken } from '@oneagento/auth';
 import { CLOCK, CONFIG, REDACTOR, meta, ownerTimezone, wallClock } from '@oneagento/config';
 import type { Feature } from '@oneagento/config';
-import { EPHEMERAL_EVENTS } from '@oneagento/contracts';
+import { EPHEMERAL_EVENTS, newId } from '@oneagento/contracts';
 import { LOAD_TOOLS } from './exposure.ts';
 import type { EngineEvent } from '@oneagento/contracts';
 import { DIAGNOSTICS, LOCKS, METRICS, Singleton, TRACER, describeError, meteredTracer, newReplicaId, ownerOnly } from '@oneagento/kernel';
@@ -13,14 +13,14 @@ import { token } from '@oneagento/kernel';
 import { LLM, MODEL_INFO } from '@oneagento/llm';
 import { MEMORY } from '@oneagento/memory';
 import type { AgentSpec, ModelRef, Session, TrustLevel } from '@oneagento/contracts';
-import { CONVERSATIONS, DB, JOBS, MEDIA, PENDING_CALLS, SessionLeaseStore, dialectOf } from '@oneagento/store';
+import { CONVERSATIONS, DB, JOBS, MEDIA, PENDING_CALLS, SECURITY_EVENTS, SessionLeaseStore, dialectOf } from '@oneagento/store';
 import type { ConversationStore, SessionLeases } from '@oneagento/store';
 import { AgentCatalog, leftOutByConfig, registerAgentsSchema } from './agents.ts';
 import { SubAgents, subAgentTools } from './subagents.ts';
 import { Housekeeping } from './housekeeping.ts';
 import { HOUSEKEEPERS } from '@oneagento/store';
 import type { RetentionSettings } from '@oneagento/store';
-import { ApprovalService } from './approvals.ts';
+import { ApprovalError, ApprovalService } from './approvals.ts';
 import { ContextManager } from './context.ts';
 import { ABILITIES, abilitiesInBrief, aboutMyselfTool } from './abilities.ts';
 import { PROMPT_SECTIONS, TURN_STAGES, orderStages, promptSectionsFor } from './stages.ts';
@@ -29,8 +29,10 @@ import { EventBus, EventSink } from './events.ts';
 import type { BusTransport } from './events.ts';
 import { SessionHub } from './hub.ts';
 import { Ingress } from './ingress.ts';
+import { MESSAGE_HOOKS, MessageHooks, hookMistake, hookUser, registerMessageHooksSchema, settingsHooks } from './message-hooks.ts';
+import type { NamedMessageHook } from './message-hooks.ts';
 import { PageSecrets } from './page-secrets.ts';
-import type { Receipt } from './ingress.ts';
+import type { Receipt, SendOptions } from './ingress.ts';
 import { ToolPipeline } from './pipeline.ts';
 import { ToolRegistry, defineTool } from './tools.ts';
 
@@ -43,6 +45,7 @@ export const APPROVALS = token<ApprovalService>('approvals');
 export const HUB = token<SessionHub>('session-hub');
 /** Tokens that pages send along with messages, for tools. A plugin asks for a name with `want`. */
 export const PAGE_SECRETS = token<PageSecrets>('page-secrets');
+export const MESSAGE_CHECKS = token<MessageHooks>('message-checks');
 /**
  * Which replica runs each session (ADR 0030 step 4). On Postgres the engine uses the
  * `session_leases` table; on SQLite (one process per instance) there are none.
@@ -136,16 +139,15 @@ export class Engine {
     if (deps.waitingOnAgents) this.waitingOnAgents = deps.waitingOnAgents;
   }
 
-  /** `secrets`: tokens the page sent along, as `PageSecrets.pick` gives them. */
-  send(envelope: unknown, secrets?: Record<string, string>): Promise<Receipt> {
-    return this.ingress.receive(envelope, secrets);
+  send(envelope: unknown, opts?: SendOptions): Promise<Receipt> {
+    return this.ingress.receive(envelope, opts);
   }
 
   /**
    * Sends a message and waits for the session to settle. `onEvent` receives the session's
    * events as they happen (text deltas, tool calls), for callers that want to show progress.
    */
-  async ask(envelope: unknown, onEvent?: (event: EngineEvent) => void, secrets?: Record<string, string>): Promise<Reply> {
+  async ask(envelope: unknown, onEvent?: (event: EngineEvent) => void, opts?: SendOptions): Promise<Reply> {
     let sessionId: string | undefined;
     const early: EngineEvent[] = [];
     const seen: EngineEvent[] = [];
@@ -159,7 +161,7 @@ export class Engine {
       else if (e.sessionId === sessionId) handle(e);
     }, { remote: true });
     try {
-      const receipt = await this.ingress.receive(envelope, secrets);
+      const receipt = await this.ingress.receive(envelope, opts);
       sessionId = receipt.sessionId;
       for (const e of early) if (e.sessionId === sessionId) handle(e);
       await this.hub.idle(sessionId);
@@ -294,6 +296,7 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
     name: 'engine',
     schema(registry) {
       registerAgentsSchema(registry);
+      registerMessageHooksSchema(registry);
       registry.section(
         'retention',
         z
@@ -428,12 +431,40 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
         s.provide(PAGE_SECRETS, (c) => new PageSecrets({
           now: () => c.get(CLOCK).now(), ours: (v) => isOwnToken(v, c.has(AUTH_SERVICES) ? c.get(AUTH_SERVICES).adminToken() : undefined),
         }));
+        const hookRegistry = ctx.registry(MESSAGE_HOOKS);
+        ctx.register(MESSAGE_HOOKS, 'settings', () => settingsHooks(s.get(CONFIG).get<Parameters<typeof settingsHooks>[0]>('message_hooks'), () => s.get(OUTBOUND)) as NamedMessageHook[]);
+        s.provide(MESSAGE_CHECKS, (c) => new MessageHooks({
+          entries: () => hookRegistry.entries(), mistake: () => hookMistake(c.get(CONFIG).issues()), jobs: () => c.tryGet(JOBS), store: () => c.get(CONVERSATIONS), clock: c.get(CLOCK), logger: ctx.logger,
+          report: (name, problem) => {
+            const diagnostics = c.tryGet(DIAGNOSTICS);
+            if (problem) diagnostics?.for(`message-hook:${name}`).degraded(problem, { fix: { kind: 'config', path: 'message_hooks', hint: 'check that the address runs, answers in time and knows the secret' } });
+            else diagnostics?.clear(`message-hook:${name}`);
+          },
+          refused: (name, when, m) => {
+            const { user, ...what } = m;
+            c.tryGet(SECURITY_EVENTS)?.append('message.refused', { hook: name, when, ...what }, user.id).catch((err: unknown) => ctx.logger.warn('a refused message could not be recorded', { error: describeError(err) }));
+          },
+        }));
+        ctx.register(HOUSEKEEPERS, 'message_hooks', {
+          eraseSession: async (id, reason) => (await s.get(MESSAGE_CHECKS).housekeeper.eraseSession?.(id, reason)) ?? 0,
+          eraseUser: async (id) => (await s.get(MESSAGE_CHECKS).housekeeper.eraseUser?.(id)) ?? 0,
+          sweep: async (now, settings) => (await s.get(MESSAGE_CHECKS).housekeeper.sweep?.(now, settings)) ?? 0,
+        });
         s.provide(APPROVALS, (c) =>
           new ApprovalService({
             pending: c.get(PENDING_CALLS), store: c.get(CONVERSATIONS), clock: c.get(CLOCK),
             ttlMs: Number(c.get(CONFIG).get('engine.approval_ttl_minutes')) * 60_000,
             submit: async (sessionId, command) => void (await c.get(HUB).submit(sessionId, command)),
             connected: async (call) => (await c.get(TOOLS).get(call.tool)?.account?.connected?.(call.principal)) ?? true,
+            checkNote: async (note, call, by) => {
+              const hooks = c.get(MESSAGE_CHECKS);
+              const session = await c.get(CONVERSATIONS).getSession(call.sessionId);
+              if (!session) return note;
+              const checked = await hooks.check('before_store', { id: newId('msg', c.get(CLOCK).now()), sessionId: session.id, agent: session.agent, ...(session.surface ? { surface: session.surface } : {}), user: hookUser(by), from: 'user', text: note });
+              if (checked.status === 'refused') throw new ApprovalError('refused', checked.reason ?? 'these words were not accepted');
+              if (checked.status === 'unavailable') throw new ApprovalError('unavailable', 'messages cannot be checked at the moment; answer without a note, or try again later');
+              return checked.text;
+            },
             keepSecrets: (approvalId, userId, values) => c.get(PAGE_SECRETS).keep(approvalId, userId, values),
           }),
         );
@@ -514,7 +545,7 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
           const diagnostics = c.tryGet(DIAGNOSTICS);
           const tracer = metrics ? meteredTracer(metrics, c.tryGet(TRACER)) : c.tryGet(TRACER);
           return new SessionHub({
-            metrics, pageSecrets: c.get(PAGE_SECRETS),
+            metrics, pageSecrets: c.get(PAGE_SECRETS), hooks: c.get(MESSAGE_CHECKS),
             store, pending: c.get(PENDING_CALLS), events: sinkOf(c), llm: c.get(LLM), registry, approvals, context: c.get(CONTEXT), stages: () => orderStages(stages.entries()),
             promptSections: (session) => promptSectionsFor(promptSectionRegistry.entries(), session.surface),
             // Auto-feed (spec 13 MEM-140): the memory service decides who may be given what.
@@ -584,7 +615,12 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
         s.provide(INGRESS, (c) => new Ingress({ hub: c.get(HUB), store: c.get(CONVERSATIONS), agents: c.get(AGENTS), clock: c.get(CLOCK), allow: c.has(AUTH) ? (p) => c.get(AUTH).allowMessage(p) : undefined,
           mediaOwner: async (id) => (c.has(MEDIA) ? (await c.get(MEDIA).get(id))?.ownerUserId : undefined),
           refused: (reason) => c.tryGet(METRICS)?.count('agento_messages_refused_total', 'Messages not taken, by reason (rate_limited, budget_exceeded, busy, …).', { reason }),
-          maskKeys: () => c.get(CONFIG).get<boolean>('engine.mask_pasted_keys'), pageSecrets: c.get(PAGE_SECRETS),
+          maskKeys: () => c.get(CONFIG).get<boolean>('engine.mask_pasted_keys'), pageSecrets: c.get(PAGE_SECRETS), hooks: c.get(MESSAGE_CHECKS),
+          dropFile: async (id, userId) => {
+            const media = c.tryGet(MEDIA);
+            // Only what came with this message: not a file of an earlier one, nor somebody else's.
+            if (media && (await media.get(id))?.ownerUserId === userId && !(await c.get(CONVERSATIONS).usesMedia(userId, id))) await media.remove(id);
+          },
         }));
         s.provide(ENGINE, (c) => new Engine({
           ingress: c.get(INGRESS), hub: c.get(HUB), bus: c.get(EVENT_BUS), store: c.get(CONVERSATIONS),
@@ -595,6 +631,10 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
         }));
 
         const check = () => {
+          const mistake = hookMistake(s.get(CONFIG).issues());
+          const hooks = s.tryGet(DIAGNOSTICS);
+          if (mistake) hooks?.for('message-hooks').failed(`no message is taken: ${mistake}`, { fix: { kind: 'config', path: 'message_hooks', hint: 'correct the entry in agento.yaml; until then messages would pass unchecked' } });
+          else hooks?.clear('message-hooks');
           if (!s.has(CONVERSATIONS)) {
             ctx.diagnostics.failed('conversations cannot be stored: the database is unavailable');
             return;
@@ -636,6 +676,8 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
           });
           await housekeeping.begin();
           s.get(CONFIG).subscribe('agents', check);
+          s.get(CONFIG).subscribe('message_hooks', check);
+          s.get(MESSAGE_CHECKS).start();
           const report = await s.get(HUB).recover();
           if (report.crashedTurns || report.resumedSessions || report.staleCommands) ctx.logger.info('recovered after restart', { ...report });
         });
@@ -670,6 +712,7 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
           if (timer) clearInterval(timer);
           stopLog?.();
           if (s.has(CONVERSATIONS)) await s.get(HUB).stop();
+          await s.tryGet(MESSAGE_CHECKS)?.stop();
         });
       },
     },

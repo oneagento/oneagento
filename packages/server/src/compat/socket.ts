@@ -6,7 +6,7 @@ import { httpContext, isSignInUnavailable } from '@oneagento/auth';
 import type { AuthService } from '@oneagento/auth';
 import { hasScope, newId } from '@oneagento/contracts';
 import type { EngineEvent, Principal, Session } from '@oneagento/contracts';
-import { ENGINE, EVENT_BUS, INGRESS, IngressError } from '@oneagento/engine';
+import { ENGINE, EVENT_BUS, IngressError } from '@oneagento/engine';
 import { describeError } from '@oneagento/kernel';
 import type { Logger, ServiceContainer } from '@oneagento/kernel';
 import { CONVERSATIONS, PENDING_CALLS } from '@oneagento/store';
@@ -48,6 +48,7 @@ class V1Connection {
   private watching = true;
   private ready = false;
   private queue: Promise<void> = Promise.resolve();
+  private sending: Promise<void> = Promise.resolve();
   private readonly ws: WebSocket;
   private readonly principal: Principal;
   private readonly channelId: string;
@@ -170,13 +171,22 @@ class V1Connection {
     if (typeof body.watching === 'boolean') this.watch(body.watching);
     const message = typeof body.message === 'string' ? body.message.trim() : '';
     if (!message) return;
-    const services = this.deps.services;
+    // In a line of its own: a check of this message (message_hooks) must not hold up what is shown meanwhile.
+    this.sending = this.sending.then(() => this.message(message)).catch((err: unknown) => this.error(describeError(err)));
+  }
+
+  private async message(message: string): Promise<void> {
     try {
-      if (!this.session) {
-        this.session = await services.get(INGRESS).open(this.principal, { id: this.sessionId, surface: WEB_SURFACE, title: message.length > 80 ? `${message.slice(0, 79)}…` : message });
-        await this.store().bindSession(WEB_SURFACE, this.principal.userId, this.channelId, this.session.id);
-      }
-      await services.get(ENGINE).send({ surface: WEB_SURFACE, connectionId: this.id, principal: this.principal, target: { sessionId: this.session.id }, content: [{ type: 'text', text: message }] });
+      const target = this.session ? { sessionId: this.session.id } : {};
+      await this.deps.services.get(ENGINE).send({ surface: WEB_SURFACE, connectionId: this.id, principal: this.principal, target, content: [{ type: 'text', text: message }] }, {
+        start: {
+          id: this.sessionId,
+          created: async (session) => {
+            this.session = session;
+            await this.store().bindSession(WEB_SURFACE, this.principal.userId, this.channelId, session.id);
+          },
+        },
+      });
     } catch (err) {
       if (err instanceof IngressError && err.code === 'rate_limited') return this.error('Too many messages — slow down.');
       if (err instanceof IngressError) return this.error(err.message);

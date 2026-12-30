@@ -18,6 +18,8 @@ import type { AbilityView } from './abilities.ts';
 import { capabilitiesBlock, instructionProblem, participantsBlock, renderTurnContext } from './prompt.ts';
 import { computeToolView } from './tools.ts';
 import type { ToolContext, ToolRegistry } from './tools.ts';
+import { forHooks, hookUser } from './message-hooks.ts';
+import type { Checked, MessageHooks } from './message-hooks.ts';
 
 export interface TurnDeps {
   llm: LlmGateway;
@@ -49,6 +51,8 @@ export interface TurnDeps {
   recall?: (input: { session: Session; principal: Principal; trust: TrustLevel; text: string; notesOnly?: boolean }) => Promise<string | undefined>;
   /** Spans for the turn and each model call. Default: none recorded. */
   tracer?: Tracer;
+  /** Checks answers before people see them, and copies what is stored (MESSAGE_HOOKS). */
+  hooks?: MessageHooks;
 }
 
 export interface TurnInput {
@@ -227,7 +231,18 @@ export async function runTurn(deps: TurnDeps, given: TurnInput): Promise<TurnOut
   /** The answer being written now, until it is stored. */
   let partial: { id: string; text: string } | undefined;
 
-  const save = (m: Omit<NewMessage, 'sessionId' | 'turnId'>) => events.saveMessage({ ...m, sessionId: session.id, turnId: turn.id });
+  const surface = given.origin?.surface ?? session.surface;
+  const about = { agent: spec.id, ...(surface ? { surface } : {}), user: hookUser(input.principal) };
+  const hooks = forHooks(session.kind, input.trigger === 'human') ? deps.hooks : undefined;
+  const save = async (m: Omit<NewMessage, 'sessionId' | 'turnId'>) => {
+    const saved = await events.saveMessage({ ...m, sessionId: session.id, turnId: turn.id }, hooks && ((tx, message) => hooks.queue(tx, message, about)));
+    hooks?.kick();
+    return saved;
+  };
+  /** Whether answers wait for a check, so that nothing of them may be shown while they are written. */
+  const held = () => hooks?.checks('before_answer', spec.id) ?? false;
+  const check = (id: string, answer: string, stop?: AbortSignal): Promise<Checked> =>
+    hooks && answer.trim() && held() ? hooks.check('before_answer', { id, sessionId: session.id, ...about, from: 'assistant', text: answer }, stop) : Promise.resolve({ status: 'ok', text: answer, replaced: false });
   const tracer = deps.tracer ?? NOOP_TRACER;
   const span = tracer.startSpan(`invoke_agent ${spec.id}`, { attributes: { 'gen_ai.operation.name': 'invoke_agent', 'gen_ai.agent.name': spec.id, 'gen_ai.conversation.id': session.id, 'agento.turn.trigger': input.trigger } });
   const finish = async (status: TurnOutcome['status'], error?: LlmError): Promise<TurnOutcome> => {
@@ -377,6 +392,7 @@ export async function runTurn(deps: TurnDeps, given: TurnInput): Promise<TurnOut
         const asked = performance.now();
         let first = true;
         partial = { id: messageId, text: '' };
+        const hidden = held();
         const stream = deps.llm.stream({ model, ...(fallback ? { fallback } : {}), messages: history, tools, signal, telemetry: { sessionId: session.id, turnId: turn.id, purpose: 'agent' } });
         for await (const chunk of stream) {
           if (first && chunk.type !== 'retry' && chunk.type !== 'fallback') {
@@ -386,9 +402,11 @@ export async function runTurn(deps: TurnDeps, given: TurnInput): Promise<TurnOut
           if (chunk.type === 'retry' || chunk.type === 'fallback') partial = { id: messageId, text: '' };
           if (chunk.type === 'text_delta') {
             partial.text += chunk.text;
-            events.stream(session.id, 'text.delta', { messageId, text: chunk.text }, turn.id);
+            if (!hidden) events.stream(session.id, 'text.delta', { messageId, text: chunk.text }, turn.id);
           }
-          else if (chunk.type === 'reasoning_delta') events.stream(session.id, 'reasoning.delta', { messageId, text: chunk.text }, turn.id);
+          else if (chunk.type === 'reasoning_delta') {
+            if (!hidden) events.stream(session.id, 'reasoning.delta', { messageId, text: chunk.text }, turn.id);
+          }
           else if (chunk.type === 'retry') {
             await events.emit({ sessionId: session.id, type: 'turn.retry', payload: { attempt: chunk.attempt, delayMs: chunk.delayMs, kind: chunk.error }, turnId: turn.id });
           } else if (chunk.type === 'fallback') {
@@ -418,10 +436,14 @@ export async function runTurn(deps: TurnDeps, given: TurnInput): Promise<TurnOut
       if (steps === 1 && !result.text.trim() && !result.toolCalls.length) throw emptyAnswer(result.finishReason);
 
       const calls = forceAnswer ? [] : await ownIds(store, session.id, result.toolCalls, clock);
-      const parts: Part[] = [...(result.text ? [{ type: 'text' as const, text: result.text }] : []), ...calls];
-      const assistant = await save({ id: messageId, role: 'assistant', parts, author: { kind: 'agent' }, meta: { model: result.model, usage: result.usage } });
+      const checked = await check(messageId, result.text, signal);
+      // Words beside tool calls are left out when they may not be shown; an answer has to say something.
+      const answer = checked.status === 'ok' ? checked.text : calls.length ? '' : checked.instead;
+      const hook = checked.status !== 'ok' ? ('refused' as const) : checked.replaced ? ('replaced' as const) : undefined;
+      const parts: Part[] = [...(answer ? [{ type: 'text' as const, text: answer }] : []), ...calls];
+      const assistant = await save({ id: messageId, role: 'assistant', parts, author: { kind: 'agent' }, meta: { model: result.model, usage: result.usage, ...(hook ? { hook } : {}) } });
       partial = undefined;
-      text = result.text;
+      text = answer;
       if (toolCallsOf(assistant).length === 0) break;
 
       // Run the calls together; results keep the order the model asked in.
@@ -527,11 +549,12 @@ export async function runTurn(deps: TurnDeps, given: TurnInput): Promise<TurnOut
         return await finish('cancelled');
       }
       // What people saw being written stays, and the model is told why it ends there.
-      const kept = partial?.text.trim()
-        ? await save({ id: partial.id, role: 'assistant', parts: [{ type: 'text', text: partial.text }], author: { kind: 'agent' }, meta: { stopped: true } }).catch(() => undefined)
+      const seen = partial?.text.trim() ? await check(partial.id, partial.text) : undefined;
+      const kept = partial && seen?.status === 'ok'
+        ? await save({ id: partial.id, role: 'assistant', parts: [{ type: 'text', text: seen.text }], author: { kind: 'agent' }, meta: { stopped: true, ...(seen.replaced ? { hook: 'replaced' as const } : {}) } }).catch(() => undefined)
         : undefined;
       await save(stoppedNote()).catch(() => undefined);
-      await tryEmit({ sessionId: session.id, type: 'turn.cancelled', payload: kept && partial ? { text: partial.text, messageId: kept.id } : {}, turnId: turn.id });
+      await tryEmit({ sessionId: session.id, type: 'turn.cancelled', payload: kept && seen?.status === 'ok' ? { text: seen.text, messageId: kept.id } : {}, turnId: turn.id });
       return await finish('cancelled');
     }
     if (!(raw instanceof LlmError)) deps.logger.error('turn failed unexpectedly', { sessionId: session.id, turnId: turn.id, error: describeError(raw) });

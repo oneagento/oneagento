@@ -183,7 +183,7 @@ export function hostDeps(services: ServiceContainer, adapter: ChannelAdapter, se
         ? auth.principalFor(identity, role)
         : PrincipalSchema.parse({ ...identity, userId: config.get<string>('identity.default_user_id') || 'owner', role, scopes: ['chat:send'], trust: 'trusted', memoryMode: 'private' });
     },
-    send: (envelope) => services.get(ENGINE).send(envelope),
+    send: (envelope, opts) => services.get(ENGINE).send(envelope, opts),
     open: (principal, opts) => services.get(INGRESS).open(principal, opts),
     cancel: (id) => services.get(HUB).requestCancel(id),
     store: services.get(CONVERSATIONS),

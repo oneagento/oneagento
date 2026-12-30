@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Clock, Session, SessionCommand } from '@oneagento/contracts';
 import { describeError } from '@oneagento/kernel';
 import type { Logger } from '@oneagento/kernel';
-import type { ConversationStore, Housekeeper, JobQueue, MediaStore, RetentionSettings } from '@oneagento/store';
+import type { ConversationStore, EraseReason, Housekeeper, JobQueue, MediaStore, RetentionSettings } from '@oneagento/store';
 
 export { HOUSEKEEPERS } from '@oneagento/store';
 export type { Housekeeper, RetentionSettings } from '@oneagento/store';
@@ -62,14 +62,14 @@ export class Housekeeping {
    * keep for it (memory summaries of it, …), then the rows (messages, events, inbox, tool calls
    * go with it).
    */
-  async eraseSession(session: Session, report: ErasureReport = { sessions: 0, records: {}, files: 0 }): Promise<ErasureReport> {
-    for (const child of await this.deps.store.childSessions(session.id)) await this.eraseSession(child, report);
+  async eraseSession(session: Session, report: ErasureReport = { sessions: 0, records: {}, files: 0 }, reason: EraseReason = 'request'): Promise<ErasureReport> {
+    for (const child of await this.deps.store.childSessions(session.id)) await this.eraseSession(child, report, reason);
     this.deps.cancel(session.id);
     if (session.state !== 'closed') {
       await this.deps.submit(session.id, { t: 'close', reason: 'erased' });
       await Promise.race([this.deps.idle(session.id), new Promise((r) => setTimeout(r, 10_000).unref())]);
     }
-    await this.removeStopped(session.id, report);
+    await this.removeStopped(session.id, report, reason);
     return report;
   }
 
@@ -78,13 +78,13 @@ export class Housekeeping {
    * features keep for it, then its rows. The empty-conversation sweep comes here too, so a file
    * uploaded to a conversation that never got a message goes with it (spec 09 D4).
    */
-  private async removeStopped(sessionId: string, report: ErasureReport): Promise<void> {
+  private async removeStopped(sessionId: string, report: ErasureReport, reason: EraseReason): Promise<void> {
     report.files += (await this.deps.media?.()?.removeForSession(sessionId)) ?? 0;
     if (this.deps.sessionLogDir) await rm(join(this.deps.sessionLogDir, `${sessionId}.jsonl`), { force: true }).catch(() => undefined);
     for (const { name, value } of this.deps.housekeepers()) {
       if (!value.eraseSession) continue;
       try {
-        report.records[name] = (report.records[name] ?? 0) + (await value.eraseSession(sessionId));
+        report.records[name] = (report.records[name] ?? 0) + (await value.eraseSession(sessionId, reason));
       } catch (err) {
         this.deps.logger.warn('erasure step failed', { housekeeper: name, sessionId, error: describeError(err) });
         throw err;
@@ -139,7 +139,7 @@ export class Housekeeping {
         for (const e of await this.deps.store.emptySessions(now - s.emptyConversationMinutes * 60_000)) {
           if (await this.deps.isLive?.(e.id)) continue;
           const r: ErasureReport = { sessions: 0, records: {}, files: 0 };
-          await this.removeStopped(e.id, r);
+          await this.removeStopped(e.id, r, 'retention');
           out.emptySessions += r.sessions;
         }
       });
@@ -147,7 +147,7 @@ export class Housekeeping {
     if (s.conversationDays > 0) {
       await step('idle conversations', async () => {
         for (const c of await this.deps.store.idleSessions(now - s.conversationDays * DAY, s.conversationKinds)) {
-          const r = await this.eraseSession(c);
+          const r = await this.eraseSession(c, undefined, 'retention');
           out.idleSessions += r.sessions;
         }
       });
