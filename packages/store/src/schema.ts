@@ -247,6 +247,31 @@ export interface NotificationsTable {
   actioned_at: number | null;
 }
 
+/** Things that work once and soon end: a sign-in in progress, the code a page swaps for its tokens. */
+export interface OneTimeTable {
+  /** A hash of kind and secret; the secret itself is only with whoever has to bring it back. */
+  id: string;
+  kind: string;
+  /** Encrypted. */
+  data: string;
+  expires_at: number;
+}
+
+/** One sign-in of a person through a login provider, kept so that it can be ended. */
+export interface SignInsTable {
+  id: string;
+  user_id: string;
+  provider: string;
+  /** What the provider said about them, as JSON. */
+  person: string;
+  /** Counts the renewals: only the renewal token of the current number is good. */
+  renewal: number;
+  created_at: number;
+  renewed_at: number;
+  expires_at: number;
+  ended_at: number | null;
+}
+
 export interface PushSubscriptionsTable {
   id: string;
   user_id: string;
@@ -458,6 +483,8 @@ export interface Database {
   notifications: NotificationsTable;
   notification_deliveries: NotificationDeliveriesTable;
   push_subscriptions: PushSubscriptionsTable;
+  one_time: OneTimeTable;
+  sign_ins: SignInsTable;
   kb_files: KbFilesTable;
   context_state: ContextStateTable;
   model_limits: ModelLimitsTable;

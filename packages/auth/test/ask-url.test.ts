@@ -48,7 +48,7 @@ function make(entries: Record<string, unknown>[]) {
   const log = memoryLogger();
   const services: AuthServices = {
     clock, adminToken: () => ADMIN, apiKeys: () => undefined, visitorSecret: () => 'x'.repeat(64), pairing: () => undefined, resolveSecret: (v) => v, platformUser: async () => undefined,
-    outbound: () => new Outbound({ interpolate: (v) => ({ value: v, missing: [] }), identity: () => undefined, now: () => clock.now() }),
+    logins: () => undefined, outbound: () => new Outbound({ interpolate: (v) => ({ value: v, missing: [] }), identity: () => undefined, now: () => clock.now() }),
     limiter: new MemoryRateLimiter(),
   };
   const rejected: AuthContext[] = [];

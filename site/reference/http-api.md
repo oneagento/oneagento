@@ -152,6 +152,19 @@ All errors are RFC 9457 `application/problem+json` documents with a machine-read
 | `POST /api/v1/identity/link-codes` | v1: a link code for the default user (spec 11 API-243) | `pairing:manage` |
 | `POST /api/v2/auth/link-codes` | A code that links a chat account (Telegram, Discord) to you: send /link &lt;code&gt; to the bot within 5 minutes | `chat:send` |
 
+## Login
+
+| Request | What it does | Scope |
+|---|---|---|
+| `GET /api/v2/auth/login` | Login providers people can sign in with | none |
+| `POST /api/v2/auth/login/renew` | New tokens for a renewal token | none |
+| `POST /api/v2/auth/login/sign-out` | End a sign-in, or all of this person | none |
+| `POST /api/v2/auth/login/token` | Swap the code of a sign-in for tokens | none |
+| `GET /api/v2/auth/sign-ins` | Who is signed in through a login provider | `auth:manage` |
+| `DELETE /api/v2/auth/sign-ins/{id}` | End a sign-in | `auth:manage` |
+| `GET /login/{provider}` | Sign in with a login provider (open it in the browser) | none |
+| `GET /login/callback/{provider}` | Where the browser returns after signing in at a login provider | none |
+
 ## Logs
 
 | Request | What it does | Scope |

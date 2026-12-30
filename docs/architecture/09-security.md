@@ -27,7 +27,7 @@ interface Principal {
 
 - **Authenticators** (plugins): `local` (loopback desktop), `operator_token`, `device_token`
   (pairing), `api_key`, `jwt` (`jose`, required `iss`/`aud`, JWKS), `visitor` (anonymous
-  tokens with mint caps), `channel_allowlist` (Telegram/Discord ids), `a2a_jwt`, `peer`
+  tokens with mint caps), `channel_allowlist` (Telegram/Discord ids), `ask_url` (ADR 0045), `login` (ADR 0046), `a2a_jwt`, `peer`
   (Ed25519 signed). No password storage (local accounts may come later behind the same
   interface).
 - **Trust is derived**, default `untrusted` for `visitor`, `api_key`, `jwt`, `peer_agent`,

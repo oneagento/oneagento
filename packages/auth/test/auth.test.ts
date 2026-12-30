@@ -38,7 +38,7 @@ function make(yaml: string, opts: { adminToken?: string | undefined } = { adminT
       clock, adminToken: () => opts.adminToken, apiKeys: () => keys, visitorSecret: () => VISITOR_SECRET, pairing: () => (pairingOn ? pairing : undefined),
       resolveSecret: (v) => { const r = secrets.resolve(v); return r?.ok ? r.value : undefined; },
       platformUser: async (_c, ref) => (ref === '42' ? 'linked-user' : undefined),
-      outbound: () => new Outbound({ interpolate: (v) => ({ value: v, missing: [] }), identity: () => undefined, now: () => clock.now() }),
+      logins: () => undefined, outbound: () => new Outbound({ interpolate: (v) => ({ value: v, missing: [] }), identity: () => undefined, now: () => clock.now() }),
       limiter: new MemoryRateLimiter(),
     },
   });

@@ -2,6 +2,7 @@ import type { Clock, PrincipalKind, TrustLevel } from '@oneagento/contracts';
 import { registryKind } from '@oneagento/kernel';
 import type { RateLimiter } from '@oneagento/kernel';
 import type { ApiKeyStore } from './api-keys.ts';
+import type { LoginService } from './logins.ts';
 import type { Outbound } from './outbound.ts';
 import type { PairingService } from './pairing.ts';
 
@@ -10,12 +11,14 @@ export interface AuthContext {
   transport: 'http' | 'ws' | 'channel';
   /** Request headers with lower-case names. Empty for channels. */
   headers: Record<string, string>;
-  /** Credentials carried in WebSocket subprotocols or a first frame: admin, apikey, visitor, jwt, device. */
+  /** Credentials carried in WebSocket subprotocols or a first frame: admin, apikey, visitor, jwt, device, login. */
   credentials: Record<string, string>;
   /** Address of the TCP peer. */
   clientHost?: string;
   channelType?: string;
   platformRef?: string;
+  /** A connection that is open already and only asks whether its credential still stands: a token that ends soon may have ended. */
+  openConnection?: boolean;
 }
 
 /** What an authenticator establishes. The chain turns it into a Principal using the role's policy. */
@@ -78,6 +81,8 @@ export interface AuthServices {
   resolveSecret(value: string | undefined): string | undefined;
   /** The user a chat-platform account is linked to, if any. */
   platformUser(channelType: string, platformRef: string): Promise<string | undefined>;
+  /** Signs people in through Google, GitHub or a company. Needs the database. */
+  logins(): LoginService | undefined;
   /** Calls an address from the settings and proves who is calling. */
   outbound(): Outbound;
   /** Per-minute counts, shared between servers where that is set up. */

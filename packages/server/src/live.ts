@@ -83,7 +83,7 @@ export class LiveConnections {
     for (const item of [...this.items]) {
       let ok: boolean;
       try {
-        const p = await this.auth().authenticate(item.context);
+        const p = await this.auth().authenticate({ ...item.context, openConnection: true });
         ok = !!p && p.id === item.principalId && (!item.needs || hasScope(p, item.needs));
       } catch (err) {
         this.logger.warn('could not re-check a live connection', { error: describeError(err) });

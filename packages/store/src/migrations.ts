@@ -727,6 +727,32 @@ const core: Record<string, Migration> = {
       await db.schema.alterTable('push_subscriptions').addColumn('principal_id', 'text').execute();
     },
   },
+  // People signing in with Google, GitHub or their company, and what is on its way in between.
+  '0033_sign_ins': {
+    async up(db) {
+      await db.schema
+        .createTable('one_time')
+        .addColumn('id', 'text', (c) => c.primaryKey())
+        .addColumn('kind', 'text', (c) => c.notNull())
+        .addColumn('data', 'text', (c) => c.notNull())
+        .addColumn('expires_at', 'integer', (c) => c.notNull())
+        .execute();
+      await db.schema.createIndex('one_time_expiry').on('one_time').column('expires_at').execute();
+      await db.schema
+        .createTable('sign_ins')
+        .addColumn('id', 'text', (c) => c.primaryKey())
+        .addColumn('user_id', 'text', (c) => c.notNull())
+        .addColumn('provider', 'text', (c) => c.notNull())
+        .addColumn('person', 'text', (c) => c.notNull())
+        .addColumn('renewal', 'integer', (c) => c.notNull())
+        .addColumn('created_at', 'integer', (c) => c.notNull())
+        .addColumn('renewed_at', 'integer', (c) => c.notNull())
+        .addColumn('expires_at', 'integer', (c) => c.notNull())
+        .addColumn('ended_at', 'integer')
+        .execute();
+      await db.schema.createIndex('sign_ins_user').on('sign_ins').columns(['user_id', 'created_at']).execute();
+    },
+  },
 };
 
 export interface MigrationReport {

@@ -372,8 +372,15 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | Setting | Default | Applies | What it does |
 |---|---|---|---|
 | `auth.authenticators` | `[{"type":"operator_token","role":"operator"},{"type":"device_token","role":"device","admin_role":"operator"}]` | at once | Tried in order; the first that recognises the caller decides who they are. `local` is asked last, and only about callers who send no credential. |
-| `auth.authenticators[].type` | *string* | at once | How the caller is recognised: operator_token, local, device_token, api_key, visitor, jwt, ask_url or channel_allowlist, or a type a plugin adds. Each takes settings of its own. |
+| `auth.authenticators[].type` | *string* | at once | How the caller is recognised: operator_token, local, device_token, api_key, visitor, jwt, ask_url, login or channel_allowlist, or a type a plugin adds. Each takes settings of its own. |
 | `auth.authenticators[].role` | *empty* | at once | Role a recognised caller gets. |
+| `auth.providers` | `{}` | at once | Login providers people can sign in with: Google, GitHub, your company. Used by an entry `type: login` under auth.authenticators. |
+| `auth.providers.<name>.kind` | *string* | at once | What it speaks: `oidc` (OpenID Connect: Google, Microsoft, Okta, Keycloak, ThunderID, most companies), `github`, or a kind a plugin adds. Each takes settings of its own. |
+| `auth.providers.<name>.label` | *string* | at once | Name on the button. Default: the name in the settings, with a capital. |
+| `auth.providers.<name>.user_prefix` | *string* | at once | Start of the user ids. Default: the name in the settings and a dash. Changing it makes everybody a new user. |
+| `auth.login.return_to` | `[]` | at once | Origins of the pages a sign-in may go back to, e.g. https://shop.example.com. The web app of this agent needs no entry. |
+| `auth.login.token_minutes` | `15` | at once | How long a login token is good. The page renews it by itself. A sign-out reaches other servers after at most this long. |
+| `auth.login.stay_signed_in_days` | `30` | at once | After this many days a person signs in at the provider again. Someone removed there stays signed in here for at most this long. |
 | `auth.roles` | `{}` | at once | Added to the built-in roles `operator`, `device`, `a2a_agent` and `p2p_peer`. |
 | `auth.roles.<name>.scopes` | `[]` | at once | What callers may do: chat:send, sessions:own, sessions:all, sessions:tools, agents:choose, approvals:resolve, notifications:read, scheduler:read, scheduler:write, config:read, config:write, secrets:manage, logs:read, diagnostics:read, network:manage, pairing:manage, auth:manage, knowledge:manage, plugins:manage, or `*` for everything. |
 | `auth.roles.<name>.agent` | *empty* | at once | Pin callers with this role to one agent. Empty = no pin. |

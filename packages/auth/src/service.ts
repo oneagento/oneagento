@@ -84,11 +84,13 @@ export class AuthService {
 
   /**
    * Whether the credential behind a principal id still stands, for things that outlive the request (a
-   * browser that gets pushes). Only paired devices and API keys can be taken back one by one.
+   * browser that gets pushes). Only paired devices, API keys and sign-ins can be taken back one by one.
    */
   async stillAccepted(principalId: string): Promise<boolean> {
-    const [kind, id = ''] = principalId.split(':');
+    const kind = principalId.split(':')[0];
+    const id = kind === 'login' ? principalId.slice('login:'.length) : (principalId.split(':')[1] ?? '');
     if (kind === 'device') return (await this.deps.services.pairing()?.active(id)) ?? false;
+    if (kind === 'login') return (await this.deps.services.logins()?.signedIn(id)) ?? true;
     if (kind === 'apikey') return (await this.deps.services.apiKeys()?.active(id)) ?? false;
     return true;
   }

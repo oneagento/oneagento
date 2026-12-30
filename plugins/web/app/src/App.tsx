@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { NavRail } from "./components/NavRail";
 import { NAV_ITEMS, NavPage, Health, PAGES } from "./lib/nav";
 import { ChatPage } from "./components/ChatPage";
@@ -10,9 +10,9 @@ import { SettingsPage, SettingsSection } from "./components/settings/SettingsPag
 import { ApplyChangesBar } from "./components/ApplyChangesBar";
 import { Icon, LogoMark } from "./components/ui/Icon";
 import { useIsMobile } from "./lib/useIsMobile";
-import { apiFetch, TOKEN_REFUSED } from "./lib/api";
+import { apiFetch, LOGIN, loginAt, TOKEN_REFUSED } from "./lib/api";
 import { readStored, startingServer } from "./lib/server";
-import { SignIn, takePairCode, whoAmI } from "./lib/signIn";
+import { LOGIN_PROBLEM, SignIn, takePairCode, whoAmI } from "./lib/signIn";
 import { AlertCards } from "./components/AlertCards";
 import { AgentAlert, continueAlert, currentMode, followAlerts, getAlert, keepOn, markRead, showHere, takeAlertId } from "./lib/alerts";
 
@@ -33,11 +33,15 @@ function parseHash(): { page: NavPage; sub?: string } {
   return PAGES.includes(page as NavPage) ? { page: page as NavPage, sub } : { page: "chat" };
 }
 
+/** Back from a login provider: once per visit, and before the address is read for anything else. */
+const STARTING_LOGIN = loginAt(startingServer()).finish();
+
 export default function App() {
   const [apiBaseUrl, setApiBaseUrl] = useState(startingServer);
   const [adminToken, setAdminToken] = useState(() => readStored("adminToken", ""));
   const [signIn, setSignIn] = useState<SignIn>({ state: "checking" });
   const [linkCode, setLinkCode] = useState(STARTING_CODE);
+  const [loginProblem, setLoginProblem] = useState("");
   const [alerts, setAlerts] = useState<AgentAlert[]>([]);
   const [alertToOpen, setAlertToOpen] = useState(STARTING_ALERT);
   const [route, setRoute] = useState(parseHash);
@@ -47,6 +51,7 @@ export default function App() {
   const [engineActive, setEngineActive] = useState(false);
   const [pendingApprovals, setPendingApprovals] = useState(0);
   const isMobile = useIsMobile();
+  const loginTaken = useRef(false);
 
   useEffect(() => {
     const onHash = () => {
@@ -74,7 +79,22 @@ export default function App() {
       if (asking) return;
       asking = true;
       clearTimeout(retry);
-      void whoAmI(apiBaseUrl, adminToken).then(s => {
+      void STARTING_LOGIN.catch(() => "unavailable" as const).then(async result => {
+        if (result === "signed_in" && !loginTaken.current) {
+          loginTaken.current = true;
+          localStorage.setItem("adminToken", LOGIN);
+          if (adminToken !== LOGIN) {
+            asking = false;
+            if (!cancelled) setAdminToken(LOGIN);
+            return;
+          }
+        }
+        const s = await whoAmI(apiBaseUrl, adminToken);
+        if (result !== "signed_in" && result !== "none" && !loginTaken.current && !cancelled) {
+          loginTaken.current = true;
+          setLoginProblem(LOGIN_PROBLEM[result]);
+          navigate("settings", "connection");
+        }
         asking = false;
         if (cancelled) return;
         if (s.state === "in" && s.dropped) {
@@ -205,6 +225,7 @@ export default function App() {
               setAdminToken={setAdminToken}
               signIn={signIn}
               linkCode={linkCode}
+              loginProblem={loginProblem}
               onSignedIn={() => { setLinkCode(""); navigate("chat"); }}
               section={(sub as SettingsSection) || "connection"}
               onSection={s => navigate("settings", s)}

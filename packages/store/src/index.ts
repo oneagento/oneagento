@@ -9,6 +9,7 @@ export * from './conversation.ts';
 export * from './pending.ts';
 export * from './media.ts';
 export * from './credentials.ts';
+export * from './one-time.ts';
 export * from './model-limits.ts';
 export * from './vectors.ts';
 export * from './pgvector.ts';

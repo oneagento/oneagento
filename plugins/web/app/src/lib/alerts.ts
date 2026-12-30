@@ -1,4 +1,4 @@
-import { apiFetch, credentialKind } from "./api";
+import { apiFetch, credentialKind, socketProtocols } from "./api";
 
 export interface AgentAlert {
   id: string;
@@ -17,9 +17,14 @@ export function followAlerts(apiBaseUrl: string, token: string, onAlert: (a: Age
   let timer: ReturnType<typeof setTimeout> | undefined;
   let wait = 1000;
   let stopped = false;
-  const connect = () => {
-    const protocols = ["agento.v2"];
-    if (token) protocols.push(`agento.${credentialKind(token)}.${encodeURIComponent(token).replace(/\(/g, "%28").replace(/\)/g, "%29")}`);
+  const again = () => {
+    timer = setTimeout(connect, wait);
+    wait = Math.min(wait * 2, 60_000);
+  };
+  const connect = async () => {
+    let protocols: string[];
+    try { protocols = await socketProtocols(apiBaseUrl, token, "agento.v2"); } catch { if (!stopped) again(); return; }
+    if (stopped) return;
     ws = new WebSocket(`${apiBaseUrl.replace(/^http/, "ws")}/api/v2/ws`, protocols);
     ws.onmessage = e => {
       let frame: { type?: string; event?: { type?: string; payload?: AgentAlert } };
@@ -32,11 +37,10 @@ export function followAlerts(apiBaseUrl: string, token: string, onAlert: (a: Age
     };
     ws.onclose = e => {
       if (stopped || e.code === 4401) return;
-      timer = setTimeout(connect, wait);
-      wait = Math.min(wait * 2, 60_000);
+      again();
     };
   };
-  connect();
+  void connect();
   return () => {
     stopped = true;
     clearTimeout(timer);

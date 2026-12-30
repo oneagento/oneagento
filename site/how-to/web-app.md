@@ -32,6 +32,9 @@ the code in the app. The browser gets access of its own and never sees your admi
 The first `agento pair` turns pairing on (`pairing.enabled`). A browser stays signed in until you revoke it;
 `pairing.device_token_ttl_days` sets a limit. In Docker, run it as `docker exec agento agento pair --admin`.
 
+**With an account instead of a code:** once [a login provider](sign-in.md#sign-in-with-google-github-or-your-company) is set up, the app
+shows its button, for example **Sign in with Google**.
+
 ## Get reminders and alerts
 
 Press **Turn on notifications** under **Settings → Notifications**. See [Get notified](notifications.md#in-the-web-app).

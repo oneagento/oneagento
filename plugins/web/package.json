@@ -28,6 +28,7 @@
   "devDependencies": {
     "@fontsource-variable/geist": "^6.0.1",
     "@fontsource-variable/geist-mono": "^6.0.1",
+    "@oneagento/client": "*",
     "@oneagento/testkit": "*",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",

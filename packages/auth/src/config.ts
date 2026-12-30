@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { isValidTimezone, meta, secretRef } from '@oneagento/config';
 import type { ConfigService, SchemaRegistry } from '@oneagento/config';
-import { AskUrlOptions } from './ask-url.ts';
+import { AskUrlOptions, OWN_USER_PREFIXES } from './ask-url.ts';
+import { LoginOptions, LoginProviders } from './login-providers.ts';
+import { isLoopbackName } from './loopback.ts';
 
 /**
  * Scope names. A held scope grants itself and anything under it (`config:write` grants
@@ -41,14 +43,20 @@ export const BUILTIN_ROLES: Record<string, RoleConfig> = {
 };
 
 const Entry = z.looseObject({
-  type: z.string().min(1).meta(meta({ description: 'How the caller is recognised: operator_token, local, device_token, api_key, visitor, jwt, ask_url or channel_allowlist, or a type a plugin adds. Each takes settings of its own.' })),
+  type: z.string().min(1).meta(meta({ description: 'How the caller is recognised: operator_token, local, device_token, api_key, visitor, jwt, ask_url, login or channel_allowlist, or a type a plugin adds. Each takes settings of its own.' })),
   role: z.string().default('').meta(meta({ description: 'Role a recognised caller gets.' })),
 }).superRefine(({ type, role: _role, ...options }, ctx) => {
-  if (type !== 'ask_url') return;
-  const parsed = AskUrlOptions.safeParse(options);
-  for (const i of parsed.error?.issues ?? []) ctx.addIssue({ code: 'custom', path: i.path, message: i.message });
+  const schema = type === 'ask_url' ? AskUrlOptions : type === 'login' ? LoginOptions : undefined;
+  for (const i of schema?.safeParse(options).error?.issues ?? []) ctx.addIssue({ code: 'custom', path: i.path, message: i.message });
 });
 export type AuthenticatorEntry = z.infer<typeof Entry>;
+
+/** An origin a browser may be sent back to with a sign-in code: nobody on the way may read it. */
+const ReturnOrigin = z.string().superRefine((v, ctx) => {
+  const url = URL.parse(v);
+  if (!url || !/^https?:$/.test(url.protocol) || url.pathname !== '/' || url.search || url.hash) ctx.addIssue({ code: 'custom', message: 'write the origin of the page only, e.g. https://shop.example.com' });
+  else if (url.protocol !== 'https:' && !isLoopbackName(url.host)) ctx.addIssue({ code: 'custom', message: 'has to start with https://, except on this computer' });
+});
 
 export function registerAuthSchema(registry: SchemaRegistry): void {
   registry.section(
@@ -59,6 +67,16 @@ export function registerAuthSchema(registry: SchemaRegistry): void {
           .array(Entry.meta(meta({ atomic: true })))
           .default([{ type: 'operator_token', role: 'operator' }, { type: 'device_token', role: 'device', admin_role: 'operator' }])
           .meta(meta({ description: 'Tried in order; the first that recognises the caller decides who they are. `local` is asked last, and only about callers who send no credential.' })),
+        providers: LoginProviders.superRefine((all, ctx) => {
+          for (const [id, p] of Object.entries(all)) if (OWN_USER_PREFIXES.includes(p.user_prefix ?? `${id}-`)) ctx.addIssue({ code: 'custom', path: [id], message: `users would be named '${p.user_prefix ?? `${id}-`}…', which the agent uses itself; choose another name or set user_prefix` });
+        }).meta(meta({ description: 'Login providers people can sign in with: Google, GitHub, your company. Used by an entry `type: login` under auth.authenticators.' })),
+        login: z
+          .object({
+            return_to: z.array(ReturnOrigin).default([]).meta(meta({ description: 'Origins of the pages a sign-in may go back to, e.g. https://shop.example.com. The web app of this agent needs no entry.' })),
+            token_minutes: z.number().int().min(1).max(60).default(15).meta(meta({ description: 'How long a login token is good. The page renews it by itself. A sign-out reaches other servers after at most this long.' })),
+            stay_signed_in_days: z.number().int().min(1).max(365).default(30).meta(meta({ description: 'After this many days a person signs in at the provider again. Someone removed there stays signed in here for at most this long.' })),
+          })
+          .prefault({}),
         roles: z.record(z.string(), Role).default({}).meta(meta({ description: 'Added to the built-in roles `operator`, `device`, `a2a_agent` and `p2p_peer`.' })),
       })
       .prefault({})

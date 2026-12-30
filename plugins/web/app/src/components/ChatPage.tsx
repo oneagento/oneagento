@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Message, ChatEvent, PendingApproval, PresenceEndpoint, SessionState } from "../types";
-import { apiFetch, credentialKind } from "../lib/api";
+import { apiFetch, socketProtocols } from "../lib/api";
 import { normalizeAttachments } from "../lib/mediaUrl";
 import { useSessionHistory, HistoryMessage, SessionMediaItem, totalTokens } from "../hooks/useSessionHistory";
 import { useIsMobile } from "../lib/useIsMobile";
@@ -253,7 +253,9 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
   }, [apiBaseUrl, adminToken]);
 
   // ── WebSocket ─────────────────────────────────────────────────────────────
+  const attemptRef = useRef(0);
   const disconnectWs = useCallback(() => {
+    attemptRef.current += 1;
     if (wsRef.current) {
       wsRef.current.onclose = null;
       wsRef.current.close();
@@ -275,21 +277,23 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
     return () => document.removeEventListener("visibilitychange", tellWatching);
   }, [shown, tellWatching]);
 
-  const connectWs = useCallback((opts: { channelId: string; resumeSessionId?: string }) => {
+  const connectWs = useCallback(async (opts: { channelId: string; resumeSessionId?: string }) => {
     disconnectWs();
+    const attempt = attemptRef.current;
     const wsBase = apiBaseUrl.replace(/^http/, "ws");
     const params = new URLSearchParams();
     if (opts.resumeSessionId) params.set("resume", opts.resumeSessionId);
     const qs = params.toString();
     const wsUrl = `${wsBase}/engine/ws/${encodeURIComponent(opts.channelId)}${qs ? `?${qs}` : ""}`;
-    // A browser WebSocket can't set headers, so the credential rides in
-    // Sec-WebSocket-Protocol (percent-encoded: subprotocols must be tokens),
-    // tagged with its kind so the server's auth chain knows what it is.
     let protocols: string[] | undefined;
-    if (adminToken) {
-      const encoded = encodeURIComponent(adminToken).replace(/\(/g, "%28").replace(/\)/g, "%29");
-      protocols = ["agento.v1", `agento.${credentialKind(adminToken)}.${encoded}`];
+    try {
+      if (adminToken) protocols = await socketProtocols(apiBaseUrl, adminToken, "agento.v1");
+    } catch {
+      setNotice("The agent does not answer just now. Try again in a moment.");
+      return;
     }
+    // Another conversation was opened, or the page was left, while the sign-in was renewed.
+    if (attempt !== attemptRef.current) return;
     const ws = new WebSocket(wsUrl, protocols);
     wsRef.current = ws;
 

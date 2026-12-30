@@ -1,4 +1,5 @@
-import { apiFetch, credentialKind } from "./api";
+import type { LoginResult } from "@oneagento/client";
+import { LOGIN, apiFetch, credentialKind, loginAt } from "./api";
 import { ApiError } from "./apiClient";
 
 /** Who the agent says this browser is. */
@@ -17,7 +18,9 @@ export type SignIn = { state: "checking" | "out" | "unreachable" | "unsure" } | 
 export async function whoAmI(apiBaseUrl: string, token: string): Promise<SignIn> {
   try {
     const r = await apiFetch(apiBaseUrl, token, "/api/v2/me");
-    if (r.ok) return { state: "in", me: await r.json() };
+    // The sign-in ran out on the way, and the agent answered to this computer, not to the person.
+    const gone = token === LOGIN && !loginAt(apiBaseUrl).signedIn;
+    if (r.ok) return { state: "in", me: await r.json(), ...(gone ? { dropped: true as const } : {}) };
     if (r.status === 503 || r.status === 429) return { state: "unsure" };
     if (r.status !== 401) return { state: "unreachable" };
     if (!token) return { state: "out" };
@@ -54,8 +57,20 @@ export async function signInWithCode(apiBaseUrl: string, code: string, deviceNam
   return d.token as string;
 }
 
+/** Buttons such as "Sign in with Google", when the agent has any. */
+export const loginProviders = (apiBaseUrl: string): Promise<{ id: string; label: string }[]> => loginAt(apiBaseUrl).providers().catch(() => []);
+
+/** What to say when somebody comes back from a login provider without being signed in. */
+export const LOGIN_PROBLEM: Record<Exclude<LoginResult, "signed_in" | "none">, string> = {
+  cancelled: "The sign-in was cancelled.",
+  failed: "The sign-in did not work. Please try again.",
+  unavailable: "The login service does not answer just now. Try again in a moment.",
+  not_allowed: "This account may not sign in here.",
+};
+
 /** Ends a device token on the agent too. False when the agent could not be asked, so the token still works there. */
 export async function endToken(apiBaseUrl: string, token: string): Promise<boolean> {
+  if (token === LOGIN) return loginAt(apiBaseUrl).signOut();
   if (credentialKind(token) !== "device") return true;
   try {
     const r = await apiFetch(apiBaseUrl, token, "/api/v2/devices/current", { method: "DELETE" });

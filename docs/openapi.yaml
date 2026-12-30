@@ -41,6 +41,7 @@ tags:
   - name: Inbound
   - name: Knowledge
   - name: Link-codes
+  - name: Login
   - name: Logs
   - name: MCP
   - name: Media
@@ -2028,6 +2029,324 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
+  /api/v2/auth/login:
+    get:
+      operationId: getAuthLogin
+      summary: Login providers people can sign in with
+      description: "Public: what buttons to show; names only."
+      tags:
+        - Login
+      security: []
+      responses:
+        "200":
+          description: Login providers people can sign in with
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  providers:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        label:
+                          type: string
+                      required:
+                        - id
+                        - label
+                required:
+                  - providers
+  /api/v2/auth/login/renew:
+    post:
+      operationId: postAuthLoginRenew
+      summary: New tokens for a renewal token
+      description: |-
+        Each renewal token is good once (for a minute more, so that two tabs do not get in each other's way). Later use of an old one ends the sign-in, because somebody may have a copy.
+
+        Public: the renewal token is the credential; wrong ones are limited per address.
+      tags:
+        - Login
+      security: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+          description: Retrying with the same key (and body) within 24 hours returns the first answer instead of doing it again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                renewalToken:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+              required:
+                - renewalToken
+      responses:
+        "200":
+          description: New tokens for a renewal token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                    description: "Send it as `Authorization: Bearer`, or as the credential of a WebSocket."
+                  expiresAt:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  renewalToken:
+                    type: string
+                    description: Swap it for new tokens before `token` ends. Good once.
+                  signedInUntil:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: After this the person signs in at the provider again.
+                required:
+                  - token
+                  - expiresAt
+                  - renewalToken
+                  - signedInUntil
+        "400":
+          $ref: "#/components/responses/Problem"
+          description: The request body or query is not valid.
+        "401":
+          $ref: "#/components/responses/Problem"
+          description: Not signed in.
+        "429":
+          $ref: "#/components/responses/Problem"
+          description: Too many requests.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
+  /api/v2/auth/login/sign-out:
+    post:
+      operationId: postAuthLoginSignOut
+      summary: End a sign-in, or all of this person
+      description: "Public: the renewal token is the credential, so that a page can sign out after its login token has ended."
+      tags:
+        - Login
+      security: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+          description: Retrying with the same key (and body) within 24 hours returns the first answer instead of doing it again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                renewalToken:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                everywhere:
+                  default: false
+                  type: boolean
+              required:
+                - renewalToken
+      responses:
+        "204":
+          description: End a sign-in, or all of this person
+        "400":
+          $ref: "#/components/responses/Problem"
+          description: The request body or query is not valid.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
+  /api/v2/auth/login/token:
+    post:
+      operationId: postAuthLoginToken
+      summary: Swap the code of a sign-in for tokens
+      description: "Public: the page has no credential until it swaps its code; wrong ones are limited per address."
+      tags:
+        - Login
+      security: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+          description: Retrying with the same key (and body) within 24 hours returns the first answer instead of doing it again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                verifier:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  description: The secret `challenge` was made of.
+              required:
+                - code
+                - verifier
+      responses:
+        "200":
+          description: Swap the code of a sign-in for tokens
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                    description: "Send it as `Authorization: Bearer`, or as the credential of a WebSocket."
+                  expiresAt:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  renewalToken:
+                    type: string
+                    description: Swap it for new tokens before `token` ends. Good once.
+                  signedInUntil:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: After this the person signs in at the provider again.
+                required:
+                  - token
+                  - expiresAt
+                  - renewalToken
+                  - signedInUntil
+        "400":
+          $ref: "#/components/responses/Problem"
+          description: The request body or query is not valid.
+        "401":
+          $ref: "#/components/responses/Problem"
+          description: Not signed in.
+        "429":
+          $ref: "#/components/responses/Problem"
+          description: Too many requests.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
+  /api/v2/auth/sign-ins:
+    get:
+      operationId: getAuthSignIns
+      summary: Who is signed in through a login provider
+      description: Requires `auth:manage`.
+      tags:
+        - Login
+      x-required-scope: auth:manage
+      parameters:
+        - name: userId
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 300
+      responses:
+        "200":
+          description: Who is signed in through a login provider
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  signIns:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        userId:
+                          type: string
+                        provider:
+                          type: string
+                        email:
+                          type: string
+                        name:
+                          type: string
+                        createdAt:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        renewedAt:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        expiresAt:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - id
+                        - userId
+                        - provider
+                        - createdAt
+                        - renewedAt
+                        - expiresAt
+                required:
+                  - signIns
+        "400":
+          $ref: "#/components/responses/Problem"
+          description: The request body or query is not valid.
+        "401":
+          $ref: "#/components/responses/Problem"
+          description: Not signed in.
+        "403":
+          $ref: "#/components/responses/Problem"
+          description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
+  /api/v2/auth/sign-ins/{id}:
+    delete:
+      operationId: deleteAuthSignInsById
+      summary: End a sign-in
+      description: Requires `auth:manage`.
+      tags:
+        - Login
+      x-required-scope: auth:manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: End a sign-in
+        "401":
+          $ref: "#/components/responses/Problem"
+          description: Not signed in.
+        "403":
+          $ref: "#/components/responses/Problem"
+          description: Signed in, but without the scope this needs.
+        "404":
+          $ref: "#/components/responses/Problem"
+          description: Not found (or not yours).
         "503":
           $ref: "#/components/responses/Problem"
           description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
@@ -7728,6 +8047,84 @@ paths:
                     type: boolean
                 required:
                   - ready
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
+  /login/{provider}:
+    get:
+      operationId: getLoginByProvider
+      summary: Sign in with a login provider (open it in the browser)
+      description: |-
+        Open it as a page, not with fetch. `challenge` is the SHA-256, in base64url, of a secret the page keeps. Afterwards the browser is sent to `return_to` (its origin must be in `auth.login.return_to`) with `#agento_login=<code>`, or `#agento_login_error=cancelled|failed|unavailable|not_allowed`.
+
+        Public: the first step of signing in; sends the browser to the login provider.
+      tags:
+        - Login
+      security: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: return_to
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 2000
+        - name: challenge
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: Sign in with a login provider (open it in the browser)
+          content:
+            text/html:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/Problem"
+          description: The request body or query is not valid.
+        "404":
+          $ref: "#/components/responses/Problem"
+          description: Not found (or not yours).
+        "429":
+          $ref: "#/components/responses/Problem"
+          description: Too many requests.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
+  /login/callback/{provider}:
+    get:
+      operationId: getLoginCallbackByProvider
+      summary: Where the browser returns after signing in at a login provider
+      description: |-
+        Register this address at the provider. Each has one of its own.
+
+        Public: the browser returns here from the login provider; only a live, single-use state is accepted.
+      tags:
+        - Login
+      security: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Where the browser returns after signing in at a login provider
+          content:
+            text/html:
+              schema:
+                type: string
+        "404":
+          $ref: "#/components/responses/Problem"
+          description: Not found (or not yours).
         "503":
           $ref: "#/components/responses/Problem"
           description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.

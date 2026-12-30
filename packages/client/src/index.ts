@@ -28,3 +28,5 @@ export function createAgentoClient(options: AgentoClientOptions) {
 }
 
 export type AgentoClient = ReturnType<typeof createAgentoClient>;
+
+export * from './login.ts';

@@ -86,7 +86,8 @@ export function checkedAddress(raw: string): URL {
 
 export interface OutboundRequest {
   url: string;
-  auth: OutboundAuth;
+  /** Left out where the headers or the body prove enough by themselves. */
+  auth?: OutboundAuth;
   /** The same for every try of one message, so that a repeat can be dropped. */
   id: string;
   body: string;
@@ -193,8 +194,8 @@ export class Outbound {
     return { token: json.access_token, until: this.deps.now() + Math.max(lives - RENEW_BEFORE_MS, lives / 2) };
   }
 
-  /** GETs an address. Without `auth` nothing says who is calling, for addresses where the headers given are proof enough. */
-  async get(req: Pick<OutboundRequest, 'url' | 'headers' | 'timeoutMs'> & { auth?: OutboundAuth; id: string }): Promise<OutboundAnswer> {
+  /** GETs an address. */
+  async get(req: Omit<OutboundRequest, 'body' | 'contentType'>): Promise<OutboundAnswer> {
     const url = checkedAddress(req.url);
     return this.send(url, { ...req.headers, ...(req.auth ? await this.headers(req.auth, { url, id: req.id, body: '' }) : {}) }, undefined, req.timeoutMs);
   }
@@ -203,10 +204,10 @@ export class Outbound {
   async post(req: OutboundRequest): Promise<OutboundAnswer> {
     const url = checkedAddress(req.url);
     const once = async (renew: boolean) =>
-      this.send(url, { 'content-type': req.contentType ?? 'application/json', ...req.headers, ...(await this.headers(req.auth, { url, id: req.id, body: req.body }, renew)) }, req.body, req.timeoutMs);
+      this.send(url, { 'content-type': req.contentType ?? 'application/json', ...req.headers, ...(req.auth ? await this.headers(req.auth, { url, id: req.id, body: req.body }, renew) : {}) }, req.body, req.timeoutMs);
     const answer = await once(false);
     // The login server may have taken a token back before its time.
-    return answer.status === 401 && req.auth.mode === 'oauth_client' ? once(true) : answer;
+    return answer.status === 401 && req.auth?.mode === 'oauth_client' ? once(true) : answer;
   }
 
   private async send(url: URL, headers: Record<string, string>, body: string | undefined, timeoutMs: number): Promise<OutboundAnswer> {

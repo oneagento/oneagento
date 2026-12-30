@@ -8,6 +8,7 @@ import { describeError } from '@oneagento/kernel';
 import { mixedAlgorithms } from './jwt-algorithms.ts';
 import { isLoopback, isLoopbackName } from './loopback.ts';
 import { askUrl } from './ask-url.ts';
+import { login } from './logins.ts';
 
 function sameSecret(a: string, b: string): boolean {
   const x = Buffer.from(a);
@@ -226,4 +227,5 @@ export const BUILTIN_AUTHENTICATORS: Record<string, AuthenticatorFactory> = {
   channel_allowlist: channelAllowlist,
   jwt,
   ask_url: askUrl,
+  login,
 };

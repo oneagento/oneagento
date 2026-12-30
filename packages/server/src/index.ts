@@ -1,4 +1,5 @@
 export * from './http.ts';
+export * from './page.ts';
 export * from './cursor.ts';
 export * from './restart.ts';
 export { IdempotencyCache } from './idempotency.ts';

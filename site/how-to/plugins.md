@@ -115,6 +115,51 @@ auth:
 - `request.transport` is `http`, `ws` or `channel`. In a browser's WebSocket the credential comes as `Authorization: Bearer …`, made
   from the first message, so read that too when your page uses the socket.
 
+## A login provider of your own
+
+For a "Sign in with …" button whose service speaks neither OpenID Connect nor GitHub's way. The agent does the rest: the check that the
+answer belongs to this browser, `who`, the tokens of the page and signing out.
+
+```js
+// index.mjs
+export function agentoFeature() {
+  return {
+    name: 'club-login',
+    plugin: {
+      name: 'club-login',
+      setup(ctx) {
+        ctx.register({ kind: 'auth-provider' }, 'club', (options, services) => ({
+          // Where to send the browser.
+          async begin(attempt) {
+            const to = new URL('https://club.example.com/login');
+            to.search = new URLSearchParams({ client: options.client_id, back: attempt.redirectUri, state: attempt.state });
+            return to.href;
+          },
+          // The browser is back at `callback`. Who is it?
+          async finish(attempt, callback) {
+            const code = callback.searchParams.get('code');
+            if (!code) throw Object.assign(new Error('cancelled at the club'), { code: 'cancelled' });
+            const member = await askTheClub(code, services.resolveSecret(options.client_secret));
+            return { subject: member.id, name: member.name, email: member.verifiedEmail, claims: member };
+          },
+        }));
+      },
+    },
+  };
+}
+```
+
+```yaml
+auth:
+  providers:
+    club: { kind: club, label: Club card, client_id: my-agent, client_secret: "${secret:CLUB_SECRET}" }
+```
+
+- The service must send `state` back unchanged. If it knows PKCE, give it `attempt.challenge` and later `attempt.verifier`.
+- `subject` must never change and never be given to somebody else. Leave `email` out unless the service has checked it.
+- To say why it failed, throw an error with `code`: `cancelled`, `failed`, `unavailable` or `not_allowed`. The page hears only the code; the
+  message goes to the log.
+
 ## Other things a plugin can add
 
 `ctx.register({ kind }, name, value)` works the same way for every kind of extension. The plugins of OneAgento are the examples to read,

@@ -10,4 +10,6 @@ export * from './posture.ts';
 export * from './identity.ts';
 export * from './outbound.ts';
 export * from './ask-url.ts';
+export * from './login-providers.ts';
+export * from './logins.ts';
 export * from './feature.ts';

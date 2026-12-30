@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { a2aFeature } from '@oneagento/a2a';
 import { authFeature } from '@oneagento/auth';
@@ -22,7 +22,7 @@ import { memoryFeature } from '@oneagento/memory';
 import { SKILLS, skillsFeature, toolsCoreFeature } from '@oneagento/tools-core';
 import { serverFeature } from '@oneagento/server';
 import { heartbeatFeature, inboundFeature, notifierFeature, triggersFeature } from '@oneagento/triggers';
-import { FakeLlm } from '@oneagento/testkit';
+import { FakeLlm, FakeLoginServer } from '@oneagento/testkit';
 import type { ScriptStep } from '@oneagento/testkit';
 import { createApp, resolvePlugin } from '../src/index.ts';
 import type { App } from '../src/index.ts';
@@ -120,7 +120,7 @@ describe('sign-in on every route', () => {
     expect(routes.length).toBeGreaterThan(20);
     for (const r of routes) expect(Boolean(r.scope) !== Boolean(r.public), `${r.method} ${r.path}`).toBe(true);
     expect(routes.filter((r) => r.public).map((r) => r.path).sort()).toEqual([
-      '/.well-known/jwks.json', '/api/v1/auth/visitor', '/api/v1/pairing/exchange', '/api/v2/auth/visitor', '/api/v2/openapi.json', '/api/v2/pairing/exchange', '/health', '/health/live', '/health/ready', '/media/:id', '/oauth/callback', '/oauth/flows/:id',
+      '/.well-known/jwks.json', '/api/v1/auth/visitor', '/api/v1/pairing/exchange', '/api/v2/auth/login', '/api/v2/auth/login/renew', '/api/v2/auth/login/sign-out', '/api/v2/auth/login/token', '/api/v2/auth/visitor', '/api/v2/openapi.json', '/api/v2/pairing/exchange', '/health', '/health/live', '/health/ready', '/login/:provider', '/login/callback/:provider', '/media/:id', '/oauth/callback', '/oauth/flows/:id',
     ]);
   });
 
@@ -392,7 +392,7 @@ describe('public listener (#18)', () => {
     // Operator routes do not exist there, even with the admin token.
     for (const path of ['/api/v2/sessions', '/api/v2/config', '/health', '/api/v2/openapi.json']) expect(await status(`${pub}${path}`), path).toBe(404);
     expect(await status(`${base}/api/v2/sessions`)).toBe(200);
-    expect(app.kernel.services.get(HTTP_PUBLIC).routes.map((r) => r.path).sort()).toEqual(['/.well-known/jwks.json', '/health/live', '/media/:id', '/oauth/callback', '/oauth/flows/:id']);
+    expect(app.kernel.services.get(HTTP_PUBLIC).routes.map((r) => r.path).sort()).toEqual(['/.well-known/jwks.json', '/health/live', '/login/:provider', '/login/callback/:provider', '/media/:id', '/oauth/callback', '/oauth/flows/:id']);
   });
 });
 
@@ -4183,5 +4183,152 @@ describe('signing in through a user service of the company', () => {
     ws.addEventListener('open', () => ws.send(JSON.stringify({ type: 'auth', token: 'tok-mara' })));
     expect(await closed(ws)).toBe(1013);
     expect(JSON.parse(frames[0] ?? '{}')).toMatchObject({ type: 'error', problem: { status: 503, code: 'sign_in_unavailable' } });
+  });
+});
+
+describe('signing in with a login provider', () => {
+  let provider: FakeLoginServer;
+  beforeEach(async () => { provider = await new FakeLoginServer().start(); });
+  afterEach(() => { vi.restoreAllMocks(); provider.stop(); });
+
+  const yaml = () => `auth:\n  providers:\n    google: {kind: oidc, issuer: "${provider.url}", client_id: ${provider.clientId}, client_secret: ${provider.clientSecret}}\n  login: {return_to: ["https://shop.example.com"]}\n  authenticators:\n    - {type: login, role: member, who: anyone}\n    - {type: operator_token, role: operator}\n  roles:\n    member: {scopes: [chat, "sessions:own"], agent: helpdesk, rate_per_minute: 60}\nagents:\n  catalog:\n    - {id: helpdesk, tools: {modes: [r]}}\n`;
+  const manual = (url: string) => fetch(url, { redirect: 'manual', headers: { connection: 'close' } });
+
+  /** A browser with a page of its own, storage included, using the helper of @oneagento/client. */
+  async function browser(page = `${base}/ui/`) {
+    const { createAgentoLogin } = await import('@oneagento/client');
+    const kept = new Map<string, string>();
+    let opened = '';
+    const login = createAgentoLogin({
+      baseUrl: base, returnTo: () => page, open: (a) => { opened = a; },
+      fetch: ((input, init) => fetch(input, { ...init, headers: { ...(init?.headers as Record<string, string>), connection: 'close' } })) as typeof fetch,
+      storage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v), removeItem: (k) => void kept.delete(k) },
+    });
+    /** To the provider and back; returns the address the page is opened with. */
+    const trip = async () => {
+      await login.start('google');
+      const first = await manual(opened);
+      expect(first.status, await first.clone().text()).toBe(303);
+      const back = await manual((await provider.visit(first.headers.get('location') ?? '')).href);
+      return back.headers.get('location') ?? '';
+    };
+    return { login, kept, trip, opened: () => opened };
+  }
+
+  it('takes a person from the button to a chat of their own', async () => {
+    await boot(yaml(), [{ text: 'Hello Mara.' }]);
+    const b = await browser();
+    expect(await b.login.providers()).toEqual([{ id: 'google', label: 'Google' }]);
+    expect(await b.login.token()).toBeUndefined();
+    const at = await b.trip();
+    expect(at.startsWith(`${base}/ui/#agento_login=`)).toBe(true);
+    expect(await b.login.finish(at)).toBe('signed_in');
+    expect(await b.login.finish(`${base}/ui/`)).toBe('none');
+    const token = (await b.login.token()) ?? '';
+    expect((await call('GET', '/api/v2/me', { token })).json).toMatchObject({ kind: 'login', userId: 'google-1184', role: 'member', trust: 'untrusted' });
+    const sid = (await call('POST', '/api/v2/messages', { token, body: { text: 'hi', wait: true } })).json.sessionId as string;
+
+    // Another person sees nothing of it.
+    provider.person = { sub: '2', name: 'Ben' };
+    const other = await browser();
+    expect(await other.login.finish(await other.trip())).toBe('signed_in');
+    const ben = (await other.login.token()) ?? '';
+    expect((await call('GET', '/api/v2/sessions', { token: ben })).json.sessions).toEqual([]);
+    expect((await call('GET', `/api/v2/sessions/${sid}`, { token: ben })).status).toBe(404);
+    expect((await call('GET', `/api/v2/sessions/${sid}`, { token })).status).toBe(200);
+    expect((await call('GET', '/api/v2/auth/sign-ins', { token: ben })).status).toBe(403);
+    expect((await call('GET', '/api/v2/auth/sign-ins')).json.signIns).toHaveLength(2);
+  });
+
+  it('keeps an open connection when its token ends, and closes it when the person signs out', async () => {
+    await boot(yaml());
+    const { LIVE_CONNECTIONS } = await import('@oneagento/server');
+    const live = app!.kernel.services.get(LIVE_CONNECTIONS); // eslint-disable-line @typescript-eslint/no-non-null-assertion
+    const b = await browser();
+    await b.login.finish(await b.trip());
+    const first = (await b.login.token()) ?? '';
+    const c = connect({ protocols: ['agento.v2', `agento.login.${first}`] });
+    await c.frame((f) => f.type === 'ready');
+    const chat = new WebSocket(`${base.replace('http', 'ws')}/engine/ws/web-login`, ['agento.v1', `agento.login.${first}`]); // the one of the web app
+    const chatClosed = new Promise<number>((resolve) => chat.addEventListener('close', (e) => resolve(e.code)));
+    await new Promise((resolve) => chat.addEventListener('message', resolve, { once: true }));
+
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now + 20 * 60_000);
+    expect(await live.recheck()).toBe(0);
+    expect((await call('GET', '/api/v2/me', { token: first })).status).toBe(401);
+    // The page notices by itself; two parts of it that ask at once cause one renewal.
+    const [x, y] = await Promise.all([b.login.token(), b.login.token()]);
+    expect(x).toBe(y);
+    expect(x).not.toBe(first);
+    expect((await call('GET', '/api/v2/me', { token: x })).status).toBe(200);
+
+    expect(await b.login.signOut()).toBe(true);
+    expect(await c.closed()).toEqual({ code: 4401 });
+    expect(await chatClosed).toBe(4401);
+    expect((await call('GET', '/api/v2/me', { token: x })).status).toBe(401);
+    expect(b.login.signedIn).toBe(false);
+  });
+
+  it('lets the operator end a sign-in; the page then knows it is signed out', async () => {
+    await boot(yaml());
+    const b = await browser();
+    await b.login.finish(await b.trip());
+    const token = (await b.login.token()) ?? '';
+    const [one] = (await call('GET', '/api/v2/auth/sign-ins?userId=google-1184')).json.signIns as { id: string }[];
+    expect((await call('DELETE', `/api/v2/auth/sign-ins/${one?.id}`)).status).toBe(204);
+    expect((await call('DELETE', `/api/v2/auth/sign-ins/${one?.id}`)).status).toBe(404);
+    expect((await call('GET', '/api/v2/me', { token })).status).toBe(401);
+    expect(await b.login.token(token)).toBeUndefined();
+    expect(b.login.signedIn).toBe(false);
+  });
+
+  it('stays signed in while the agent does not answer', async () => {
+    await boot(yaml());
+    const b = await browser();
+    await b.login.finish(await b.trip());
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now + 20 * 60_000);
+    await app?.stop();
+    app = undefined;
+    await expect(b.login.token()).rejects.toThrow('does not answer');
+    expect(b.login.signedIn).toBe(true);
+    expect(await b.login.signOut()).toBe(false); // the page says so: the sign-in still stands on the agent
+  });
+
+  it('does not open the server when anybody in the world would get an agent with all tools', async () => {
+    await expect(boot(yaml().replace(', agent: helpdesk', ''))).rejects.toThrow(/name: 'http'/);
+  });
+
+  it('sends nobody to a page that is not on the list, and shows a page instead of an error', async () => {
+    await boot(yaml());
+    const good = 'x'.repeat(43);
+    const go = async (query: Record<string, string>, id = 'google') => {
+      const res = await manual(`${base}/login/${id}?${new URLSearchParams(query).toString()}`);
+      return { status: res.status, type: (res.headers.get('content-type') ?? '').split(';')[0], location: res.headers.get('location') };
+    };
+    expect(await go({ return_to: 'https://shop.example.com/help', challenge: good })).toMatchObject({ status: 303, location: expect.stringContaining(`${provider.url}/authorize`) });
+    expect(await go({ return_to: 'https://shop.example.com.evil.com/', challenge: good })).toEqual({ status: 400, type: 'text/html', location: null });
+    expect(await go({ return_to: 'https://shop.example.com/', challenge: 'short' })).toEqual({ status: 400, type: 'text/html', location: null });
+    expect(await go({ return_to: 'https://shop.example.com/', challenge: good }, 'github')).toEqual({ status: 404, type: 'text/html', location: null });
+    const lost = await manual(`${base}/login/callback/google?state=made-up&code=x`);
+    expect([lost.status, lost.headers.get('location')]).toEqual([404, null]);
+    // The Host header never decides where the provider sends the browser.
+    const path = `/login/google?return_to=${encodeURIComponent('https://shop.example.com/')}&challenge=${good}`;
+    expect(await rawGet(path, 'evil.example')).toBe(421);
+  });
+
+  it('says why a sign-in did not work, and what a stolen code is worth', async () => {
+    await boot(yaml());
+    const b = await browser();
+    provider.cancel = true;
+    expect(await b.login.finish(await b.trip())).toBe('cancelled');
+    provider.cancel = false;
+    const at = await b.trip();
+    // Somebody sends a person a link with a code of their own sign-in, or gets hold of the code of another.
+    const thief = await browser();
+    expect(await thief.login.finish(at)).toBe('failed');
+    for (let i = 0; i < 31; i++) await call('POST', '/api/v2/auth/login/renew', { token: null, body: { renewalToken: `lr_guess${i}` } });
+    expect((await call('POST', '/api/v2/auth/login/renew', { token: null, body: { renewalToken: 'lr_guess' } })).status).toBe(429);
   });
 });

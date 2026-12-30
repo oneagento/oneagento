@@ -2,13 +2,15 @@ import { CLOCK, CONFIG, SECRETS, publicAddress } from '@oneagento/config';
 import type { Feature, SecretResolver } from '@oneagento/config';
 import { DIAGNOSTICS, sharedLimiter, token } from '@oneagento/kernel';
 import type { ServiceContainer } from '@oneagento/kernel';
-import { CREDENTIALS, CredentialStore, DB, SECURITY_EVENTS, USERS } from '@oneagento/store';
+import { CREDENTIALS, CredentialStore, DB, HOUSEKEEPERS, OneTimeStore, SECURITY_EVENTS, USERS } from '@oneagento/store';
 import { ApiKeyStore } from './api-keys.ts';
 import { BUILTIN_AUTHENTICATORS } from './builtin.ts';
 import { chainOf, registerAuthSchema, rolesOf } from './config.ts';
 import { POSTURE_RULES, PostureService, blockingFindings, coreRules, isExposed, registerSecuritySchema } from './posture.ts';
 import type { PostureFinding, PostureRule } from './posture.ts';
 import { IdentityKeys } from './identity.ts';
+import { AUTH_PROVIDERS, BUILTIN_LOGIN_PROVIDERS } from './login-providers.ts';
+import { LoginService } from './logins.ts';
 import { Outbound } from './outbound.ts';
 import { AuthService } from './service.ts';
 import { PairingService } from './pairing.ts';
@@ -22,6 +24,10 @@ export const AUTH_SERVICES = token<AuthServices>('auth-services');
 export const IDENTITY_KEYS = token<IdentityKeys>('identity-keys');
 /** Calls addresses from the settings and proves who is calling. */
 export const OUTBOUND = token<Outbound>('outbound');
+/** People signing in with Google, GitHub or their company. Needs the database. */
+export const LOGINS = token<LoginService>('logins');
+/** Values that can be fetched once: a sign-in on its way through the browser. Needs the database. */
+export const ONE_TIME = token<OneTimeStore>('one-time');
 export const POSTURE = token<PostureService>('posture');
 
 /**
@@ -39,6 +45,8 @@ export function postureBlocking(services: ServiceContainer, surface: string, opt
 }
 
 export const VISITOR_SECRET = 'AGENTO_VISITOR_SECRET';
+/** Key for the tokens of people who signed in through a login provider. Changing it signs everybody out. */
+export const LOGIN_SECRET = 'AGENTO_LOGIN_SECRET';
 export const PAIRING_SECRET = 'AGENTO_PAIRING_SIGNING_SECRET';
 /** Key for the credentials this instance holds for other services (OAuth tokens). */
 export const CREDENTIALS_SECRET = 'AGENTO_CREDENTIALS_KEY';
@@ -61,8 +69,13 @@ export function authFeature(options: AuthFeatureOptions = {}): Feature {
       critical: true,
       setup(ctx) {
         for (const [name, factory] of Object.entries(BUILTIN_AUTHENTICATORS)) ctx.register(AUTHENTICATORS, name, factory);
+        for (const [kind, factory] of Object.entries(BUILTIN_LOGIN_PROVIDERS)) ctx.register(AUTH_PROVIDERS, kind, factory);
         ctx.register(POSTURE_RULES, 'core', coreRules);
         const s = ctx.services;
+        ctx.register(HOUSEKEEPERS, 'sign-ins', {
+          eraseUser: async (userId) => (s.has(DB) ? s.get(LOGINS).eraseUser(userId) : 0),
+          sweep: async (now) => (s.has(DB) ? s.get(LOGINS).sweep(now) : 0),
+        });
         s.provide(POSTURE, (c) =>
           new PostureService({
             config: c.get(CONFIG), rules: ctx.registry(POSTURE_RULES), diagnostics: c.get(DIAGNOSTICS), logger: ctx.logger,
@@ -79,6 +92,13 @@ export function authFeature(options: AuthFeatureOptions = {}): Feature {
           return value;
         };
         s.provide(CREDENTIALS, (c) => new CredentialStore(c.get(DB), () => ownSecret(c.get(SECRETS), CREDENTIALS_SECRET), () => c.get(CLOCK).now()));
+        s.provide(ONE_TIME, (c) => new OneTimeStore(c.get(DB), () => c.get(CREDENTIALS), () => c.get(CLOCK).now()));
+        s.provide(LOGINS, (c) => new LoginService({
+          db: c.get(DB), oneTime: c.get(ONE_TIME), config: c.get(CONFIG), providers: ctx.registry(AUTH_PROVIDERS), services: () => c.get(AUTH_SERVICES),
+          secret: () => ownSecret(c.get(SECRETS), LOGIN_SECRET), clock: c.get(CLOCK), logger: ctx.logger,
+          audit: (kind, detail, principalId) => void c.tryGet(SECURITY_EVENTS)?.append(kind, detail, principalId).catch(() => undefined),
+          ensureUser: async (id, name) => { if (c.has(USERS)) await c.get(USERS).ensure(id, name); },
+        }));
         s.provide(IDENTITY_KEYS, (c) => new IdentityKeys({
           store: c.get(CREDENTIALS), now: () => c.get(CLOCK).now(),
           issuer: () => publicAddress(c.get(CONFIG)) || `http://127.0.0.1:${c.get(CONFIG).get<number>('server.port')}`,
@@ -112,6 +132,7 @@ export function authFeature(options: AuthFeatureOptions = {}): Feature {
             },
             platformUser: async (channelType, platformRef) => (c.has(USERS) ? await c.get(USERS).resolveIdentity(channelType, platformRef) : undefined),
             outbound: () => c.get(OUTBOUND),
+            logins: () => (c.has(DB) ? c.get(LOGINS) : undefined),
             limiter: sharedLimiter(c),
           };
         });
@@ -133,6 +154,11 @@ export function authFeature(options: AuthFeatureOptions = {}): Feature {
           for (const e of chain) {
             if (!registry.has(e.type)) problems.push(`authenticator type '${e.type}' is not installed`);
             else if (e.role && !roles[e.role]) problems.push(`authenticator '${e.type}' uses role '${e.role}', which is not defined, so its callers get no permissions`);
+          }
+          const kinds = ctx.registry(AUTH_PROVIDERS);
+          for (const [id, p] of Object.entries(config.get<Record<string, { kind: string; client_secret?: string }>>('auth.providers'))) {
+            if (!kinds.has(p.kind)) problems.push(`auth.providers.${id}: the kind '${p.kind}' is not installed`);
+            else if (p.client_secret && !s.get(AUTH_SERVICES).resolveSecret(p.client_secret)) problems.push(`auth.providers.${id}: its client_secret is not set, so nobody can sign in with it`);
           }
           if (chain.length === 0) problems.push('no authenticators are configured, so nobody can sign in');
           if (problems.length === 0) ctx.diagnostics.ok(`${chain.map((e) => e.type).join(', ')}`);

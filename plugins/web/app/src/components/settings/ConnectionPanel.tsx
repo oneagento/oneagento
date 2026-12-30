@@ -1,13 +1,13 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ModalSection } from "../ui/Modal";
-import { credentialKind } from "../../lib/api";
+import { credentialKind, loginAt } from "../../lib/api";
 import { OWN_SERVER } from "../../lib/server";
-import { browserName, endToken, signInWithCode, SignIn } from "../../lib/signIn";
+import { browserName, endToken, loginProviders, signInWithCode, SignIn } from "../../lib/signIn";
 import { turnOff } from "../../lib/alerts";
 import { Spinner } from "./common";
 
 const TOKEN_LABEL: Record<string, string> = {
-  admin: "admin token", apikey: "API key", visitor: "visitor token", device: "device token", jwt: "sign-in token (JWT)",
+  admin: "admin token", apikey: "API key", visitor: "visitor token", device: "device token", jwt: "sign-in token (JWT)", login: "login token",
 };
 
 /** How the agent recognised this browser, in words. */
@@ -29,6 +29,8 @@ export interface ConnectionPanelProps {
   signIn: SignIn;
   /** The code from a sign-in link, or empty. */
   linkCode: string;
+  /** Why coming back from a login provider did not work, or empty. */
+  loginProblem: string;
   onSignedIn: () => void;
 }
 
@@ -37,18 +39,27 @@ const note: React.CSSProperties = { fontSize: 12, color: "var(--text-muted)" };
 const address = (typed: string) => typed.trim().replace(/\/+$/, "");
 
 export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
-  apiBaseUrl, setApiBaseUrl, adminToken, setAdminToken, signIn, linkCode, onSignedIn,
+  apiBaseUrl, setApiBaseUrl, adminToken, setAdminToken, signIn, linkCode, loginProblem, onSignedIn,
 }) => {
   const [server, setServer] = useState(apiBaseUrl);
   const [code, setCode] = useState(linkCode);
   const [name, setName] = useState(browserName);
   const [tokenInput, setTokenInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(loginProblem);
+  const [providers, setProviders] = useState<{ id: string; label: string }[]>([]);
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<"idle" | "testing" | "ok" | "error">("idle");
 
   const signedIn = signIn.state === "in";
+
+  useEffect(() => { if (loginProblem) setError(loginProblem); }, [loginProblem]);
+  useEffect(() => {
+    let cancelled = false;
+    if (!signedIn) void loginProviders(apiBaseUrl).then(p => { if (!cancelled) setProviders(p); });
+    return () => { cancelled = true; };
+  }, [apiBaseUrl, signedIn]);
+
 
   const remember = (token: string) => {
     const url = OWN_SERVER ? apiBaseUrl : address(server);
@@ -64,6 +75,12 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
     setMessage("");
     try { await what(); } catch (e) { setError(e instanceof Error ? e.message : "That did not work."); } finally { setBusy(false); }
   };
+
+  const signInWith = (id: string) => run(async () => {
+    const url = OWN_SERVER ? apiBaseUrl : address(server);
+    if (!OWN_SERVER) localStorage.setItem("apiBaseUrl", url);
+    await loginAt(url).start(id);
+  });
 
   const redeem = () => run(async () => {
     const url = OWN_SERVER ? apiBaseUrl : address(server);
@@ -128,13 +145,22 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
         </ModalSection>
       )}
 
+      {!signedIn && providers.length > 0 && (
+        <ModalSection label="Sign in with your account">
+          {signIn.state === "unsure" && <div style={{ fontSize: 12, color: "var(--warning)" }}>The agent cannot check your sign-in just now. It tries again by itself; there is no need to sign in anew.</div>}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {providers.map(p => <button key={p.id} className="btn btn-primary" onClick={() => void signInWith(p.id)} disabled={busy}>Sign in with {p.label}</button>)}
+          </div>
+        </ModalSection>
+      )}
+
       {(!signedIn || code) && (
         <ModalSection
           label={signedIn ? "Sign in again with a new code" : "Sign in with a one-time code"}
           note={<>On the computer of the agent, run <code style={{ whiteSpace: "nowrap" }}>agento pair --admin</code> and enter the code here. Without <code style={{ whiteSpace: "nowrap" }}>--admin</code> the code only allows chatting. This browser then gets access of its own, which you can end at any time.</>}
         >
           {signIn.state === "unreachable" && OWN_SERVER && <div style={{ fontSize: 12, color: "var(--error)" }}>The agent does not answer. Is it running?</div>}
-          {signIn.state === "unsure" && <div style={{ fontSize: 12, color: "var(--warning)" }}>The agent cannot check your sign-in just now. It tries again by itself; there is no need to sign in anew.</div>}
+          {signIn.state === "unsure" && !providers.length && <div style={{ fontSize: 12, color: "var(--warning)" }}>The agent cannot check your sign-in just now. It tries again by itself; there is no need to sign in anew.</div>}
           {signIn.state === "out" && adminToken && <div style={{ fontSize: 12, color: "var(--warning)" }}>The access saved in this browser no longer works.</div>}
           <form style={{ display: "flex", flexDirection: "column", gap: 10 }} onSubmit={e => { e.preventDefault(); void redeem(); }}>
             <label style={small}>

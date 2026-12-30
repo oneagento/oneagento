@@ -704,6 +704,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Login providers people can sign in with
+         * @description Public: what buttons to show; names only.
+         */
+        get: operations["getAuthLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/login/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New tokens for a renewal token
+         * @description Each renewal token is good once (for a minute more, so that two tabs do not get in each other's way). Later use of an old one ends the sign-in, because somebody may have a copy.
+         *
+         *     Public: the renewal token is the credential; wrong ones are limited per address.
+         */
+        post: operations["postAuthLoginRenew"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/login/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a sign-in, or all of this person
+         * @description Public: the renewal token is the credential, so that a page can sign out after its login token has ended.
+         */
+        post: operations["postAuthLoginSignOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/login/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Swap the code of a sign-in for tokens
+         * @description Public: the page has no credential until it swaps its code; wrong ones are limited per address.
+         */
+        post: operations["postAuthLoginToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who is signed in through a login provider
+         * @description Requires `auth:manage`.
+         */
+        get: operations["getAuthSignIns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/sign-ins/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End a sign-in
+         * @description Requires `auth:manage`.
+         */
+        delete: operations["deleteAuthSignInsById"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/auth/visitor": {
         parameters: {
             query?: never;
@@ -2488,6 +2610,50 @@ export interface paths {
          * @description Public: readiness probe.
          */
         get: operations["getHealthReady"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/login/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign in with a login provider (open it in the browser)
+         * @description Open it as a page, not with fetch. `challenge` is the SHA-256, in base64url, of a secret the page keeps. Afterwards the browser is sent to `return_to` (its origin must be in `auth.login.return_to`) with `#agento_login=<code>`, or `#agento_login_error=cancelled|failed|unavailable|not_allowed`.
+         *
+         *     Public: the first step of signing in; sends the browser to the login provider.
+         */
+        get: operations["getLoginByProvider"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/login/callback/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where the browser returns after signing in at a login provider
+         * @description Register this address at the provider. Each has one of its own.
+         *
+         *     Public: the browser returns here from the login provider; only a live, single-use state is accepted.
+         */
+        get: operations["getLoginCallbackByProvider"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4524,6 +4690,225 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getAuthLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Login providers people can sign in with */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        providers: {
+                            id: string;
+                            label: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    postAuthLoginRenew: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key (and body) within 24 hours returns the first answer instead of doing it again. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    renewalToken: string;
+                };
+            };
+        };
+        responses: {
+            /** @description New tokens for a renewal token */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Send it as `Authorization: Bearer`, or as the credential of a WebSocket. */
+                        token: string;
+                        expiresAt: number;
+                        /** @description Swap it for new tokens before `token` ends. Good once. */
+                        renewalToken: string;
+                        /** @description After this the person signs in at the provider again. */
+                        signedInUntil: number;
+                    };
+                };
+            };
+            /** @description The request body or query is not valid. */
+            400: components["responses"]["Problem"];
+            /** @description Not signed in. */
+            401: components["responses"]["Problem"];
+            /** @description Too many requests. */
+            429: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
+        };
+    };
+    postAuthLoginSignOut: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key (and body) within 24 hours returns the first answer instead of doing it again. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    renewalToken: string;
+                    /** @default false */
+                    everywhere?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description End a sign-in, or all of this person */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request body or query is not valid. */
+            400: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
+        };
+    };
+    postAuthLoginToken: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key (and body) within 24 hours returns the first answer instead of doing it again. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    /** @description The secret `challenge` was made of. */
+                    verifier: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Swap the code of a sign-in for tokens */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Send it as `Authorization: Bearer`, or as the credential of a WebSocket. */
+                        token: string;
+                        expiresAt: number;
+                        /** @description Swap it for new tokens before `token` ends. Good once. */
+                        renewalToken: string;
+                        /** @description After this the person signs in at the provider again. */
+                        signedInUntil: number;
+                    };
+                };
+            };
+            /** @description The request body or query is not valid. */
+            400: components["responses"]["Problem"];
+            /** @description Not signed in. */
+            401: components["responses"]["Problem"];
+            /** @description Too many requests. */
+            429: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getAuthSignIns: {
+        parameters: {
+            query?: {
+                userId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Who is signed in through a login provider */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        signIns: {
+                            id: string;
+                            userId: string;
+                            provider: string;
+                            email?: string;
+                            name?: string;
+                            createdAt: number;
+                            renewedAt: number;
+                            expiresAt: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description The request body or query is not valid. */
+            400: components["responses"]["Problem"];
+            /** @description Not signed in. */
+            401: components["responses"]["Problem"];
+            /** @description Signed in, but without the scope this needs. */
+            403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
+        };
+    };
+    deleteAuthSignInsById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description End a sign-in */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: components["responses"]["Problem"];
+            /** @description Signed in, but without the scope this needs. */
+            403: components["responses"]["Problem"];
+            /** @description Not found (or not yours). */
+            404: components["responses"]["Problem"];
             /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
@@ -8294,6 +8679,65 @@ export interface operations {
                     };
                 };
             };
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getLoginByProvider: {
+        parameters: {
+            query: {
+                return_to: string;
+                challenge: string;
+            };
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sign in with a login provider (open it in the browser) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description The request body or query is not valid. */
+            400: components["responses"]["Problem"];
+            /** @description Not found (or not yours). */
+            404: components["responses"]["Problem"];
+            /** @description Too many requests. */
+            429: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getLoginCallbackByProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where the browser returns after signing in at a login provider */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Not found (or not yours). */
+            404: components["responses"]["Problem"];
             /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };

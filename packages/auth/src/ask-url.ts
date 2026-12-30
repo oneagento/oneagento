@@ -8,7 +8,7 @@ import type { AuthContext, AuthenticatorFactory, AuthServices, Identity, Refused
 
 const field = z.string().regex(/^[^.\s]+(\.[^.\s]+)*$/, 'not the name of a field; write "id" or "data.user.id"');
 /** Prefixes of user ids the agent gives out itself: the same id must never mean two people. */
-const OWN_USER_PREFIXES = ['key-', 'visitor-'];
+export const OWN_USER_PREFIXES = ['key-', 'visitor-', 'telegram-', 'discord-'];
 
 /** Settings of `type: ask_url`, next to `type` and `role`. */
 export const AskUrlOptions = z

@@ -4,6 +4,7 @@ import { OPERATIONS, Operations, operationRoutes } from './operations.ts';
 import { PRESENCE, Presence } from './presence.ts';
 import { LIVE_CONNECTIONS, LiveConnections } from './live.ts';
 import { identityRoutes } from './routes/identity.ts';
+import { loginRoutes } from './routes/login.ts';
 import { openApiRoutes } from './routes/openapi.ts';
 import { AUTH, PostureError, postureBlocking } from '@oneagento/auth';
 import { CLOCK, CONFIG } from '@oneagento/config';
@@ -63,6 +64,7 @@ export function serverFeature(options: ServerFeatureOptions): Feature {
         ctx.register(HTTP_ROUTES, 'media', mediaRoutes);
         ctx.register(HTTP_ROUTES, 'openapi', openApiRoutes);
         ctx.register(HTTP_ROUTES, 'identity', identityRoutes);
+        ctx.register(HTTP_ROUTES, 'login', loginRoutes);
         ctx.register(HTTP_ROUTES, 'operations', operationRoutes);
         // Always present (the API document does not depend on which features run); 503 without the memory feature.
         ctx.register(HTTP_ROUTES, 'knowledge', knowledgeRoutes);

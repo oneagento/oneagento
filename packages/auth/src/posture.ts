@@ -58,6 +58,8 @@ export function openRoles(config: ConfigService): string[] {
   const out = new Set<string>();
   for (const e of chainOf(config)) {
     if ((e.type === 'visitor' || e.type === 'anonymous') && e.role) out.add(e.role);
+    // Anybody in the world can make an account at Google or GitHub.
+    if (e.type === 'login' && e.role && e.who === 'anyone') out.add(e.role);
     if (e.type === 'channel_allowlist' && e.role && Array.isArray(e.ids) && e.ids.map(String).includes('all')) out.add(e.role);
   }
   return [...out];
@@ -98,6 +100,25 @@ function jwtRules(config: ConfigService): PostureFinding[] {
     }
     if (typeof e.issuer !== 'string' || !e.issuer) findings.push({ code: `jwt_no_issuer:${i}`, level: 'warning', message: `${where} does not check who issued a token (no issuer), so a token from any issuer that shares its keys is accepted`, fix: `set ${where}.issuer` });
     if (typeof e.audience !== 'string' || !e.audience) findings.push({ code: `jwt_no_audience:${i}`, level: 'warning', message: `${where} does not check who a token is for (no audience), so tokens the identity provider issued for other applications are accepted`, fix: `set ${where}.audience` });
+  });
+  for (const [id, p] of Object.entries(config.get<Record<string, { user_prefix?: string }> | undefined>('auth.providers') ?? {})) {
+    const prefix = p.user_prefix ?? `${id}-`;
+    if (prefixes.has(prefix)) findings.push({ code: `login_shared_user_prefix:${id}`, level: 'error', message: `auth.providers.${id} names users '${prefix}<id>', and so does another way to sign in, so two people could be one user, with one set of conversations`, fix: `give auth.providers.${id} its own user_prefix` });
+    else prefixes.set(prefix, -1);
+  }
+  return findings;
+}
+
+/** `type: login` entries that let nobody in, or name what does not exist. */
+function loginRules(config: ConfigService): PostureFinding[] {
+  const findings: PostureFinding[] = [];
+  const providers = config.get<Record<string, unknown> | undefined>('auth.providers') ?? {};
+  chainOf(config).forEach((e, i) => {
+    if (e.type !== 'login') return;
+    const where = `auth.authenticators[${i}]`;
+    if (e.who === undefined) findings.push({ code: `login_without_who:${i}`, level: 'warning', message: `${where} does not say who may sign in, so it lets nobody in: anybody can have an account at Google or GitHub`, fix: `set ${where}.who to anyone, or to { domains: [example.com] }, { emails: […] } or { claims: … }` });
+    const missing = (Array.isArray(e.providers) ? e.providers.map(String) : []).filter((p) => !Object.hasOwn(providers, p));
+    if (missing.length || !Object.keys(providers).length) findings.push({ code: `login_unknown_provider:${i}`, level: 'warning', message: missing.length ? `${where} names ${missing.map((m) => `'${m}'`).join(', ')}, which auth.providers does not have` : `${where} has nobody to sign in with: auth.providers is empty`, fix: 'add the provider under auth.providers' });
   });
   return findings;
 }
@@ -174,7 +195,7 @@ export const coreRules: PostureRule = ({ config, adminTokenSet, exposed }) => {
       });
     }
   }
-  findings.push(...jwtRules(config));
+  findings.push(...jwtRules(config), ...loginRules(config));
   return findings;
 };
 

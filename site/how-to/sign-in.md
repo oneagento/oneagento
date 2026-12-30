@@ -1,18 +1,123 @@
 # Let people sign in with their own account
 
-Your website or app has users already. This guide lets the agent know them, so that each has conversations and a memory of
-their own, and plugins know whose order to look up.
+This guide lets the agent know who it talks to, so that each person has conversations and a memory of their own, and plugins know
+whose order to look up.
 
-Your page sends the user's token with every call. The agent finds out who it belongs to in one of three ways:
-
-| Your sign-in service | Use |
+| What you have | Use |
 |---|---|
-| gives out signed tokens (JWT) | [`jwt`](#signed-tokens): the agent checks the signature itself |
-| knows its own tokens only, and has an address that says who a token belongs to | [`ask_url`](#ask-your-user-service): the agent asks there |
-| neither | [a plugin](plugins.md#a-sign-in-of-your-own) |
+| no sign-in yet, or people have an account at Google, GitHub, Microsoft or your company | [a sign-in button](#sign-in-with-google-github-or-your-company): the agent does the whole sign-in |
+| your page has a token of the user, and it is signed (JWT) | [`jwt`](#signed-tokens): the agent checks the signature itself |
+| your page has a token of the user, and your service has an address that says who it belongs to | [`ask_url`](#ask-your-user-service): the agent asks there |
+| something else | a plugin: [a sign-in](plugins.md#a-sign-in-of-your-own) or [a button](plugins.md#a-login-provider-of-your-own) |
 
 `auth.authenticators` is a list: the first entry that recognises the caller decides. `local` is the exception. It makes callers on this
 computer the owner, is asked last wherever it stands, and only about callers who send no credential.
+
+## Sign in with Google, GitHub or your company
+
+**1. Register the agent at the provider.** You get a client id and a secret. As callback (redirect) address give
+
+```text
+https://agent.example.com/login/callback/google
+```
+
+with the address of your agent and, at the end, the name you use in step 2. To try it on your own computer, register
+`http://127.0.0.1:14014/login/callback/google` too.
+
+| Provider | Where |
+|---|---|
+| Google | Google Cloud Console → APIs & Services → Credentials → Create credentials → OAuth client ID → Web application |
+| GitHub | Settings → Developer settings → OAuth Apps → New OAuth App. One OAuth app has one callback address |
+| Microsoft | Entra admin center → App registrations → New registration → Web |
+| Okta, Keycloak and others | a new "web" or "confidential" client for OpenID Connect |
+
+**2. Name it in the settings.** Put the secrets into `secrets.env`, not here.
+
+```yaml [agento.yaml]
+server:
+  public_url: "https://agent.example.com"
+  cors_allow_origins: ["https://shop.example.com"]
+auth:
+  providers:
+    google:
+      kind: oidc
+      issuer: "https://accounts.google.com"
+      client_id: "1234-abc.apps.googleusercontent.com"
+      client_secret: "${secret:GOOGLE_CLIENT_SECRET}"
+    github:
+      kind: github
+      client_id: "Iv1.0123456789abcdef"
+      client_secret: "${secret:GITHUB_CLIENT_SECRET}"
+  login:
+    return_to: ["https://shop.example.com"]
+  authenticators:
+    - { type: operator_token, role: operator }
+    - { type: login, role: staff, who: { domains: [example.com] } }
+    - { type: login, role: member, who: anyone }
+  roles:
+    staff: { scopes: ["chat:send", "sessions:own"] }
+    member: { scopes: ["chat:send", "sessions:own"], agent: helpdesk, rate_per_minute: 20, tokens_per_day: 100000 }
+agents:
+  catalog:
+    - { id: helpdesk, tools: { modes: [r] } }
+```
+
+`return_to` lists the websites that may sign people in. The [web app](web-app.md) of the agent itself needs no entry: it shows the
+buttons by itself.
+
+**3. Say who may sign in.** Everybody can have an account at Google or GitHub, so without `who` nobody gets in. The first entry that lets
+a person in gives them their role.
+
+| `who` | Lets in |
+|---|---|
+| `anyone` | everybody with an account there. The role must then be limited to one `agent`, or the server does not start |
+| `{ emails: [mara@example.com] }` | these addresses |
+| `{ domains: [example.com] }` | addresses of these domains. At Google: accounts that the company manages there |
+| `{ claims: { groups: [support, sales] } }` | people about whom the provider says this, one of the values for each name. For Microsoft: `{ claims: { tid: ["<tenant id>"] } }` |
+
+`emails` and `domains` count only addresses the provider has checked. A login server of your own that does not say so
+(`email_verified`) needs `trust_email: true`. With `providers: [google]` an entry is for these providers only. A change of `who` works at
+once, also for people who are signed in.
+
+**4. Add the button to your page.** For your own website, `@oneagento/client` does the work:
+
+```js
+import { createAgentoLogin } from '@oneagento/client';
+
+const login = createAgentoLogin({ baseUrl: 'https://agent.example.com' });
+
+// When the page loads: signed_in, none, cancelled, failed, unavailable or not_allowed.
+const result = await login.finish();
+
+for (const { id, label } of await login.providers()) {
+  const button = document.createElement('button');
+  button.textContent = `Sign in with ${label}`;
+  button.onclick = () => login.start(id);
+  document.body.append(button);
+}
+
+// Ask for the token before each call: it lasts 15 minutes and is renewed here.
+await fetch('https://agent.example.com/api/v2/me', { headers: { authorization: `Bearer ${await login.token()}` } });
+```
+
+`login.signOut()` ends this sign-in, and `login.signOut(true)` those on the person's other devices too. Open connections close at once.
+
+| Setting | Default | |
+|---|---|---|
+| `auth.providers.<name>.label` | the name | The text of the button |
+| `auth.providers.<name>.issuer` | | For `kind: oidc`: the address of the login server. For Microsoft `https://login.microsoftonline.com/<tenant id>/v2.0` |
+| `auth.providers.<name>.url` | `https://github.com` | For `kind: github`: the address of your GitHub Enterprise Server |
+| `auth.providers.<name>.scope` | `openid email profile` | For `kind: oidc`: what to ask the login server for |
+| `auth.providers.<name>.user_prefix` | the name and `-` | Start of the user's id in the agent. Changing it makes everybody a new user |
+| `auth.login.stay_signed_in_days` | `30` | After this a person signs in at the provider again |
+
+**Good to know**
+
+- The agent keeps the user's id, name, email address and, for `claims`, what the provider said. It does not keep the provider's tokens.
+- The same person at Google and at GitHub is two users.
+- To stop somebody, take them off `who`. To sign somebody out, delete the sign-in: `GET` and `DELETE /api/v2/auth/sign-ins`. Closing the
+  account at the provider ends the sign-in here only when it has to be made again.
+- With several servers, the others notice a sign-out within 15 minutes for single calls, and within a minute for open connections.
 
 ## Signed tokens
 
@@ -60,7 +165,7 @@ The page sends the token as `x-shop-token: …`. The agent calls `https://users.
 | `header` | `authorization` | Where your page puts the token. Not `cookie`: browsers send cookies along with requests that other websites make |
 | `send_header` | `authorization` | Where your service expects it, for example `x-session` |
 | `user_id` | `id` | The field with the user's id. Use one that never changes and is never given to somebody else, so not the email address |
-| `user_prefix` | `ext-` | Start of the user's id in the agent. Every `jwt` and `ask_url` entry needs its own. Changing it makes everybody a new user |
+| `user_prefix` | `ext-` | Start of the user's id in the agent. Every `jwt` and `ask_url` entry and every login provider needs its own. Changing it makes everybody a new user |
 | `roles_field`, `role_map` | | Another role for some users: `roles_field: groups`, `role_map: { vip: vip_member }` |
 | `attributes` | | More about the user, for plugins: `{ email: data.user.email }` |
 | `cache_seconds` | `60` | How long a good answer is kept. A sign-out in your service can take this long to be noticed here |
@@ -89,7 +194,7 @@ auth:
 
 ## In your page
 
-Send the token with every call. Over a WebSocket a browser cannot set headers: send it in the first message, whatever `header` says.
+This is for `jwt` and `ask_url`; the sign-in button has [a helper](#sign-in-with-google-github-or-your-company). Send the token with every call. Over a WebSocket a browser cannot set headers: send it in the first message, whatever `header` says.
 
 ```js
 const socket = new WebSocket('wss://agent.example.com/api/v2/ws', ['agento.v2']);

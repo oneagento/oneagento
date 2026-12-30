@@ -30,9 +30,13 @@ export class CredentialStore {
   /** The stored value, or undefined when there is none or it cannot be read (key changed, damaged row). */
   async get<T>(kind: string, name: string): Promise<T | undefined> {
     const row = await this.db.selectFrom('credentials').select('data').where('kind', '=', kind).where('name', '=', name).executeTakeFirst();
-    if (!row) return undefined;
+    return row ? this.open<T>(kind, name, row.data) : undefined;
+  }
+
+  /** Reads what `seal` made for the same kind and name; undefined when it cannot be read. */
+  open<T>(kind: string, name: string, sealed: string): T | undefined {
     try {
-      const [version, iv, tag, body] = row.data.split('.');
+      const [version, iv, tag, body] = sealed.split('.');
       if (version !== VERSION || !iv || !tag || body === undefined) return undefined;
       const decipher = createDecipheriv('aes-256-gcm', this.cipherKey(), Buffer.from(iv, 'base64url'));
       decipher.setAAD(Buffer.from(`${kind}/${name}`));
@@ -44,7 +48,8 @@ export class CredentialStore {
     }
   }
 
-  private encrypt(kind: string, name: string, value: unknown): string {
+  /** Encrypts a value for a row kept elsewhere. */
+  seal(kind: string, name: string, value: unknown): string {
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', this.cipherKey(), iv);
     cipher.setAAD(Buffer.from(`${kind}/${name}`));
@@ -56,14 +61,14 @@ export class CredentialStore {
   async create(kind: string, name: string, value: unknown): Promise<boolean> {
     const r = await this.db
       .insertInto('credentials')
-      .values({ kind, name, data: this.encrypt(kind, name, value), updated_at: this.now() })
+      .values({ kind, name, data: this.seal(kind, name, value), updated_at: this.now() })
       .onConflict((oc) => oc.columns(['kind', 'name']).doNothing())
       .executeTakeFirst();
     return Number(r.numInsertedOrUpdatedRows ?? 0) > 0;
   }
 
   async put(kind: string, name: string, value: unknown): Promise<void> {
-    const data = this.encrypt(kind, name, value);
+    const data = this.seal(kind, name, value);
     await this.db
       .insertInto('credentials')
       .values({ kind, name, data, updated_at: this.now() })
