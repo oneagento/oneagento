@@ -12,6 +12,7 @@ import { coreSet, describeLoad, exposeTools } from './exposure.ts';
 import type { DeferredSettings, LoadRequest } from './exposure.ts';
 import { INTERRUPTED, STOPPED_KIND, modelFor, runTurn, shorten, stoppedNote } from './loop.ts';
 import type { TurnDeps, TurnOutcome } from './loop.ts';
+import type { PageSecrets } from './page-secrets.ts';
 import type { ToolPipeline } from './pipeline.ts';
 import { computeToolView } from './tools.ts';
 import type { ToolContext, ToolRegistry } from './tools.ts';
@@ -24,6 +25,7 @@ export interface HubDeps {
   registry: ToolRegistry;
   pipeline: ToolPipeline;
   approvals: ApprovalService;
+  pageSecrets?: PageSecrets;
   agents: AgentCatalog;
   clock: Clock;
   logger: Logger;
@@ -173,6 +175,8 @@ class SessionActor {
   lastActiveAt: number;
   /** Sub-agent tokens reported since the last turn, charged to the next one (spec 04 D-08; in memory, like the timers). */
   private carried = 0;
+  /** Tokens the page sent along, for as long as the command they came with is worked on. */
+  private secrets?: Record<string, string>;
 
   private readonly inject: NonNullable<TurnDeps['inject']>;
   private readonly compactions: Waiters<CompactResult>;
@@ -296,6 +300,8 @@ class SessionActor {
           .emit({ sessionId: this.sessionId, type: 'turn.failed', payload: { kind: 'internal', message: describeError(err), transient: false, attempts: 0 } })
           .catch(() => undefined);
         await this.setState('idle').catch(() => undefined);
+      } finally {
+        this.secrets = undefined;
       }
       // Marked done even on failure: a command that always fails must not block the session forever.
       await store.markProcessed(item.id, outcome);
@@ -311,6 +317,8 @@ class SessionActor {
     const { llm, store, events, registry, pipeline, pending, clock, logger, capabilities, abilities, timezone, onInstruction, promptSections, context, recall, tracer } = this.deps;
     return { llm, store, events, registry, pipeline, pending, clock, logger, capabilities, abilities, timezone, onInstruction, promptSections, context, recall, tracer, stages: () => this.stages(), inject: this.inject };
   }
+
+  private readonly pageSecret = (name: string): string | undefined => this.secrets?.[name.toLowerCase()];
 
   private stages(): readonly NamedStage[] {
     if (this.deps.stages) return this.deps.stages();
@@ -331,6 +339,9 @@ class SessionActor {
         const c = next.command;
         if (c.t !== 'user_message' || c.envelope.principal.userId !== userId || minTrust(c.envelope.trust, c.envelope.principal.trust) !== trust) break;
         const author = c.envelope.author ? { kind: c.envelope.author.kind, principalId: c.envelope.principal.id, ...(c.envelope.author.displayName ? { displayName: c.envelope.author.displayName } : {}) } : undefined;
+        // The newest token of the person counts from here on.
+        const secrets = this.deps.pageSecrets?.take(c.messageId, userId);
+        if (secrets) this.secrets = { ...this.secrets, ...secrets };
         out.push({ id: c.messageId, role: 'user', parts: c.envelope.content, surface: c.envelope.surface, ...(author ? { author } : {}) });
         await this.deps.store.markProcessed(next.id);
       }
@@ -372,7 +383,7 @@ class SessionActor {
       const carriedTokens = this.carried;
       this.carried = 0;
       const outcome = await runTurn(this.turnDeps(), {
-        session, spec: this.deps.agents.get(session.agent), principal, trust, trigger, input, signal: this.abort.signal, exposure: this.exposure, takeArrivals, origin,
+        session, spec: this.deps.agents.get(session.agent), principal, trust, trigger, input, signal: this.abort.signal, exposure: this.exposure, takeArrivals, origin, pageSecret: this.pageSecret,
         maxTokensPerSession: this.deps.maxTokensPerSession?.(), ...(carriedTokens ? { carriedTokens } : {}),
         ...(this.core && deferred ? { deferred: { core: this.core, maxCatalogChars: deferred.maxCatalogChars } } : {}),
       });
@@ -468,6 +479,7 @@ class SessionActor {
     switch (command.t) {
       case 'user_message': {
         const { envelope } = command;
+        this.secrets = this.deps.pageSecrets?.take(command.messageId, envelope.principal.userId);
         if (await this.alreadyDone(command.messageId)) return;
         this.deps.metrics?.observe('agento_message_wait_seconds', 'From storing a message to starting its turn: mostly earlier turns of the same conversation.', Math.max(0, this.deps.clock.now() - item.receivedAt) / 1000);
         const trust = minTrust(envelope.trust, envelope.principal.trust);
@@ -512,6 +524,7 @@ class SessionActor {
       case 'approval_resolved': {
         const call = await pending.byRef(command.approvalId);
         if (!call || call.sessionId !== session.id) return;
+        this.secrets = this.deps.pageSecrets?.take(command.approvalId, call.principal.userId);
         if (call.status !== 'waiting') {
           // Answered already. After a crash in the middle, what is missing is made up for: never by
           // running the tool again, since an approval is for one run.
@@ -543,7 +556,7 @@ class SessionActor {
               { type: 'tool_call', callId: call.callId, name: call.tool, args: call.args },
               view,
               {
-                session, turnId: call.turnId, principal: call.principal, trust: call.trust, signal: stop.signal, logger, clock: this.deps.clock,
+                session, turnId: call.turnId, principal: call.principal, trust: call.trust, signal: stop.signal, logger, clock: this.deps.clock, pageSecret: this.pageSecret,
                 inject: (kind, text) => this.inject(session.id, kind, text, call.trust),
               },
               { approved: true, ...(call.source ? { approvedSource: call.source } : {}) },
@@ -763,6 +776,7 @@ export class SessionHub {
    */
   evictIdle(): number {
     const now = this.deps.clock.now();
+    this.deps.pageSecrets?.prune();
     const idleMs = this.deps.actorIdleMs?.() ?? 10 * 60_000;
     const max = this.deps.maxActors?.() ?? 1000;
     let evicted = 0;

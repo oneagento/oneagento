@@ -52,6 +52,8 @@ const REFUSAL_KEPT_MS = 10_000;
 const MAX_KEPT = 10_000;
 /** Credentials this agent gives out itself. They are never shown to another system, whatever the order of the list. */
 const OWN_TOKEN = /^(agt|ak|vt|dvt|lt|lr)_/;
+/** Whether a value is a credential of this agent itself: the admin token, an API key, a device, visitor or login token. */
+export const isOwnToken = (value: string, adminToken: string | undefined): boolean => OWN_TOKEN.test(value) || value === adminToken;
 const USER = /^[^\s\p{C}]{1,200}$/u;
 
 type Answer = Identity | Refused;
@@ -130,7 +132,7 @@ export const askUrl: AuthenticatorFactory = (options, services) => ({
   async authenticate(ctx) {
     const o = AskUrlOptions.parse(options);
     const token = tokenOf(ctx, o);
-    if (!token || OWN_TOKEN.test(token) || token === services.adminToken()) return undefined;
+    if (!token || isOwnToken(token, services.adminToken())) return undefined;
     if (token.length > 8192 || !/^[\x21-\x7e]+$/.test(token)) return refused();
 
     let state = states.get(services);

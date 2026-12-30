@@ -3503,6 +3503,9 @@ paths:
                           enum:
                             - none
                             - oauth
+                            - oauth_client
+                            - identity
+                            - forward
                         tools:
                           type: array
                           items:

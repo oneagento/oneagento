@@ -2,7 +2,7 @@ import { isAbsolute, resolve } from 'node:path';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { AUTH } from '@oneagento/auth';
+import { AUTH, AUTH_SERVICES, isOwnToken } from '@oneagento/auth';
 import { CLOCK, CONFIG, REDACTOR, meta, ownerTimezone, wallClock } from '@oneagento/config';
 import type { Feature } from '@oneagento/config';
 import { EPHEMERAL_EVENTS } from '@oneagento/contracts';
@@ -29,6 +29,7 @@ import { EventBus, EventSink } from './events.ts';
 import type { BusTransport } from './events.ts';
 import { SessionHub } from './hub.ts';
 import { Ingress } from './ingress.ts';
+import { PageSecrets } from './page-secrets.ts';
 import type { Receipt } from './ingress.ts';
 import { ToolPipeline } from './pipeline.ts';
 import { ToolRegistry, defineTool } from './tools.ts';
@@ -40,6 +41,8 @@ export const BUS_TRANSPORT = token<BusTransport>('bus-transport');
 export const AGENTS = token<AgentCatalog>('agents');
 export const APPROVALS = token<ApprovalService>('approvals');
 export const HUB = token<SessionHub>('session-hub');
+/** Tokens that pages send along with messages, for tools. A plugin asks for a name with `want`. */
+export const PAGE_SECRETS = token<PageSecrets>('page-secrets');
 /**
  * Which replica runs each session (ADR 0030 step 4). On Postgres the engine uses the
  * `session_leases` table; on SQLite (one process per instance) there are none.
@@ -133,15 +136,16 @@ export class Engine {
     if (deps.waitingOnAgents) this.waitingOnAgents = deps.waitingOnAgents;
   }
 
-  send(envelope: unknown): Promise<Receipt> {
-    return this.ingress.receive(envelope);
+  /** `secrets`: tokens the page sent along, as `PageSecrets.pick` gives them. */
+  send(envelope: unknown, secrets?: Record<string, string>): Promise<Receipt> {
+    return this.ingress.receive(envelope, secrets);
   }
 
   /**
    * Sends a message and waits for the session to settle. `onEvent` receives the session's
    * events as they happen (text deltas, tool calls), for callers that want to show progress.
    */
-  async ask(envelope: unknown, onEvent?: (event: EngineEvent) => void): Promise<Reply> {
+  async ask(envelope: unknown, onEvent?: (event: EngineEvent) => void, secrets?: Record<string, string>): Promise<Reply> {
     let sessionId: string | undefined;
     const early: EngineEvent[] = [];
     const seen: EngineEvent[] = [];
@@ -155,7 +159,7 @@ export class Engine {
       else if (e.sessionId === sessionId) handle(e);
     }, { remote: true });
     try {
-      const receipt = await this.ingress.receive(envelope);
+      const receipt = await this.ingress.receive(envelope, secrets);
       sessionId = receipt.sessionId;
       for (const e of early) if (e.sessionId === sessionId) handle(e);
       await this.hub.idle(sessionId);
@@ -421,11 +425,15 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
           return bus;
         });
         s.provide(AGENTS, (c) => new AgentCatalog(c.get(CONFIG), { ...(options.baseDir ? { baseDir: options.baseDir } : {}) }));
+        s.provide(PAGE_SECRETS, (c) => new PageSecrets({
+          now: () => c.get(CLOCK).now(), ours: (v) => isOwnToken(v, c.has(AUTH_SERVICES) ? c.get(AUTH_SERVICES).adminToken() : undefined),
+        }));
         s.provide(APPROVALS, (c) =>
           new ApprovalService({
             pending: c.get(PENDING_CALLS), store: c.get(CONVERSATIONS), clock: c.get(CLOCK),
             ttlMs: Number(c.get(CONFIG).get('engine.approval_ttl_minutes')) * 60_000,
             submit: async (sessionId, command) => void (await c.get(HUB).submit(sessionId, command)),
+            keepSecrets: (approvalId, userId, values) => c.get(PAGE_SECRETS).keep(approvalId, userId, values),
           }),
         );
         // Postgres may be shared by several replicas: sessions are leased. SQLite is one process.
@@ -505,7 +513,7 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
           const diagnostics = c.tryGet(DIAGNOSTICS);
           const tracer = metrics ? meteredTracer(metrics, c.tryGet(TRACER)) : c.tryGet(TRACER);
           return new SessionHub({
-            metrics,
+            metrics, pageSecrets: c.get(PAGE_SECRETS),
             store, pending: c.get(PENDING_CALLS), events: sinkOf(c), llm: c.get(LLM), registry, approvals, context: c.get(CONTEXT), stages: () => orderStages(stages.entries()),
             promptSections: (session) => promptSectionsFor(promptSectionRegistry.entries(), session.surface),
             // Auto-feed (spec 13 MEM-140): the memory service decides who may be given what.
@@ -575,7 +583,7 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
         s.provide(INGRESS, (c) => new Ingress({ hub: c.get(HUB), store: c.get(CONVERSATIONS), agents: c.get(AGENTS), clock: c.get(CLOCK), allow: c.has(AUTH) ? (p) => c.get(AUTH).allowMessage(p) : undefined,
           mediaOwner: async (id) => (c.has(MEDIA) ? (await c.get(MEDIA).get(id))?.ownerUserId : undefined),
           refused: (reason) => c.tryGet(METRICS)?.count('agento_messages_refused_total', 'Messages not taken, by reason (rate_limited, budget_exceeded, busy, …).', { reason }),
-          maskKeys: () => c.get(CONFIG).get<boolean>('engine.mask_pasted_keys'),
+          maskKeys: () => c.get(CONFIG).get<boolean>('engine.mask_pasted_keys'), pageSecrets: c.get(PAGE_SECRETS),
         }));
         s.provide(ENGINE, (c) => new Engine({
           ingress: c.get(INGRESS), hub: c.get(HUB), bus: c.get(EVENT_BUS), store: c.get(CONVERSATIONS),

@@ -22,7 +22,7 @@ import { memoryFeature } from '@oneagento/memory';
 import { SKILLS, skillsFeature, toolsCoreFeature } from '@oneagento/tools-core';
 import { serverFeature } from '@oneagento/server';
 import { heartbeatFeature, inboundFeature, notifierFeature, triggersFeature } from '@oneagento/triggers';
-import { FakeLlm, FakeLoginServer } from '@oneagento/testkit';
+import { FakeLlm, FakeLoginServer, FakeMcpServer } from '@oneagento/testkit';
 import type { ScriptStep } from '@oneagento/testkit';
 import { createApp, resolvePlugin } from '../src/index.ts';
 import type { App } from '../src/index.ts';
@@ -4330,5 +4330,133 @@ describe('signing in with a login provider', () => {
     expect(await thief.login.finish(at)).toBe('failed');
     for (let i = 0; i < 31; i++) await call('POST', '/api/v2/auth/login/renew', { token: null, body: { renewalToken: `lr_guess${i}` } });
     expect((await call('POST', '/api/v2/auth/login/renew', { token: null, body: { renewalToken: 'lr_guess' } })).status).toBe(429);
+  });
+});
+
+describe('a tool server that knows who is asking', () => {
+  let orders: FakeMcpServer;
+  let users: { url: string; stop(): void };
+  beforeEach(async () => {
+    orders = await new FakeMcpServer().start();
+    orders.answer = (c) => (c.tool === 'cancel_order' ? 'cancelled' : 'order 7: on its way');
+    const { createServer } = await import('node:http');
+    const s = createServer((req, res) => {
+      const name = /^Bearer tok-(\w+?)(-\d+)?$/.exec(req.headers.authorization ?? '')?.[1];
+      if (name) res.end(JSON.stringify({ id: name }));
+      else res.writeHead(401).end();
+    });
+    await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
+    users = { url: `http://127.0.0.1:${(s.address() as { port: number }).port}/me`, stop: () => { s.closeAllConnections(); s.close(); } };
+  });
+  afterEach(() => { orders.stop(); users.stop(); });
+
+  // The page sends one token: it signs the person in here, and goes on to the server of the company.
+  const yaml = (auth: string) => `auth:\n  authenticators:\n    - {type: ask_url, role: member, url: "${users.url}", header: x-user-token, user_prefix: shop-}\n    - {type: operator_token, role: operator}\n  roles:\n    member: {scopes: [chat, "sessions:own", "approvals:resolve"], trust: trusted}\nagents:\n  catalog:\n    - {id: assistant, trust: {untrusted_tools: {names: [my_orders, cancel_order], max_criticality: high}}}\nmcp:\n  clients:\n    - {id: company, transport: http, url: "${orders.url}", trust: reviewed, tools: {cancel_order: {permission: approval_required}}, auth: ${auth}}\n`;
+  const FORWARD = '{mode: forward, from: x-user-token, header: x_token}';
+  const as = (token: string) => ({ token: null, headers: { 'x-user-token': token } });
+  const askFor = (tool: string): ScriptStep => ({ toolCalls: [{ name: tool, args: {} }] });
+  const connected = async () => {
+    for (let i = 0; i < 500; i++) {
+      if ((await call('GET', '/api/v2/mcp/clients')).json.clients[0]?.state === 'connected') return;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    throw new Error('the tool server did not connect');
+  };
+  /** Everything the agent has written: tables, files, and what the model was sent. */
+  async function written(): Promise<string> {
+    const { sql } = await import('kysely');
+    const { DB, dialectOf } = await import('@oneagento/store');
+    const db = app!.kernel.services.get(DB); // eslint-disable-line @typescript-eslint/no-non-null-assertion
+    const names = dialectOf(db) === 'postgres' ? sql<{ name: string }>`select tablename as name from pg_tables where schemaname = current_schema()` : sql<{ name: string }>`select name from sqlite_master where type = 'table' and name not like '%fts%' and name not like '%vec%'`;
+    let out = JSON.stringify(llm.requests);
+    for (const { name } of (await names.execute(db)).rows) out += JSON.stringify((await sql`select * from ${sql.table(name)}`.execute(db)).rows);
+    const { readFileSync, readdirSync } = await import('node:fs');
+    for (const f of readdirSync(root, { recursive: true, withFileTypes: true })) if (f.isFile()) out += readFileSync(join(f.parentPath, f.name), 'latin1');
+    return out;
+  }
+  let root = '';
+  const up = async (auth: string, script: ScriptStep[]) => {
+    await boot(yaml(auth), script, (r) => { root = r; return []; });
+    await connected();
+  };
+
+  it('forward: the token goes from the message to that server, and is written nowhere', async () => {
+    await up(FORWARD, [askFor('my_orders'), { text: 'On its way.' }, askFor('my_orders'), { text: 'Still on its way.' }]);
+    const first = await call('POST', '/api/v2/messages', { ...as('tok-mara-1'), body: { text: 'Where is my order?', wait: true } });
+    expect(first.json).toMatchObject({ status: 'ok', text: 'On its way.' });
+    // The next message brings the token the page has by then.
+    await call('POST', `/api/v2/sessions/${first.json.sessionId}/messages`, { ...as('tok-mara-2'), body: { text: 'And now?', wait: true } });
+    expect(orders.calls.map((c) => c.headers.x_token)).toEqual(['tok-mara-1', 'tok-mara-2']);
+    expect(await written()).not.toContain('tok-mara');
+    const { PAGE_SECRETS } = await import('@oneagento/engine');
+    expect(app?.kernel.services.get(PAGE_SECRETS).size).toBe(0);
+  });
+
+  it('forward: two people at the same time never get each other\'s token', async () => {
+    const people = ['ann', 'ben', 'cleo', 'dan', 'eve', 'fay'];
+    await up(FORWARD, Array.from({ length: 12 }, () => (req) => (JSON.stringify(req.messages).includes('order 7') ? { text: 'done' } : askFor('my_orders'))));
+    await Promise.all(people.map((p) => call('POST', '/api/v2/messages', { ...as(`tok-${p}`), body: { text: `I am ${p}`, wait: true } })));
+    expect(orders.calls.map((c) => c.headers.x_token).sort()).toEqual(people.map((p) => `tok-${p}`));
+    expect(new Set(orders.calls.map((c) => c.connection)).size).toBe(people.length);
+  });
+
+  it('forward: over a WebSocket the token is a field of the message', async () => {
+    await up(FORWARD, [askFor('my_orders'), { text: 'On its way.' }]);
+    const c = connect();
+    await c.opened;
+    c.send({ type: 'auth', token: 'tok-mara' });
+    await c.frame((f) => f.type === 'ready');
+    c.send({ type: 'message', id: 1, text: 'Where is my order?', headers: { 'X-User-Token': 'tok-mara' } });
+    await c.frame((f) => f.type === 'event' && f.event.type === 'turn.completed');
+    expect(orders.calls.map((o) => o.headers.x_token)).toEqual(['tok-mara']);
+    c.ws.close();
+  });
+
+  it('forward: a call that waited for a yes needs the token again, from the person themselves', async () => {
+    await up(FORWARD, Array.from({ length: 3 }, () => [askFor('cancel_order'), { text: 'ok' }]).flat());
+    const wait = async () => {
+      const r = await call('POST', '/api/v2/messages', { ...as('tok-mara'), body: { text: 'Cancel order 7', wait: true } });
+      expect(r.json.status).toBe('suspended');
+      return (await call('GET', `/api/v2/approvals?sessionId=${r.json.sessionId}`)).json.approvals[0] as { approvalId: string; sessionId: string };
+    };
+    const answered = async (a: { approvalId: string; sessionId: string }, who: Parameters<typeof call>[2]) => {
+      expect((await call('POST', `/api/v2/approvals/${a.approvalId}`, { ...who, body: { decision: 'approve_once' } })).status).toBe(200);
+      const { HUB } = await import('@oneagento/engine');
+      await app?.kernel.services.get(HUB).idle(a.sessionId);
+      return JSON.stringify((await call('GET', `/api/v2/sessions/${a.sessionId}/messages`)).json);
+    };
+    // The operator says yes, with a token of their own: it is not lent to the call.
+    expect(await answered(await wait(), { headers: { 'x-user-token': 'boss-key' } })).toContain('Ask them to sign in');
+    expect(orders.calls).toEqual([]);
+    expect(await answered(await wait(), as('tok-mara-2'))).toContain('cancelled');
+    expect(orders.calls.map((c) => c.headers.x_token)).toEqual(['tok-mara-2']);
+    expect(await written()).not.toMatch(/tok-mara|boss-key/);
+  });
+
+  it('forward: credentials of the agent itself never leave it', async () => {
+    await up('{mode: forward, from: authorization, header: x_token}', [askFor('my_orders'), { text: 'ok' }, askFor('my_orders'), { text: 'ok' }]);
+    await call('POST', '/api/v2/messages', { body: { text: 'as the operator', wait: true } });
+    const key = (await call('POST', '/api/v2/auth/api-keys', { body: { role: 'member' } })).json.token as string;
+    await call('POST', '/api/v2/messages', { token: key, body: { text: 'with a key', wait: true } });
+    expect(orders.calls).toEqual([]);
+    expect(JSON.stringify(orders.requests)).not.toContain(admin);
+    expect(JSON.stringify(orders.requests)).not.toContain(key);
+  });
+
+  it('identity: the server learns who asked, also when the operator writes into the conversation or says yes', async () => {
+    await up('{mode: identity}', [askFor('my_orders'), { text: 'ok' }, askFor('my_orders'), { text: 'ok' }, askFor('cancel_order'), { text: 'ok' }]);
+    const said = (i: number) => JSON.parse(Buffer.from(String(orders.calls[i]?.headers.authorization).split('.')[1] ?? '', 'base64url').toString()) as Record<string, unknown>;
+    const sid = (await call('POST', '/api/v2/messages', { ...as('tok-mara'), body: { text: 'Where is my order?', wait: true } })).json.sessionId as string;
+    expect(said(0)).toMatchObject({ sub: 'shop-mara', kind: 'login', role: 'member', sid, act: { sub: 'assistant' }, aud: orders.url });
+    await call('POST', `/api/v2/sessions/${sid}/messages`, { body: { text: 'I look for them', wait: true } });
+    expect(said(1)).toMatchObject({ kind: 'operator', role: 'operator', sid });
+    expect(said(1).sub).not.toBe('shop-mara');
+    await call('POST', `/api/v2/sessions/${sid}/messages`, { ...as('tok-mara'), body: { text: 'Cancel it', wait: true } });
+    const [a] = (await call('GET', '/api/v2/approvals')).json.approvals as { approvalId: string }[];
+    await call('POST', `/api/v2/approvals/${a?.approvalId}`, { body: { decision: 'approve_once' } });
+    for (let i = 0; i < 300 && orders.calls.length < 3; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(said(2)).toMatchObject({ sub: 'shop-mara', kind: 'login' });
+    // The key it is checked with is public.
+    expect((await call('GET', '/.well-known/jwks.json', { token: null })).json.keys).toHaveLength(1);
   });
 });

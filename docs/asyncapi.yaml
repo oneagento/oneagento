@@ -245,6 +245,15 @@ components:
           idempotencyKey:
             type: string
             maxLength: 200
+          headers:
+            description: Tokens for tools, by the header name they have over HTTP (mcp.clients[].auth.from). Not stored.
+            type: object
+            propertyNames:
+              type: string
+              maxLength: 100
+            additionalProperties:
+              type: string
+              maxLength: 8192
         required:
           - type
     client_approve:
@@ -272,6 +281,15 @@ components:
               - approve_once
               - approve_session
               - deny
+          headers:
+            description: Tokens for tools, by the header name they have over HTTP (mcp.clients[].auth.from). Not stored.
+            type: object
+            propertyNames:
+              type: string
+              maxLength: 100
+            additionalProperties:
+              type: string
+              maxLength: 8192
         required:
           - type
           - approvalId

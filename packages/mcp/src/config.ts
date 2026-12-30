@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { HEADER_NAME, checkedAddress } from '@oneagento/auth';
 import { meta, secretRef } from '@oneagento/config';
 import type { ConfigService, SchemaRegistry } from '@oneagento/config';
 import { Criticality, ToolMode } from '@oneagento/contracts';
+import { describeError } from '@oneagento/kernel';
 import { BUILTIN_POLICY_PACKS, PolicyPack } from './policy-packs.ts';
 
 const ToolOverride = z.strictObject({
@@ -12,11 +14,23 @@ const ToolOverride = z.strictObject({
 });
 export type ToolOverride = z.infer<typeof ToolOverride>;
 
+export const MCP_AUTH_MODES = ['none', 'oauth', 'oauth_client', 'identity', 'forward'] as const;
+/** Set by the connection, or a cookie: browsers send those along with requests that other websites make. */
+const NOT_FOR_TOKENS = new Set(['host', 'cookie', 'content-type', 'content-length', 'connection', 'transfer-encoding', 'accept', 'last-event-id', 'mcp-session-id', 'mcp-protocol-version']);
+const tokenHeader = z.string().regex(HEADER_NAME, 'not a header name').transform((h) => h.toLowerCase()).refine((h) => !NOT_FOR_TOKENS.has(h), 'this header cannot carry a token');
+
 const McpAuth = z.strictObject({
-  mode: z.enum(['none', 'oauth']).default('none').meta(meta({ description: '`oauth`: sign in through the browser once; the tokens are kept (encrypted) and refreshed.' })),
-  client_id: z.string().optional().meta(meta({ description: 'Your own OAuth client registered with the server. Empty: the server registers one for this instance.' })),
-  client_secret: secretRef('Secret of your own OAuth client, if it has one.'),
-  scope: z.string().optional().meta(meta({ description: 'Scopes to ask for. Empty: what the server advertises.' })),
+  mode: z.enum(MCP_AUTH_MODES).default('none').meta(meta({ description: '`oauth`: sign in through the browser once; the tokens are kept (encrypted) and refreshed. `oauth_client`: a short-lived token for the agent from a login server. `identity`: tells the server who is asking, in a token signed with this agent\'s key. `forward`: passes on a token that your page sends with each message.' })),
+  client_id: z.string().optional().meta(meta({ description: 'oauth: your own OAuth client registered with the server. Empty: the server registers one for this instance. oauth_client: the id this agent has at the login server.' })),
+  client_secret: secretRef('oauth, oauth_client: the secret of that client.'),
+  scope: z.string().optional().meta(meta({ description: 'oauth, oauth_client: scopes to ask for. Empty: what the server advertises.' })),
+  token_url: z.string().min(1).optional().meta(meta({ description: 'oauth_client: where the login server gives out tokens.' })),
+  client_auth: z.enum(['basic', 'post']).default('basic').meta(meta({ description: 'oauth_client: send id and secret in the Authorization header (`basic`) or in the form (`post`).' })),
+  audience: z.string().optional().meta(meta({ description: 'identity: who the token is for (default: the address of the server). oauth_client: sent along when the login server wants one.' })),
+  header: tokenHeader.default('authorization').meta(meta({ description: 'identity, forward: where the server expects the token. In `authorization` it is written as `Bearer <token>`, in another header alone.' })),
+  claims: z.array(z.string().min(1)).default([]).meta(meta({ description: 'identity: what else to tell about the person, if the sign-in knows it, e.g. [email, name].' })),
+  from: tokenHeader.optional().meta(meta({ description: 'forward: the header your page puts the token in when it sends a message (over a WebSocket: the name in the field `headers`).' })),
+  list_token: secretRef('forward: a token of the agent itself, if the server shows its list of tools only with one. Never used for calls.'),
 });
 export type McpAuth = z.infer<typeof McpAuth>;
 
@@ -44,7 +58,27 @@ export const McpClientConfig = z
     auth: McpAuth.prefault({}),
   })
   .superRefine((c, ctx) => {
-    if (c.auth.mode === 'oauth' && c.transport === 'stdio') ctx.addIssue({ code: 'custom', path: ['auth', 'mode'], message: 'OAuth sign-in only works for http and sse servers' });
+    const { auth } = c;
+    if (auth.mode !== 'none' && c.transport === 'stdio') {
+      ctx.addIssue({ code: 'custom', path: ['auth', 'mode'], message: auth.mode === 'oauth' ? 'OAuth sign-in only works for http and sse servers' : `'${auth.mode}' only works for http and sse servers; a program started here gets no headers` });
+    }
+    if (auth.mode === 'oauth_client' || auth.mode === 'identity' || auth.mode === 'forward') {
+      for (const address of [['url', c.url], ['auth', 'token_url', auth.mode === 'oauth_client' ? auth.token_url : undefined]]) {
+        const value = address.pop();
+        // A token sent in the open could be read and used by others.
+        if (value && !value.includes('${')) {
+          try {
+            checkedAddress(value);
+          } catch (err) {
+            ctx.addIssue({ code: 'custom', path: address as string[], message: describeError(err) });
+          }
+        }
+      }
+      const needs = auth.mode === 'forward' ? (['from'] as const) : auth.mode === 'oauth_client' ? (['token_url', 'client_id', 'client_secret'] as const) : [];
+      for (const key of needs) if (!auth[key]) ctx.addIssue({ code: 'custom', path: ['auth', key], message: `mode '${auth.mode}' needs ${key}` });
+      const taken = auth.mode === 'oauth_client' ? 'authorization' : auth.header;
+      if (Object.keys(c.headers).some((h) => h.toLowerCase() === taken)) ctx.addIssue({ code: 'custom', path: ['headers'], message: `the header '${taken}' is used by auth.mode '${auth.mode}' already; set auth.header to another one, or remove it here` });
+    }
     if (c.transport === 'stdio' && !c.command) ctx.addIssue({ code: 'custom', path: ['command'], message: "transport 'stdio' needs a command" });
     if (c.transport !== 'stdio' && !c.url) ctx.addIssue({ code: 'custom', path: ['url'], message: `transport '${c.transport}' needs a url` });
   });

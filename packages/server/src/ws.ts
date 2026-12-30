@@ -7,7 +7,7 @@ import { httpContext, isSignInUnavailable } from '@oneagento/auth';
 import type { AuthContext, AuthService } from '@oneagento/auth';
 import { ContentPartInput, hasScope, newId } from '@oneagento/contracts';
 import type { EngineEvent, Principal, Problem } from '@oneagento/contracts';
-import { APPROVALS, ENGINE, EVENT_BUS, HUB } from '@oneagento/engine';
+import { APPROVALS, ENGINE, EVENT_BUS, HUB, PAGE_SECRETS } from '@oneagento/engine';
 import { describeError, registryKind } from '@oneagento/kernel';
 import type { Logger, ServiceContainer } from '@oneagento/kernel';
 import { CONVERSATIONS } from '@oneagento/store';
@@ -26,6 +26,8 @@ export const WS_CLOSE = { unauthorized: 4401, tooSlow: 4408, goingAway: 1001, tr
 export const SIGN_IN_UNAVAILABLE = 'sign-in could not be checked; try again';
 
 const id = z.union([z.string().max(100), z.number()]).optional();
+/** What would be headers over HTTP: tokens for tools (`mcp.clients[].auth.from`). A browser cannot set headers on a WebSocket. */
+const headers = z.record(z.string().max(100), z.string().max(8192)).optional().describe('Tokens for tools, by the header name they have over HTTP (mcp.clients[].auth.from). Not stored.');
 
 /** What a client may send. `id` is echoed on the `ack` or `error` that answers the frame. */
 export const ClientFrame = z.discriminatedUnion('type', [
@@ -34,9 +36,9 @@ export const ClientFrame = z.discriminatedUnion('type', [
   z.object({ type: z.literal('unsubscribe'), id, sessionId: z.string().min(1) }),
   z.object({
     type: z.literal('message'), id, sessionId: z.string().optional(), agent: z.string().optional(),
-    text: z.string().min(1).optional(), content: z.array(ContentPartInput).min(1).optional(), idempotencyKey: z.string().max(200).optional(),
+    text: z.string().min(1).optional(), content: z.array(ContentPartInput).min(1).optional(), idempotencyKey: z.string().max(200).optional(), headers,
   }),
-  z.object({ type: z.literal('approve'), id, approvalId: z.string().min(1), decision: z.enum(['approve_once', 'approve_session', 'deny']) }),
+  z.object({ type: z.literal('approve'), id, approvalId: z.string().min(1), decision: z.enum(['approve_once', 'approve_session', 'deny']), headers }),
   z.object({ type: z.literal('cancel'), id, sessionId: z.string().min(1) }),
   /** Receive your own alerts (`notification.created`) on this connection, whichever conversation they come from. */
   z.object({ type: z.literal('alerts'), id, on: z.boolean().default(true) }),
@@ -308,7 +310,7 @@ class Connection {
               target: { ...(frame.sessionId ? { sessionId: frame.sessionId } : {}), ...(frame.agent ? { agent: frame.agent } : {}) },
               content: frame.content ?? [{ type: 'text', text: frame.text }],
               idempotencyKey: frame.idempotencyKey,
-            }),
+            }, services.get(PAGE_SECRETS).pick(frame.headers ?? {})),
           );
           ack({ ...receipt });
           // Whoever sends to a conversation follows it.
@@ -324,7 +326,7 @@ class Connection {
         return;
       }
       case 'approve':
-        await translate(() => services.get(APPROVALS).resolve(frame.approvalId, frame.decision, principal));
+        await translate(() => services.get(APPROVALS).resolve(frame.approvalId, frame.decision, principal, undefined, services.get(PAGE_SECRETS).pick(frame.headers ?? {})));
         return ack({ approvalId: frame.approvalId, decision: frame.decision });
       case 'cancel': {
         need('chat:send');

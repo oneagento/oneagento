@@ -5711,7 +5711,7 @@ export interface operations {
                             /** @enum {string} */
                             state: "connected" | "connecting" | "failed" | "disabled" | "sign_in_required";
                             /** @enum {string} */
-                            auth: "none" | "oauth";
+                            auth: "none" | "oauth" | "oauth_client" | "identity" | "forward";
                             tools: string[];
                             /** @description Tools the server offers that were skipped because another source has that name. */
                             collisions: string[];

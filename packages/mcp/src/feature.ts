@@ -1,17 +1,17 @@
-import { POSTURE_RULES } from '@oneagento/auth';
+import { IDENTITY_KEYS, OUTBOUND, POSTURE_RULES } from '@oneagento/auth';
 import type { PostureRule } from '@oneagento/auth';
 import { CLOCK, CONFIG, REDACTOR, SECRETS } from '@oneagento/config';
 import { EVENT_VERSION, newId } from '@oneagento/contracts';
 import type { EngineEvent } from '@oneagento/contracts';
 import { CREDENTIALS, DB, MEDIA } from '@oneagento/store';
 import type { Feature } from '@oneagento/config';
-import { ABILITIES, EVENT_BUS, TOOLS } from '@oneagento/engine';
+import { ABILITIES, EVENT_BUS, PAGE_SECRETS, TOOLS } from '@oneagento/engine';
 import { DIAGNOSTICS, token } from '@oneagento/kernel';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { HTTP_ROUTES, HTTP_SERVER, HttpProblem, notFound } from '@oneagento/server';
 import type { RouteModule } from '@oneagento/server';
 import { z } from 'zod';
-import { redirectBase, registerMcpSchema } from './config.ts';
+import { MCP_AUTH_MODES, redirectBase, registerMcpSchema } from './config.ts';
 import type { McpClientConfig } from './config.ts';
 import { McpClientManager } from './manager.ts';
 import { buildMcpServer } from './server.ts';
@@ -111,7 +111,7 @@ const mcpRoutes: RouteModule = (router, services) => {
     response: z.object({
       clients: z.array(z.object({
         id: z.string(), kind: z.enum(['mcp', 'worker']), transport: z.enum(['stdio', 'http', 'sse']), enabled: z.boolean(),
-        state: z.enum(['connected', 'connecting', 'failed', 'disabled', 'sign_in_required']), auth: z.enum(['none', 'oauth']),
+        state: z.enum(['connected', 'connecting', 'failed', 'disabled', 'sign_in_required']), auth: z.enum(MCP_AUTH_MODES),
         tools: z.array(z.string()), collisions: z.array(z.string()).describe('Tools the server offers that were skipped because another source has that name.'),
         server: z.object({ name: z.string(), version: z.string() }).optional(),
         signedIn: z.boolean().optional().describe('OAuth servers: tokens are stored.'), signedInAt: z.number().int().optional(),
@@ -161,6 +161,7 @@ export function mcpFeature(options: McpFeatureOptions): Feature {
           new McpClientManager({
             config: c.get(CONFIG), secrets: c.get(SECRETS), tools: c.get(TOOLS), diagnostics: c.get(DIAGNOSTICS), logger: ctx.logger, clock: c.get(CLOCK),
             baseDir: options.baseDir, supervisor: options.supervisor, media: () => c.tryGet(MEDIA),
+            proof: { identity: () => (c.has(DB) ? c.get(IDENTITY_KEYS) : undefined), outbound: () => c.get(OUTBOUND) },
             oauth: {
               store: () => (c.has(DB) ? c.get(CREDENTIALS) : undefined),
               flowTtlMs: () => c.get(CONFIG).get<number>('mcp.oauth.flow_ttl_seconds') * 1000,
@@ -184,6 +185,7 @@ export function mcpFeature(options: McpFeatureOptions): Feature {
         let unsubscribe: (() => void) | undefined;
         ctx.onStart(async () => {
           const manager = s.get(MCP_CLIENTS);
+          s.get(PAGE_SECRETS).want(() => (s.get(CONFIG).get<McpClientConfig[] | undefined>('mcp.clients') ?? []).flatMap((c) => (c.enabled && c.auth.mode === 'forward' && c.auth.from ? [c.auth.from] : [])));
           const redactor = s.tryGet(REDACTOR);
           const mask = () => redactor?.add(...manager.referencedSecrets().map((n) => s.get(SECRETS).lookup(n)));
           mask();

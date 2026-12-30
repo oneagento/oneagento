@@ -17,7 +17,7 @@ import { ABOUT_MYSELF } from './abilities.ts';
 import type { AbilityView } from './abilities.ts';
 import { capabilitiesBlock, instructionProblem, participantsBlock, renderTurnContext } from './prompt.ts';
 import { computeToolView } from './tools.ts';
-import type { ToolRegistry } from './tools.ts';
+import type { ToolContext, ToolRegistry } from './tools.ts';
 
 export interface TurnDeps {
   llm: LlmGateway;
@@ -77,6 +77,8 @@ export interface TurnInput {
    * surfaces (spec 04 §3.9, TST-0081).
    */
   origin?: { surface: string; connectionId?: string };
+  /** Tokens the page sent along, for the tools of this turn. */
+  pageSecret?: ToolContext['pageSecret'];
 }
 
 /**
@@ -426,6 +428,7 @@ export async function runTurn(deps: TurnDeps, given: TurnInput): Promise<TurnOut
       for (const call of calls) await events.emit({ sessionId: session.id, type: 'tool.call', payload: { callId: call.callId, name: call.name, args: call.args }, turnId: turn.id });
       const ctx = {
         session, turnId: turn.id, principal: input.principal, trust: input.trust, signal, logger: deps.logger, clock, tools: callView.permitted, traceparent: span.traceparent,
+        ...(input.pageSecret ? { pageSecret: input.pageSecret } : {}),
         inject: (kind: string, text: string) => deps.inject?.(session.id, kind, text, input.trust),
         reportProgress: (callId: string, name: string, update: { progress?: number; total?: number; message?: string }) =>
           events.stream(session.id, 'tool.progress', { callId, name, ...update }, turn.id),

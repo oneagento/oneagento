@@ -3,6 +3,7 @@ import type { Clock, Principal, Session } from '@oneagento/contracts';
 import type { ConversationStore } from '@oneagento/store';
 import type { AgentCatalog } from './agents.ts';
 import type { SessionHub } from './hub.ts';
+import type { PageSecrets } from './page-secrets.ts';
 import { maskKeysInParts } from './pasted-keys.ts';
 
 export class IngressError extends Error {
@@ -38,13 +39,14 @@ export class Ingress {
   private readonly mediaOwner?: (mediaId: string) => Promise<string | undefined>;
   private readonly refused?: (code: IngressError['code']) => void;
   private readonly maskKeys: () => boolean;
+  private readonly pageSecrets?: PageSecrets;
 
   /**
    * `allow` counts one message against the caller's limit and returns false when it is over.
    * `mediaOwner` says who uploaded a file, so a message can only attach the caller's own files.
    * `maskKeys`: remove pasted keys and tokens from messages (default yes).
    */
-  constructor(deps: { hub: SessionHub; store: ConversationStore; agents: AgentCatalog; clock: Clock; allow?: (principal: Principal) => Promise<boolean> | boolean; mediaOwner?: (mediaId: string) => Promise<string | undefined>; refused?: (code: IngressError['code']) => void; maskKeys?: () => boolean }) {
+  constructor(deps: { hub: SessionHub; store: ConversationStore; agents: AgentCatalog; clock: Clock; allow?: (principal: Principal) => Promise<boolean> | boolean; mediaOwner?: (mediaId: string) => Promise<string | undefined>; refused?: (code: IngressError['code']) => void; maskKeys?: () => boolean; pageSecrets?: PageSecrets }) {
     this.hub = deps.hub;
     this.store = deps.store;
     this.agents = deps.agents;
@@ -53,18 +55,20 @@ export class Ingress {
     this.mediaOwner = deps.mediaOwner;
     this.refused = deps.refused;
     this.maskKeys = deps.maskKeys ?? (() => true);
+    this.pageSecrets = deps.pageSecrets;
   }
 
-  async receive(raw: unknown): Promise<Receipt> {
+  /** `secrets`: tokens the page sent along (`PageSecrets.pick`). They go past the envelope, because that is stored. */
+  async receive(raw: unknown, secrets?: Record<string, string>): Promise<Receipt> {
     try {
-      return await this.accept(raw);
+      return await this.accept(raw, secrets);
     } catch (err) {
       if (err instanceof IngressError) this.refused?.(err.code);
       throw err;
     }
   }
 
-  private async accept(raw: unknown): Promise<Receipt> {
+  private async accept(raw: unknown, secrets?: Record<string, string>): Promise<Receipt> {
     const parsed = InboundEnvelope.safeParse(raw);
     if (!parsed.success) throw new IngressError('invalid', parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
     // Before anything is stored: the title, the inbox, the logs and the model all get the masked text.
@@ -109,7 +113,15 @@ export class Ingress {
 
     const trust = envelope.trust === 'untrusted' || principal.trust === 'untrusted' ? 'untrusted' : 'trusted';
     const messageId = newId('msg', this.clock.now());
-    const result = await this.hub.submit(session.id, { t: 'user_message', messageId, envelope: { ...envelope, trust } }, envelope.idempotencyKey);
+    if (secrets) this.pageSecrets?.keep(messageId, principal.userId, secrets);
+    let result;
+    try {
+      result = await this.hub.submit(session.id, { t: 'user_message', messageId, envelope: { ...envelope, trust } }, envelope.idempotencyKey);
+    } catch (err) {
+      this.pageSecrets?.forget(messageId);
+      throw err;
+    }
+    if (result.duplicate) this.pageSecrets?.forget(messageId);
     return { sessionId: session.id, messageId, duplicate: result.duplicate, created };
   }
 

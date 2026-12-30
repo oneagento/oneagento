@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ContentPartInput, hasScope } from '@oneagento/contracts';
-import { AGENTS, APPROVALS, ApprovalError, CONTEXT, ENGINE, EVENT_BUS, HOUSEKEEPING, HUB, IngressError, compactionSettings, modelFor, redactValue } from '@oneagento/engine';
+import { AGENTS, APPROVALS, ApprovalError, CONTEXT, ENGINE, EVENT_BUS, HOUSEKEEPING, HUB, IngressError, PAGE_SECRETS, compactionSettings, modelFor, redactValue } from '@oneagento/engine';
 import { CONFIG } from '@oneagento/config';
 import type { EngineEvent } from '@oneagento/contracts';
 import { newId } from '@oneagento/contracts';
@@ -77,8 +77,9 @@ export const sessionRoutes: RouteModule = (router, services) => {
       content: body.content ?? [{ type: 'text', text: body.text }],
       idempotencyKey: body.idempotencyKey ?? (typeof header === 'string' ? header : undefined),
     };
-    if (body.wait) return translate(() => services.get(ENGINE).ask(envelope));
-    const receipt = await translate(() => services.get(ENGINE).send(envelope));
+    const secrets = services.get(PAGE_SECRETS).pick(ctx.req.headers);
+    if (body.wait) return translate(() => services.get(ENGINE).ask(envelope, undefined, secrets));
+    const receipt = await translate(() => services.get(ENGINE).send(envelope, secrets));
     void ctx.reply.status(202);
     return receipt;
   };
@@ -232,9 +233,9 @@ export const sessionRoutes: RouteModule = (router, services) => {
     method: 'POST', path: '/api/v2/approvals/:approvalId', scope: 'approvals:resolve',
     body: z.object({ decision: z.enum(['approve_once', 'approve_session', 'deny']) }), summary: 'Approve or deny a tool call', errors: [404, 409],
     response: z.object({ approvalId: z.string(), decision: z.string() }),
-    handler: async ({ principal, params, body }) => {
+    handler: async ({ principal, params, body, req }) => {
       if (!params.approvalId) throw notFound();
-      await translate(() => services.get(APPROVALS).resolve(params.approvalId as string, body.decision, principal));
+      await translate(() => services.get(APPROVALS).resolve(params.approvalId as string, body.decision, principal, undefined, services.get(PAGE_SECRETS).pick(req.headers)));
       return { approvalId: params.approvalId, decision: body.decision };
     },
   });

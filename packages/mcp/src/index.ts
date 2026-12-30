@@ -2,6 +2,8 @@ export * from './config.ts';
 export * from './classify.ts';
 export * from './policy-packs.ts';
 export * from './connection.ts';
+export * from './proof.ts';
+export * from './personal.ts';
 export * from './manager.ts';
 export * from './feature.ts';
 export * from './server.ts';

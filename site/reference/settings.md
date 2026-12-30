@@ -269,7 +269,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 
 | Setting | Default | Applies | What it does |
 |---|---|---|---|
-| `mcp.clients` | `[]` | at once | MCP servers (and worker agents) whose tools the agent can use. The agent may change this list only when a person approved the change (self-config). |
+| `mcp.clients` | *list of object* | at once | MCP servers (and worker agents) whose tools the agent can use. The agent may change this list only when a person approved the change (self-config). |
 | `mcp.clients[].id` | *string* | at once | Your name for the server. |
 | `mcp.clients[].kind` | `mcp` | at once | `worker`: an agent served over MCP; its description is put in front of each of its tools. One of `mcp`, `worker`. |
 | `mcp.clients[].transport` | `stdio` | at once | `stdio`: a program started here. `http` or `sse`: a server at url. |
@@ -293,10 +293,17 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `mcp.clients[].tools.<name>.modes` | *list* | at once | What it does: r (read), w (write), x (run programs), net (reach the network). |
 | `mcp.clients[].tools.<name>.group` | *string* | at once | Group it counts as (default mcp:&lt;id&gt;). |
 | `mcp.clients[].call_timeout_ms` | `120000` | at once | How long one tool call may take. |
-| `mcp.clients[].auth.mode` | `none` | at once | `oauth`: sign in through the browser once; the tokens are kept (encrypted) and refreshed. One of `none`, `oauth`. |
-| `mcp.clients[].auth.client_id` | *string* | at once | Your own OAuth client registered with the server. Empty: the server registers one for this instance. |
-| `mcp.clients[].auth.client_secret` | *string* | at once | Secret of your own OAuth client, if it has one. |
-| `mcp.clients[].auth.scope` | *string* | at once | Scopes to ask for. Empty: what the server advertises. |
+| `mcp.clients[].auth.mode` | `none` | at once | `oauth`: sign in through the browser once; the tokens are kept (encrypted) and refreshed. `oauth_client`: a short-lived token for the agent from a login server. `identity`: tells the server who is asking, in a token signed with this agent's key. `forward`: passes on a token that your page sends with each message. One of `none`, `oauth`, `oauth_client`, `identity`, `forward`. |
+| `mcp.clients[].auth.client_id` | *string* | at once | oauth: your own OAuth client registered with the server. Empty: the server registers one for this instance. oauth_client: the id this agent has at the login server. |
+| `mcp.clients[].auth.client_secret` | *string* | at once | oauth, oauth_client: the secret of that client. |
+| `mcp.clients[].auth.scope` | *string* | at once | oauth, oauth_client: scopes to ask for. Empty: what the server advertises. |
+| `mcp.clients[].auth.token_url` | *string* | at once | oauth_client: where the login server gives out tokens. |
+| `mcp.clients[].auth.client_auth` | `basic` | at once | oauth_client: send id and secret in the Authorization header (`basic`) or in the form (`post`). |
+| `mcp.clients[].auth.audience` | *string* | at once | identity: who the token is for (default: the address of the server). oauth_client: sent along when the login server wants one. |
+| `mcp.clients[].auth.header` | *string* | at once | identity, forward: where the server expects the token. In `authorization` it is written as `Bearer <token>`, in another header alone. |
+| `mcp.clients[].auth.claims` | `[]` | at once | identity: what else to tell about the person, if the sign-in knows it, e.g. [email, name]. |
+| `mcp.clients[].auth.from` | *string* | at once | forward: the header your page puts the token in when it sends a message (over a WebSocket: the name in the field `headers`). |
+| `mcp.clients[].auth.list_token` | *string* | at once | forward: a token of the agent itself, if the server shows its list of tools only with one. Never used for calls. |
 | `mcp.policy_packs` | `{}` | at once | Your own policy packs: glob rules on tool names, chosen per client with `policy_pack`. One named like a built-in pack replaces it. |
 | `mcp.policy_packs.<name>.description` | *empty* | at once | What the pack is for. |
 | `mcp.policy_packs.<name>.rules` | *list of object* | at once | Rules, tried in order. |

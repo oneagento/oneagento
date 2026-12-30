@@ -12,9 +12,12 @@ import { classify, toOutcome } from './classify.ts';
 import type { McpContent } from './classify.ts';
 import { addressParam, findPack } from './policy-packs.ts';
 import type { PolicyPack } from './policy-packs.ts';
-import type { McpClientConfig } from './config.ts';
+import type { McpAuth, McpClientConfig } from './config.ts';
+import { NeedsPerson, agentProof, isPersonal, personProof, provingFetch, without } from './proof.ts';
+import type { ProofDeps } from './proof.ts';
+import { PersonalConnections } from './personal.ts';
 import { keepFiles } from './files.ts';
-import { McpConnection, connectionHash, flattenError, resolveCwd } from './connection.ts';
+import { McpConnection, connectionHash, flattenError, refusedWith, resolveCwd } from './connection.ts';
 import { OAUTH_KIND, OAuthFlows, StoredOAuthProvider } from './oauth.ts';
 import type { OAuthFlow, OAuthRecord } from './oauth.ts';
 import type { RemoteTool, ResolvedClient, ServerOffers } from './connection.ts';
@@ -25,7 +28,7 @@ export interface McpClientStatus {
   transport: McpClientConfig['transport'];
   enabled: boolean;
   state: 'connected' | 'connecting' | 'failed' | 'disabled' | 'sign_in_required';
-  auth: 'none' | 'oauth';
+  auth: McpAuth['mode'];
   tools: string[];
   /** Tools the server offers that were not added because another source has that name. */
   collisions: string[];
@@ -57,6 +60,10 @@ export interface McpManagerDeps {
   media?: () => MediaStore | undefined;
   /** Tests make retries fast. */
   supervisor?: { baseDelayMs?: number; maxDelayMs?: number; jitter?: number };
+  /** For servers that are told who is calling (`auth.mode` identity, forward, oauth_client). */
+  proof?: ProofDeps;
+  /** Tests make personal connections few and short. */
+  personal?: { idleMs?: number; max?: number };
   /** Browser sign-in for servers with `auth.mode: oauth`. */
   oauth?: McpOAuthDeps;
 }
@@ -78,6 +85,8 @@ const sourceOf = (c: McpClientConfig): string => `${c.kind}:${c.id}`;
 interface Live {
   connection: McpConnection;
   config: McpClientConfig;
+  /** Opens a connection for one person, for servers that want one. */
+  forPerson?(ctx: ToolContext): { key: string; hidden?: string; open(): McpConnection };
   tools: string[];
   collisions: string[];
   signInRequired: boolean;
@@ -99,10 +108,12 @@ export class McpClientManager {
   private configured?: Set<string>;
   /** Browser sign-ins in progress (see startSignIn). */
   readonly flows: OAuthFlows;
+  readonly personal: PersonalConnections;
 
   constructor(deps: McpManagerDeps) {
     this.deps = deps;
     this.flows = new OAuthFlows({ now: () => deps.clock.now(), ttlMs: () => deps.oauth?.flowTtlMs() ?? 600_000 });
+    this.personal = new PersonalConnections({ clock: deps.clock, logger: deps.logger, ...deps.personal });
     this.supervisor = new Supervisor({ clock: deps.clock, diagnostics: deps.diagnostics, logger: deps.logger }, deps.supervisor);
   }
 
@@ -120,13 +131,16 @@ export class McpClientManager {
           return [k, r.value];
         }),
       );
+    const one = (v: string | undefined) => (v ? resolveMap({ v }).v : undefined);
+    const listToken = config.auth.mode === 'forward' ? one(config.auth.list_token) : undefined;
+    const clientSecret = config.auth.mode === 'oauth_client' ? one(config.auth.client_secret) : undefined;
     let ownClient: ResolvedClient['ownClient'];
     if (config.auth.mode === 'oauth' && config.auth.client_id) {
       const secret = config.auth.client_secret ? this.deps.secrets.interpolate(config.auth.client_secret) : undefined;
       missing.push(...(secret?.missing ?? []));
       ownClient = { clientId: config.auth.client_id, ...(secret?.value ? { clientSecret: secret.value } : {}) };
     }
-    return { config, env: resolveMap(config.env), headers: resolveMap(config.headers), missingSecrets: missing, cwd: resolveCwd(config.cwd, this.deps.baseDir), ownClient };
+    return { config, env: resolveMap(config.env), headers: resolveMap(config.headers), missingSecrets: missing, cwd: resolveCwd(config.cwd, this.deps.baseDir), ownClient, listToken, clientSecret };
   }
 
   /** The OAuth provider for a server; interactive when `onAuthorize` is given. */
@@ -188,10 +202,12 @@ export class McpClientManager {
         desired.push({ service: current.connection, configHash: hash });
         continue;
       }
-      const entry: Live = { config, tools: [], collisions: [], signInRequired: false, connection: undefined as unknown as McpConnection };
+      const proof = this.deps.proof ? agentProof(config, resolved.listToken, this.deps.proof) : undefined;
+      const entry: Live = { config, forPerson: this.forPerson(resolved, envMode, connectTimeoutMs), tools: [], collisions: [], signInRequired: false, connection: undefined as unknown as McpConnection };
       const connection = new McpConnection({
         resolved, envMode, connectTimeoutMs, logger: this.deps.logger,
         authProvider: await this.provider(resolved),
+        ...(proof ? { fetch: provingFetch(config.url as string, proof) } : {}),
         onSignInRequired: () => {
           entry.signInRequired = true;
           this.deps.diagnostics.for(`mcp:${config.id}:sign-in`).degraded(`MCP server '${config.id}' needs you to sign in`, {
@@ -208,19 +224,58 @@ export class McpClientManager {
       });
       connection.hash = hash;
       entry.connection = connection;
-      if (current) this.removeTools(current);
+      if (current) {
+        this.removeTools(current);
+        this.personal.drop(config.id);
+      }
       this.live.set(config.id, entry);
       desired.push({ service: connection, configHash: hash });
     }
     for (const [id, entry] of this.live) {
       if (keep.has(id)) continue;
       this.removeTools(entry);
+      this.personal.drop(id);
       this.live.delete(id);
       this.deps.diagnostics.clear(`mcp:${id}:collisions`);
       this.deps.diagnostics.clear(`mcp:${id}:sign-in`);
     }
     await this.supervisor.reconcile(desired);
     await this.forgetRemoved();
+  }
+
+  private forPerson(resolved: ResolvedClient, envMode: 'scoped' | 'inherit', connectTimeoutMs: number): Live['forPerson'] {
+    const { config } = resolved;
+    if (!isPersonal(config)) return undefined;
+    return (ctx) => {
+      if (!this.deps.proof) throw new Error(`auth.mode '${config.auth.mode}' is not available here`);
+      const proof = personProof(config, ctx, this.deps.proof);
+      return {
+        key: proof.key, ...(proof.hidden ? { hidden: proof.hidden } : {}),
+        open: () => new McpConnection({
+          resolved, envMode, connectTimeoutMs, logger: this.deps.logger, personal: true, fetch: provingFetch(config.url as string, proof),
+          onReady: () => undefined, onDown: () => undefined, onLost: () => undefined,
+        }),
+      };
+    };
+  }
+
+  /** Runs a call on the connection it belongs on: the one of the person who asks, where the server wants to know them. */
+  private async on<T>(entry: Live, ctx: ToolContext, run: (c: McpConnection) => Promise<T>): Promise<T> {
+    const { config } = entry;
+    if (!isPersonal(config)) return run(entry.connection);
+    const person = entry.forPerson?.(ctx);
+    if (!person) throw new Error('not connected');
+    try {
+      return without(await this.personal.use(config.id, person.key, person.open, run), person.hidden);
+    } catch (err) {
+      if (refusedWith(err) === 401 && config.auth.mode === 'forward') {
+        throw new NeedsPerson(`'${config.id}' did not accept the sign-in of the person who asks; it has probably ended. Ask them to sign in again on the page and to repeat the message.`);
+      }
+      if (!person.hidden) throw err;
+      // Without the cause: a server may repeat the person's token in its error, and causes are written to the log.
+      // eslint-disable-next-line preserve-caught-error
+      throw new Error(without(describeError(err), person.hidden));
+    }
   }
 
   /**
@@ -258,7 +313,7 @@ export class McpClientManager {
         description: `List the resources (files, records, documents) MCP server '${config.id}' offers, with their URIs. Read one with ${config.id}__read_resource.`,
         parameters: { type: 'object', properties: { cursor: { type: 'string', description: "From a previous page's nextCursor." } } },
         run: async (args, ctx) => {
-          const page = await entry.connection.listResources(str(args.cursor), opts(ctx));
+          const page = await this.on(entry, ctx, (c) => c.listResources(str(args.cursor), opts(ctx)));
           return json({
             resources: page.resources.map((r) => ({ uri: r.uri, name: r.name, ...(r.description ? { description: r.description } : {}), ...(r.mimeType ? { mimeType: r.mimeType } : {}) })),
             ...(page.templates.length ? { templates: page.templates.map((t) => ({ uriTemplate: t.uriTemplate, name: t.name, ...(t.description ? { description: t.description } : {}) })) } : {}),
@@ -273,7 +328,7 @@ export class McpClientManager {
         run: async (args, ctx) => {
           const uri = str(args.uri);
           if (!uri) return { status: 'error', content: 'uri is required' };
-          const r = await entry.connection.readResource(uri, opts(ctx));
+          const r = await this.on(entry, ctx, (c) => c.readResource(uri, opts(ctx)));
           return this.outcome(config, { content: r.contents.map((c) => ({ type: 'resource', resource: c })) }, ctx);
         },
       });
@@ -284,7 +339,7 @@ export class McpClientManager {
         description: `List the prompt templates MCP server '${config.id}' offers. Fill one in with ${config.id}__get_prompt.`,
         parameters: { type: 'object', properties: { cursor: { type: 'string' } } },
         run: async (args, ctx) => {
-          const page = await entry.connection.listPrompts(str(args.cursor), opts(ctx));
+          const page = await this.on(entry, ctx, (c) => c.listPrompts(str(args.cursor), opts(ctx)));
           return json({ prompts: page.prompts.map((p) => ({ name: p.name, ...(p.description ? { description: p.description } : {}), arguments: p.arguments ?? [] })), ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}) });
         },
       });
@@ -296,7 +351,7 @@ export class McpClientManager {
           const name = str(args.name);
           if (!name) return { status: 'error', content: 'name is required' };
           const raw = (args.arguments && typeof args.arguments === 'object' ? args.arguments : {}) as Record<string, unknown>;
-          const r = await entry.connection.getPrompt(name, Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, String(v)])), opts(ctx));
+          const r = await this.on(entry, ctx, (c) => c.getPrompt(name, Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, String(v)])), opts(ctx)));
           const lines = r.messages.map((m) => `[${m.role}] ${m.content.type === 'text' ? m.content.text : `(${m.content.type} content)`}`);
           return toOutcome(config, { content: [{ type: 'text', text: [r.description ?? '', ...lines].filter(Boolean).join('\n') }] });
         },
@@ -339,10 +394,10 @@ export class McpClientManager {
       parameters: t.inputSchema.type === 'object' ? t.inputSchema : { type: 'object', properties: {}, ...t.inputSchema },
       annotations: t.annotations,
       run: async (args, ctx) =>
-        this.outcome(config, await entry.connection.call(t.name, args, {
+        this.outcome(config, await this.on(entry, ctx, (c) => c.call(t.name, args, {
           signal: ctx.signal, timeoutMs: config.call_timeout_ms, ...(ctx.traceparent ? { traceparent: ctx.traceparent } : {}),
           ...(ctx.progress ? { onProgress: (p: { progress: number; total?: number; message?: string }) => ctx.progress?.(p) } : {}),
-        }), ctx),
+        })), ctx),
     }));
     candidates.push(...this.extraTools(entry, offers));
     for (const t of candidates) {
@@ -374,6 +429,7 @@ export class McpClientManager {
               return await t.run(args, ctx);
             } catch (err) {
               if (this.stopped) return { status: 'error', content: `MCP server '${config.id}' was stopped because OneAgento is shutting down; whether '${t.remoteName}' finished is unknown.` };
+              if (err instanceof NeedsPerson) return { status: 'error', content: err.message };
               return { status: 'error', content: `MCP server '${config.id}' failed: ${describeError(err)}` };
             }
           },
@@ -435,6 +491,7 @@ export class McpClientManager {
     if (!entry) return false;
     this.live.delete(id);
     this.removeTools(entry);
+    this.personal.drop(id);
     await this.supervisor.remove(entry.connection.name);
     await this.reconcile();
     return true;
@@ -442,7 +499,7 @@ export class McpClientManager {
 
   /** Names of secrets the configured clients refer to (for redaction). */
   referencedSecrets(): string[] {
-    return this.clients().flatMap((c) => [...Object.values(c.env), ...Object.values(c.headers), c.auth.client_secret ?? ''].flatMap((v) => secretNamesIn(v)));
+    return this.clients().flatMap((c) => [...Object.values(c.env), ...Object.values(c.headers), c.auth.client_secret ?? '', c.auth.list_token ?? ''].flatMap((v) => secretNamesIn(v)));
   }
 
   /**
@@ -527,7 +584,7 @@ export class McpClientManager {
     this.stopped = true;
     this.health?.abort();
     // A server that is still connecting would hold the queue until its timeout.
-    await Promise.all([...this.live.values()].map((e) => e.connection.retire()));
+    await Promise.all([this.personal.stop(), ...[...this.live.values()].map((e) => e.connection.retire())]);
     await this.queue;
     await this.supervisor.stopAll(5000);
     for (const entry of this.live.values()) this.removeTools(entry);

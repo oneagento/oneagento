@@ -37,6 +37,8 @@ interface Principal {
   in Ingress (spec 12 note 2).
 - **Tools see the Principal** (`ToolContext.principal`): self-config, approvals, file roots,
   memory authorise themselves (fixes V02/V04).
+- **Tool servers (MCP) see the person too,** when `auth.mode` is `identity` (a token signed by the agent) or `forward` (a token
+  the page sends with the message, kept in memory only); each person and conversation has a connection of its own (ADR 0047).
 
 ## 2. Scopes
 

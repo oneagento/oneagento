@@ -32,6 +32,12 @@ export interface ToolContext {
    * time when this is not set, so the state cannot change in between (spec 07 D5).
    */
   approved?: boolean;
+  /**
+   * A token the page sent along with the message this turn answers, by the name of its header (`PageSecrets`; the name must
+   * have been asked for). For one system only: never put it into a result, a log or the database. Undefined in
+   * sub-agents, in scheduled work, and once the turn has waited for something.
+   */
+  pageSecret?(name: string): string | undefined;
   /** W3C trace context of this call, for tools that reach another service (MCP `_meta`, A2A metadata). */
   traceparent?: string;
 }

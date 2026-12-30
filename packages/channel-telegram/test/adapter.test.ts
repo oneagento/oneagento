@@ -188,6 +188,7 @@ describe('logging (spec 10 D-11)', () => {
     await until(() => tg.polls >= polls + 3);
     const lines = records.slice(started);
     expect(lines).toEqual([]);
-    expect(JSON.stringify(records)).not.toMatch(/PIN|4321|private note|prompt text/);
+    // Without the time: its digits can contain the PIN by chance.
+    expect(JSON.stringify(records.map((r) => ({ ...r, time: 0 })))).not.toMatch(/PIN|4321|private note|prompt text/);
   });
 });

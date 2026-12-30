@@ -192,6 +192,11 @@ auth:
 
 `user_id` is then `sub` unless you set it.
 
+## Let tools know who it is
+
+A tool server can be told who is asking, or get the user's token: see
+[Tell the server who is asking](mcp.md#tell-the-server-who-is-asking).
+
 ## In your page
 
 This is for `jwt` and `ask_url`; the sign-in button has [a helper](#sign-in-with-google-github-or-your-company). Send the token with every call. Over a WebSocket a browser cannot set headers: send it in the first message, whatever `header` says.

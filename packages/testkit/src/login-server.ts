@@ -26,6 +26,8 @@ export class FakeLoginServer {
   cancel = false;
   /** Left out of the ID token, and said at the userinfo address only. */
   smallToken = false;
+  /** Gives the client a token of its own, too. */
+  clientCredentials = false;
   authMethods: string[] | undefined = ['client_secret_basic', 'client_secret_post'];
   readonly clientId = 'agento-test';
   readonly clientSecret = 'login-secret';
@@ -78,6 +80,7 @@ export class FakeLoginServer {
             const known = basic === `${this.clientId}:${this.clientSecret}` || (form.get('client_id') === this.clientId && form.get('client_secret') === this.clientSecret);
             const code = this.codes.get(form.get('code') ?? '');
             this.codes.delete(form.get('code') ?? '');
+            if (known && this.clientCredentials && form.get('grant_type') === 'client_credentials') return json(200, { access_token: `provider-token-${randomBytes(8).toString('hex')}`, token_type: 'Bearer', expires_in: 300 });
             if (!known) return refuse(github ? 'incorrect_client_credentials' : 'invalid_client');
             if (!code || form.get('redirect_uri') !== code.redirectUri || createHash('sha256').update(form.get('code_verifier') ?? '').digest('base64url') !== code.challenge) return refuse(github ? 'bad_verification_code' : 'invalid_grant');
             const access = `provider-token-${randomBytes(8).toString('hex')}`;

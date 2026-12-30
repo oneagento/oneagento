@@ -22,6 +22,8 @@ export interface ApprovalDeps {
   clock: Clock;
   /** Hands the decision to the session, which runs the approved call in order with everything else. */
   submit(sessionId: string, command: { t: 'approval_resolved'; approvalId: string; decision: ApprovalDecision | 'expired'; by?: string; note?: string }): Promise<void>;
+  /** Tokens the page sent along with the answer, for the approved call (`PageSecrets.keep`). */
+  keepSecrets?(approvalId: string, userId: string, values: Record<string, string>): void;
   /** How long a request waits before it expires. Unset = never. */
   ttlMs?: number;
 }
@@ -76,12 +78,13 @@ export class ApprovalService implements ApprovalGate {
    * Records a human decision. The caller needs the `approvals:resolve` scope and must own
    * the session (or hold `sessions:all`). The approved call itself runs inside the session.
    */
-  async resolve(given: string, decision: ApprovalDecision, by: Principal, note?: string): Promise<void> {
+  async resolve(given: string, decision: ApprovalDecision, by: Principal, note?: string, secrets?: Record<string, string>): Promise<void> {
     const approvalId = await this.fullId(given, by);
     const call = await this.deps.pending.byRef(approvalId);
     if (!call || call.kind !== 'approval') throw new ApprovalError('not_found', 'no such approval request');
     if (!(await this.mayResolve(by, call.sessionId))) throw new ApprovalError('forbidden', 'you may not answer this approval request');
     if (call.status !== 'waiting') throw new ApprovalError('already_resolved', 'this approval request was already answered');
+    if (secrets && decision !== 'deny') this.deps.keepSecrets?.(approvalId, by.userId, secrets);
     await this.deps.submit(call.sessionId, { t: 'approval_resolved', approvalId, decision, by: by.id, ...(note && decision === 'deny' ? { note } : {}) });
   }
 

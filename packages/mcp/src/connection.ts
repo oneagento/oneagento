@@ -37,13 +37,16 @@ export interface ResolvedClient {
   /** Unresolvable `${secret:…}` names; the client is not started while any are missing. */
   missingSecrets: string[];
   cwd?: string;
+  /** `auth.list_token`, and the secret of `auth.mode: oauth_client`, resolved. */
+  listToken?: string;
+  clientSecret?: string;
   /** `auth.client_id` and the resolved `auth.client_secret`, when you bring your own OAuth client. */
   ownClient?: { clientId: string; clientSecret?: string };
 }
 
 /** Changes to anything that affects the connection, including secret values, give a new hash. */
 export function connectionHash(r: ResolvedClient, envMode: string, policy?: unknown): string {
-  return createHash('sha256').update(JSON.stringify([r.config, r.env, r.headers, r.cwd ?? null, envMode, r.ownClient ?? null, policy ?? null])).digest('hex').slice(0, 16);
+  return createHash('sha256').update(JSON.stringify([r.config, r.env, r.headers, r.cwd ?? null, envMode, r.ownClient ?? null, r.listToken ?? null, r.clientSecret ?? null, policy ?? null])).digest('hex').slice(0, 16);
 }
 
 export interface RemoteTool {
@@ -72,6 +75,10 @@ export interface ConnectionDeps {
   onDown(): void;
   /** For `auth.mode: oauth`: signs requests in, and refreshes or asks for a new sign-in. */
   authProvider?: StoredOAuthProvider;
+  /** Shows the server who is calling, on every request. */
+  fetch?: typeof fetch;
+  /** For the calls of one person; the list of tools is known already. */
+  personal?: boolean;
   /** The server needs a browser sign-in; the connection waits (no retries) until one is done. */
   onSignInRequired?(): void;
 }
@@ -84,6 +91,12 @@ class MissingSecretsError extends Error {
     this.names = names;
   }
 }
+
+/** The HTTP status a server refused a request with, if that is what happened. */
+export const refusedWith = (err: unknown): number | undefined => {
+  for (let e = err as { code?: unknown; cause?: unknown } | undefined; e; e = e.cause as typeof e) if (typeof e.code === 'number' && e.code >= 400) return e.code;
+  return undefined;
+};
 
 /** Flattens nested causes into one readable line. */
 export function flattenError(err: unknown): string {
@@ -148,8 +161,8 @@ export class McpConnection implements ManagedService {
     }
     const url = new URL(config.url as string);
     const authProvider = this.deps.authProvider;
-    if (config.transport === 'sse') return new SSEClientTransport(url, { requestInit: { headers }, authProvider });
-    return new StreamableHTTPClientTransport(url, { requestInit: { headers }, authProvider });
+    if (config.transport === 'sse') return new SSEClientTransport(url, { requestInit: { headers }, authProvider, ...(this.deps.fetch ? { fetch: this.deps.fetch } : {}) });
+    return new StreamableHTTPClientTransport(url, { requestInit: { headers }, authProvider, ...(this.deps.fetch ? { fetch: this.deps.fetch } : {}) });
   }
 
   async start(): Promise<void> {
@@ -173,9 +186,10 @@ export class McpConnection implements ManagedService {
     this.connecting = client;
     try {
       await client.connect(transport, { timeout: this.deps.connectTimeoutMs });
-      const tools = await this.listTools(client);
+      const tools = this.deps.personal ? [] : await this.listTools(client);
       this.client = client;
       up = true;
+      if (this.deps.personal) return;
       const caps = client.getServerCapabilities() ?? {};
       const offers = { resources: Boolean(caps.resources), prompts: Boolean(caps.prompts) };
       this.deps.onReady(tools, offers);
@@ -309,6 +323,10 @@ export class McpConnection implements ManagedService {
     const id = this.deps.resolved.config.id;
     if (err instanceof MissingSecretsError) return { kind: 'env', path: err.names[0], hint: `set it with \`agento secrets set ${err.names[0]} <value>\`` };
     if (this.deps.resolved.config.transport === 'stdio') return { kind: 'config', path: `mcp.clients[${id}].command`, hint: 'check that the command runs on its own in a terminal' };
+    const { auth } = this.deps.resolved.config;
+    if (auth.mode === 'forward' && !this.deps.resolved.listToken && [401, 403].includes(refusedWith(err) ?? 0)) {
+      return { kind: 'config', path: `mcp.clients[${id}].auth.list_token`, hint: 'the server shows its tools only to callers it knows: give the agent a token of its own for that' };
+    }
     return { kind: 'config', path: `mcp.clients[${id}].url`, hint: 'check the URL and that the server is running' };
   }
 }

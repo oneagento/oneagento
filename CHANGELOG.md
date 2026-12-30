@@ -20,11 +20,14 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 - **"Sign in with Google", GitHub, Microsoft or your company:** `auth.providers` names login servers (OpenID Connect or GitHub), `type: login`
   with `who` says who may sign in. The web app shows the buttons, and `createAgentoLogin` of `@oneagento/client` puts them on your own
   website. People stay signed in for 30 days and can sign out, here or everywhere.
+- **Tool servers (MCP) can know who is asking:** `mcp.clients[].auth` has three new modes. `identity` tells the server about the person in a
+  token your agent signs, `forward` passes on a token your page sends with each message, and `oauth_client` gets a token for the agent from
+  a login server. With the first two each person has a connection of their own. See "Tell the server who is asking".
 - **A sign-in that cannot be checked just now is 503 instead of 401** (WebSockets close with 1013), so pages keep a token that is still good.
 - **Security:** a wrong or expired credential no longer falls back to `local`. A program on the computer of the agent that sends a wrong
   token gets 401; before, it was the owner. The web app drops such a token by itself.
 - **Security:** credentials that arrive on public addresses are no longer looked up there.
-- **For plugins:** a guide, "Write a plugin". A login provider of your own (`auth-provider`). A sign-in can answer `{ refused: true }` or "cannot tell". Public routes use
+- **For plugins:** a guide, "Write a plugin". A login provider of your own (`auth-provider`). Tools can read a token the page sent along (`ctx.pageSecret`). A sign-in can answer `{ refused: true }` or "cannot tell". Public routes use
   `await identify()` instead of `caller`.
 - **Fixed:** with two mistakes in one list of `agento.yaml` (agents, MCP servers, alert targets …), a correct entry next to them could be
   left out as well, and the message named the wrong one.

@@ -160,6 +160,27 @@ auth:
 - To say why it failed, throw an error with `code`: `cancelled`, `failed`, `unavailable` or `not_allowed`. The page hears only the code; the
   message goes to the log.
 
+## A tool that needs a token of the user
+
+A tool of a plugin knows who is asking (`ctx.principal`). When it needs the user's own token for another system, let the page send it along
+with each message, as for [`forward`](mcp.md#forward-the-token-your-page-has):
+
+```js
+import { PAGE_SECRETS } from '@oneagento/engine';
+
+// in setup(ctx): which header to take from requests that bring a message
+ctx.onStart(() => ctx.services.get(PAGE_SECRETS).want(() => ['x-user-token']));
+
+// in the tool
+execute: async (args, ctx) => {
+  const token = ctx.pageSecret?.('x-user-token');
+  if (!token) return { status: 'error', content: 'Ask the person to sign in on the page, and to send the message again.' };
+  // …
+}
+```
+
+Send it to that one system only, and never put it into a result or a log.
+
 ## Other things a plugin can add
 
 `ctx.register({ kind }, name, value)` works the same way for every kind of extension. The plugins of OneAgento are the examples to read,
