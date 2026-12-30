@@ -4,7 +4,7 @@ import { POSTURE_RULES } from '@oneagento/auth';
 import type { PostureRule } from '@oneagento/auth';
 import { botToken, openAsOwnerRule, runChannel } from '@oneagento/channels';
 import type { ChatChannelConfig } from '@oneagento/channels';
-import { CONFIG, SECRETS } from '@oneagento/config';
+import { CONFIG, SECRETS, publicAddress } from '@oneagento/config';
 import type { ConfigService, Feature, SecretResolver } from '@oneagento/config';
 import { describeError } from '@oneagento/kernel';
 import type { FixHint } from '@oneagento/kernel';
@@ -39,11 +39,11 @@ export function telegramToken(config: ConfigService, secrets: SecretResolver): {
 }
 
 export const WEBHOOK_PATH = '/api/v2/channels/telegram/webhook';
-const WEBHOOK_FIX: FixHint = { kind: 'config', path: 'channels.telegram.webhook_url', hint: 'set channels.telegram.webhook_url (or media.public_base_url) to the public https address Telegram can reach, or use mode: polling' };
+const WEBHOOK_FIX: FixHint = { kind: 'config', path: 'channels.telegram.webhook_url', hint: 'set channels.telegram.webhook_url (or server.public_url) to the public https address Telegram can reach, or use mode: polling' };
 
-/** Where Telegram posts updates: `webhook_url`, else `media.public_base_url`, plus the route. */
+/** Where Telegram posts updates: `webhook_url`, else `server.public_url`, plus the route. */
 export function webhookUrl(config: ConfigService, c: TelegramConfig): string {
-  const base = (c.webhook_url || config.get<string>('media.public_base_url')).trim().replace(/\/+$/, '');
+  const base = (c.webhook_url || publicAddress(config)).trim().replace(/\/+$/, '');
   return base && !base.endsWith(WEBHOOK_PATH) ? `${base}${WEBHOOK_PATH}` : base;
 }
 

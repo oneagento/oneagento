@@ -120,7 +120,7 @@ describe('sign-in on every route', () => {
     expect(routes.length).toBeGreaterThan(20);
     for (const r of routes) expect(Boolean(r.scope) !== Boolean(r.public), `${r.method} ${r.path}`).toBe(true);
     expect(routes.filter((r) => r.public).map((r) => r.path).sort()).toEqual([
-      '/api/v1/auth/visitor', '/api/v1/pairing/exchange', '/api/v2/auth/visitor', '/api/v2/openapi.json', '/api/v2/pairing/exchange', '/health', '/health/live', '/health/ready', '/media/:id', '/oauth/callback', '/oauth/flows/:id',
+      '/.well-known/jwks.json', '/api/v1/auth/visitor', '/api/v1/pairing/exchange', '/api/v2/auth/visitor', '/api/v2/openapi.json', '/api/v2/pairing/exchange', '/health', '/health/live', '/health/ready', '/media/:id', '/oauth/callback', '/oauth/flows/:id',
     ]);
   });
 
@@ -392,7 +392,7 @@ describe('public listener (#18)', () => {
     // Operator routes do not exist there, even with the admin token.
     for (const path of ['/api/v2/sessions', '/api/v2/config', '/health', '/api/v2/openapi.json']) expect(await status(`${pub}${path}`), path).toBe(404);
     expect(await status(`${base}/api/v2/sessions`)).toBe(200);
-    expect(app.kernel.services.get(HTTP_PUBLIC).routes.map((r) => r.path).sort()).toEqual(['/health/live', '/media/:id', '/oauth/callback', '/oauth/flows/:id']);
+    expect(app.kernel.services.get(HTTP_PUBLIC).routes.map((r) => r.path).sort()).toEqual(['/.well-known/jwks.json', '/health/live', '/media/:id', '/oauth/callback', '/oauth/flows/:id']);
   });
 });
 
@@ -3366,6 +3366,25 @@ describe('P8-04 server hardening: proxies, guards, headers, limits (g1)', () => 
     expect(await rawGet('/api/v2/me', 'attacker.example:14014')).toBe(421);
     const problem = await call('GET', '/api/v2/me', { headers: { origin: 'https://evil.example' } });
     expect(problem).toMatchObject({ status: 403, json: { code: 'origin_not_allowed' } });
+  });
+
+  it('accepts the host of server.public_url, without making its callers the owner', async () => {
+    await boot('  public_url: "https://Agent.example.com/"\nauth:\n  authenticators:\n    - {type: local, role: operator}\n');
+    expect(await rawGet('/health/live', 'agent.example.com')).toBe(200);
+    expect(await rawGet('/health/live', 'agent.example.com.evil.example')).toBe(421);
+    expect(await rawGet('/api/v2/me', 'agent.example.com')).toBe(401);
+  });
+
+  it('publishes the public key of its tokens to everybody, once there is one', async () => {
+    await boot('  public_url: "https://agent.example.com/"\n');
+    const list = () => call('GET', '/.well-known/jwks.json', { token: null });
+    expect(await list()).toMatchObject({ status: 200, json: { keys: [] } });
+    const { IDENTITY_KEYS } = await import('@oneagento/auth');
+    const token = (await app?.kernel.services.get(IDENTITY_KEYS).mint({ audience: 'https://tickets.example.com', subject: 'u1', kind: 'jwt' })) as string;
+    const { createRemoteJWKSet, jwtVerify } = await import('jose');
+    const { payload } = await jwtVerify(token, createRemoteJWKSet(new URL('/.well-known/jwks.json', base)), { audience: 'https://tickets.example.com', issuer: 'https://agent.example.com' });
+    expect(payload.sub).toBe('u1');
+    expect(JSON.stringify((await list()).json)).not.toContain('"d"');
   });
 
   it('SEC-V17, ISS-008: WebSocket upgrades from a foreign Origin get 403 and with a foreign Host 421, on /api/v2/ws and the v1 socket', async () => {

@@ -311,7 +311,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `mcp.first_turn_wait_ms` | `10000` | at once | After a start, or after a server is added, how long a turn waits for MCP servers that are still connecting, so the agent has their tools. 0 = never wait. |
 | `mcp.health_check_ms` | `60000` | at once | How often connected MCP servers are pinged; one that does not answer is restarted. 0 = never. |
 | `mcp.oauth.flow_ttl_seconds` | `600` | at once | How long a browser sign-in to an MCP server may take. |
-| `mcp.oauth.redirect_base_url` | *string* | at once | Address browsers use to reach this instance, for the sign-in callback (default: the address the request came in on, or http://localhost:&lt;server.port&gt;). |
+| `mcp.oauth.redirect_base_url` | *string* | at once | Address browsers use to reach this instance, for the sign-in callback (default: server.public_url, else the address the request came in on, or http://localhost:&lt;server.port&gt;). |
 | `mcp.server.enabled` | `true` | at once | Offer this agent to MCP clients at /mcp (signed in like any API call) and through `agento mcp serve-stdio`. |
 | `mcp.server.name` | `agento` | at once | Server name MCP clients see. |
 | `mcp.server.default_progress` | `summary` | at once | What a chat call reports while the agent works, when the client does not say: `none`, `summary` (each tool) or `full` (tools and text). |
@@ -419,6 +419,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `server.public.port` | `14015` | restart | Port of the public listener. |
 | `server.restart` | `disabled` | at once | Whether an operator may restart the agent over the API (POST /api/v2/system/restart). `exit`: it stops cleanly with exit code 0 and relies on a supervisor that always starts it again (Docker `restart: unless-stopped`, systemd `Restart=always`, launchd `KeepAlive`). One of `disabled`, `exit`. |
 | `server.shutdown_budget_ms` | `8000` | restart | How long a stop may take. Turns still running are cut off then and continue at the next start. |
+| `server.public_url` | *empty* | at once | The address people and other systems reach this agent at, e.g. https://agent.example.com: used in sign-in callbacks, links and the tokens it signs. Its host name is accepted without an entry in allowed_hosts. Empty: only this computer. |
 | `server.cors_allow_origins` | `[]` | at once | Web origins allowed to call the API from a browser. |
 | `server.allowed_hosts` | `[]` | at once | Extra Host names accepted (a domain or tunnel in front of the server). Loopback names are always accepted. |
 | `server.trusted_proxies` | `[]` | at once | Reverse proxies (addresses or CIDR ranges) whose X-Forwarded-For is believed: per-address limits, visitor tokens and logs then use the client address the proxy reports. Empty: the socket address is the client. |
@@ -444,7 +445,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `channels.telegram.poll_interval_seconds` | `1` | at once | Wait after a failed poll; doubles on each failure, up to 30 s. |
 | `channels.telegram.api_root` | *empty* | at once | Bot API server; empty = https://api.telegram.org (set it for a local Bot API server). |
 | `channels.telegram.mode` | `polling` | at once | `polling`: the bot asks Telegram for messages (works anywhere, the default). `webhook`: Telegram posts them to this server's public address (server.public), for servers and containers. |
-| `channels.telegram.webhook_url` | *empty* | at once | With mode webhook: the public https address Telegram reaches this server at (e.g. https://bot.example.com); /api/v2/channels/telegram/webhook is added. Empty = media.public_base_url. |
+| `channels.telegram.webhook_url` | *empty* | at once | With mode webhook: the public https address Telegram reaches this server at (e.g. https://bot.example.com); /api/v2/channels/telegram/webhook is added. Empty = server.public_url. |
 | `channels.telegram.unknown_chat_reply` | `silent` | at once | `silent`: a chat that may not use the bot gets no answer. `hint`: it is told its chat id (at most once an hour per chat), so you can add it to allowed_chat_ids. |
 | `channels.discord.enabled` | `false` | at once | Run the Discord bot. |
 | `channels.discord.bot_token` | *string* | at once | Bot token from the Discord developer portal, as a ${secret:NAME} reference. Empty = the DISCORD_BOT_TOKEN secret or environment variable. |
@@ -466,7 +467,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `media.link_ttl_seconds` | `3600` | at once | How long a media link works. |
 | `media.retention_days` | `0` | at once | Files older than this are deleted (checked every six hours). 0 = keep them until their conversation is deleted. |
 | `media.quota_mb_per_user` | `0` | at once | What all the files one user has uploaded, been sent or sent to a bot may take, in MB; an upload past it is refused. 0 = no limit. |
-| `media.public_base_url` | *empty* | at once | Address put in media links when the server sits behind a proxy or tunnel. Empty = this server. |
+| `media.public_base_url` | *empty* | at once | Address put in media links when it is not server.public_url. Empty = that one, else this server. |
 
 ## Working by itself
 
@@ -546,6 +547,17 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `notify_router.sinks` | `[]` | at once | More places alerts can go: {name, type, …settings}. `desktop` (a notification on this computer) needs no entry. Type webhook: url, format (json\|text), headers and secret (may use ${secret:NAME}); a secret signs the body (HMAC-SHA256). Type redis comes with the plugin @oneagento/bus-redis. |
 | `notify_router.sinks[].name` | *string* | at once | Name the routes use. |
 | `notify_router.sinks[].type` | *string* | at once | `desktop`, `webhook`, `telegram`, `discord`, or a type a plugin adds. |
+| `notify_router.sinks[].auth.mode` | *choice* | at once | `signature`: signs each request (Standard Webhooks). `header`: a fixed key. `oauth_client`: a short-lived token from a login server. `identity`: a token signed with this agent's own key, checked with its public key. `none`: only for this computer. |
+| `notify_router.sinks[].auth.secret` | *string* | at once | signature: the shared secret; make one with `agento auth new-secret`. |
+| `notify_router.sinks[].auth.previous_secret` | *string* | at once | signature: the secret before, while the receiver changes to the new one. Requests carry both signatures. |
+| `notify_router.sinks[].auth.name` | *string* | at once | header: its name, e.g. X-Api-Key. |
+| `notify_router.sinks[].auth.value` | *string* | at once | header: its value. |
+| `notify_router.sinks[].auth.token_url` | *string* | at once | oauth_client: where the login server gives out tokens. |
+| `notify_router.sinks[].auth.client_id` | *string* | at once | oauth_client: the id this agent has there. |
+| `notify_router.sinks[].auth.client_secret` | *string* | at once | oauth_client: its secret. |
+| `notify_router.sinks[].auth.client_auth` | `basic` | at once | oauth_client: send id and secret in the Authorization header (`basic`) or in the form (`post`). |
+| `notify_router.sinks[].auth.scope` | *string* | at once | oauth_client: the scope to ask for. |
+| `notify_router.sinks[].auth.audience` | *string* | at once | identity: who the token is for (default: the address called). oauth_client: sent along when the login server wants one. |
 | `notify_router.web_push.contact` | `https://github.com/oneagento/oneagento` | at once | Where the makers of browsers can reach you when your pushes cause trouble: mailto:… or https://… |
 | `notify_router.web_push.services` | `[]` | at once | More push services (host names) browsers may use, besides those of Chrome, Edge, Firefox and Safari. |
 | `notify_router.telegram_chat_id` | *empty* | at once | Python setting: the sink named `telegram` sends to this chat. |
@@ -561,7 +573,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `a2a.server.enabled` | `false` | at once | Let other agents call this one over A2A (agent card, /a2a, OAuth routes). Off = they all answer 404. |
 | `a2a.server.name` | `OneAgento` | at once | Name on the agent card. |
 | `a2a.server.description` | *empty* | at once | Description on the agent card. Empty = the default agent's description. |
-| `a2a.server.public_url` | *empty* | at once | Address other agents reach this one at (card, OAuth issuer). Empty = media.public_base_url, else http://127.0.0.1:&lt;server.port&gt;. |
+| `a2a.server.public_url` | *empty* | at once | Address other agents reach this one at (card, OAuth issuer). Empty = server.public_url, else http://127.0.0.1:&lt;server.port&gt;. |
 | `a2a.server.progress` | `summary` | at once | `summary`: each tool the agent calls is sent as a working update; `none`: nothing until the end. |
 | `a2a.server.role` | `a2a_agent` | at once | Role of callers that sign in with A2A credentials (OAuth tokens, `agento a2a token issue`). |
 | `a2a.server.auto_approve` | `false` | at once | Approve every agent that registers, without asking the operator. Not recommended. |
@@ -592,7 +604,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `network.teams[].admin_pubkeys` | *list* | at once | Public keys of the team admins (`agento team keygen` prints one); a roster must be signed by one of them. |
 | `network.teams[].roster` | *string* | at once | The signed roster file (`agento team sign`); relative to the instance folder. |
 | `network.p2p.enabled` | `false` | at once | Let other agents connect to this one directly (P2P), and give the agent the p2p tools. Needs a public https address. |
-| `network.p2p.public_url` | *empty* | at once | The https address other agents reach this one at: a tunnel or reverse proxy you run. Empty = a2a.server.public_url, else media.public_base_url. |
+| `network.p2p.public_url` | *empty* | at once | The https address other agents reach this one at: a tunnel or reverse proxy you run. Empty = a2a.server.public_url, else server.public_url. |
 | `network.p2p.allow_plaintext` | `false` | at once | Also connect with agents that cannot encrypt end to end (Python AgentO). Their messages can be read by whoever carries the traffic, e.g. the tunnel provider. |
 | `network.p2p.require_signed` | `true` | at once | Refuse handshakes not signed with the peer's agent key. Unsigned peers (old Python versions) also need allow_plaintext. |
 | `network.p2p.role` | `p2p_peer` | at once | Role of peers that are not on a team roster (untrusted by default). |

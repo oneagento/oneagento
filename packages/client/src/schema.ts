@@ -20,6 +20,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/.well-known/jwks.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public keys of this agent's tokens (a JWK set)
+         * @description For systems this agent calls with `auth: { mode: identity }`. Empty until the first token was made. A replaced key stays in the list for a day.
+         *
+         *     Public: public keys, which other systems check the tokens of this agent with.
+         */
+        get: operations["get-.wellKnownJwks.json"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/a2a": {
         parameters: {
             query?: never;
@@ -3128,6 +3150,30 @@ export interface operations {
             };
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+        };
+    };
+    "get-.wellKnownJwks.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public keys of this agent's tokens (a JWK set) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        keys: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
         };
     };
     postA2a: {

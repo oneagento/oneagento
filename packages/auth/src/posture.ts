@@ -3,7 +3,7 @@ import { meta } from '@oneagento/config';
 import type { ConfigService, SchemaRegistry } from '@oneagento/config';
 import { registryKind } from '@oneagento/kernel';
 import type { Diagnostics, Logger, Registry } from '@oneagento/kernel';
-import { isLoopback } from './builtin.ts';
+import { isLoopback, isLoopbackName } from './builtin.ts';
 import { mixedAlgorithms } from './jwt-algorithms.ts';
 import { chainOf, normaliseScopes, rolesOf } from './config.ts';
 
@@ -123,6 +123,10 @@ export const coreRules: PostureRule = ({ config, adminTokenSet, exposed }) => {
   }
   if (config.get<string[]>('server.cors_allow_origins').includes('*')) {
     findings.push({ code: 'cors_wildcard', level: 'warning', message: 'any website may call this API from a browser', fix: 'list the exact origins in server.cors_allow_origins' });
+  }
+  const address = URL.parse(config.get<string>('server.public_url'));
+  if (address?.protocol === 'http:' && !isLoopbackName(address.host)) {
+    findings.push({ code: 'public_url_without_https', level: 'warning', message: `server.public_url (${address.origin}) is not https, so sign-ins and links that go through it can be read on the way`, fix: 'put a proxy or tunnel with https in front and set server.public_url to its address' });
   }
   for (const [name, role] of Object.entries(roles)) {
     if (role.agent && !agents.has(role.agent)) {

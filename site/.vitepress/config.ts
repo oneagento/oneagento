@@ -37,6 +37,7 @@ export default defineConfig({
           { text: 'Talk on Telegram or Discord', link: '/how-to/chat-channels' },
           { text: 'Write a client', link: '/how-to/clients' },
           { text: 'Connect agents to each other', link: '/how-to/other-agents' },
+          { text: 'Prove it is your agent', link: '/how-to/prove-identity' },
           { text: 'Test your agent', link: '/how-to/evals' },
           { text: 'Run it on a server', link: '/how-to/server' },
           { text: 'Back up and upgrade', link: '/how-to/backup' },

@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { CONFIG, SECRETS, meta } from '@oneagento/config';
+import { CONFIG, SECRETS, meta, publicAddress } from '@oneagento/config';
 import type { SchemaRegistry } from '@oneagento/config';
 import { hasScope } from '@oneagento/contracts';
 import { DIAGNOSTICS, token } from '@oneagento/kernel';
@@ -24,7 +24,7 @@ export function registerMediaSchema(registry: SchemaRegistry): void {
         link_ttl_seconds: z.number().int().min(60).max(7 * 86_400).default(3600).meta(meta({ description: 'How long a media link works.' })),
         retention_days: z.number().int().min(0).default(0).meta(meta({ description: 'Files older than this are deleted (checked every six hours). 0 = keep them until their conversation is deleted.' })),
         quota_mb_per_user: z.number().min(0).default(0).meta(meta({ description: 'What all the files one user has uploaded, been sent or sent to a bot may take, in MB; an upload past it is refused. 0 = no limit.' })),
-        public_base_url: z.string().default('').meta(meta({ description: 'Address put in media links when the server sits behind a proxy or tunnel. Empty = this server.' })),
+        public_base_url: z.string().default('').meta(meta({ description: 'Address put in media links when it is not server.public_url. Empty = that one, else this server.' })),
       })
       .prefault({})
       .meta(meta({ impact: 'live', mutableBy: 'operator' })),
@@ -80,9 +80,9 @@ export class MediaLinks {
     return given.length === expected.length && timingSafeEqual(given, expected);
   }
 
-  /** An absolute link: `media.public_base_url`, else this server's own address. */
+  /** An absolute link: `media.public_base_url`, else `server.public_url`, else this server's own address. */
   url(id: string): string {
-    const configured = this.services.get(CONFIG).get<string>('media.public_base_url').replace(/\/+$/, '');
+    const configured = this.services.get(CONFIG).get<string>('media.public_base_url').replace(/\/+$/, '') || publicAddress(this.services.get(CONFIG));
     let base = configured;
     if (!base) {
       const host = String(this.services.get(CONFIG).get('server.host'));

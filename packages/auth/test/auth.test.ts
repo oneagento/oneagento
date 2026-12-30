@@ -445,6 +445,8 @@ describe('security posture rules', () => {
     p.config.reload();
     p.service.report();
     expect(p.diagnostics.get('security:cors_wildcard')).toBeUndefined();
+    const address = (url: string) => posture(`server:\n  public_url: "${url}"\n`).service.check().some((f) => f.code === 'public_url_without_https');
+    expect([address('http://agent.example.com'), address('https://agent.example.com'), address('http://127.0.0.1:14014'), address('')]).toEqual([true, false, false, false]);
   });
 });
 

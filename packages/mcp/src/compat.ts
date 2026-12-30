@@ -5,6 +5,7 @@ import type { Principal } from '@oneagento/contracts';
 import { HttpProblem, impactV1, mapValues, notFound, registryOf, removeItem, toV1Secret, toV2Secret, upsertItem } from '@oneagento/server';
 import type { RouteModule } from '@oneagento/server';
 import type { McpClientConfig } from './config.ts';
+import { redirectBase } from './config.ts';
 import { MCP_CLIENTS } from './feature.ts';
 import { callbackUrl, signInProblem, trackSignIn } from './oauth-routes.ts';
 
@@ -146,7 +147,7 @@ export const mcpCompatRoutes: RouteModule = (router, services) => {
   /** Starts the browser sign-in for a server just added with `auth.mode: oauth`. */
   const signIn = (name: string, req: Parameters<typeof callbackUrl>[1], ownerUserId: string, sessionId?: string) => {
     try {
-      const flow = manager().startSignIn(name, { redirectUrl: callbackUrl(config().get<string | undefined>('mcp.oauth.redirect_base_url'), req), sessionId });
+      const flow = manager().startSignIn(name, { redirectUrl: callbackUrl(redirectBase(config()), req), sessionId });
       trackSignIn(services, flow, ownerUserId);
       return flow;
     } catch (err) {

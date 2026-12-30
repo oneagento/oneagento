@@ -5,6 +5,7 @@ import { Principal } from '@oneagento/contracts';
 import type { SessionCommand } from '@oneagento/contracts';
 import { ConversationStore, JobQueue, NotificationsRepo, migrate, openDb } from '@oneagento/store';
 import type { Db } from '@oneagento/store';
+import { Outbound, newSignatureSecret, signatureHeaders } from '@oneagento/auth';
 import { DELIVER_JOB, Notifier, alertText, notifyTool, webhookSink } from '../src/notifier.ts';
 import { signatureValid } from '../src/inbound.ts';
 import { notifierSettings, v1Notification } from '../src/notifier-feature.ts';
@@ -277,6 +278,26 @@ describe('webhook sink', () => {
     expect(signatureValid('other', Buffer.from(String(sent?.body)), headers['x-agento-signature'])).toBe(false);
     expect(headers['x-agento-delivery']).toBe('ntf_1');
     expect(await webhookSink(secrets, fake)({ url: 'https://x', secret: '${secret:NOPE}' }).deliver(alert, '')).toEqual({ ok: false, error: 'missing secret(s): NOPE' });
+  });
+
+  it('proves who it is with an auth block, next to the older signature', async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fake = (async (url: URL, init: RequestInit) => { calls.push({ url: String(url), init }); return new Response('', { status: 202 }); }) as unknown as typeof fetch;
+    const never = (() => Promise.reject(new Error('went out without auth'))) as unknown as typeof fetch;
+    const key = newSignatureSecret();
+    const outbound = new Outbound({ interpolate: (v) => (v === '${secret:HOOK}' ? { value: key, missing: [] } : secrets(v)), identity: () => undefined, now: () => alert.createdAt, fetch: fake });
+    const auth = { mode: 'signature', secret: '${secret:HOOK}' };
+    const sink = webhookSink(secrets, never, outbound)({ url: 'https://hooks.example.com/a', secret: '${secret:HOOK_TOKEN}', auth });
+    expect(await sink.deliver(alert, '')).toEqual({ ok: true });
+    const headers = calls[0]?.init.headers as Record<string, string>;
+    const body = String(calls[0]?.init.body);
+    expect(headers).toMatchObject(signatureHeaders([key], { id: 'ntf_1', body, now: alert.createdAt }));
+    expect(signatureValid('s3cret', Buffer.from(body), headers['x-agento-signature'])).toBe(true);
+    // Once it proves who it is, the way there has to be safe as well.
+    expect(await webhookSink(secrets, never, outbound)({ url: 'http://192.168.1.10/a', auth }).deliver(alert, '')).toMatchObject({ ok: false, error: expect.stringContaining('https://') });
+    expect(await webhookSink(secrets, never)({ url: 'https://hooks.example.com/a', auth }).deliver(alert, '')).toMatchObject({ ok: false });
+    expect(() => webhookSink(secrets, never, outbound)({ url: 'https://x', auth: { mode: 'signature' } })).toThrow(/needs secret/);
+    expect(calls).toHaveLength(1);
   });
 });
 

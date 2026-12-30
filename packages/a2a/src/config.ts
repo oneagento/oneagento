@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { meta, secretRef } from '@oneagento/config';
+import { meta, publicAddress, secretRef } from '@oneagento/config';
 import type { ConfigService, SchemaRegistry } from '@oneagento/config';
 
 const Skill = z.object({
@@ -26,7 +26,7 @@ export function registerA2aSchema(registry: SchemaRegistry): void {
             enabled: z.boolean().default(false).meta(meta({ description: 'Let other agents call this one over A2A (agent card, /a2a, OAuth routes). Off = they all answer 404.' })),
             name: z.string().default('OneAgento').meta(meta({ description: 'Name on the agent card.' })),
             description: z.string().default('').meta(meta({ description: 'Description on the agent card. Empty = the default agent\'s description.' })),
-            public_url: z.string().default('').meta(meta({ description: 'Address other agents reach this one at (card, OAuth issuer). Empty = media.public_base_url, else http://127.0.0.1:<server.port>.' })),
+            public_url: z.string().default('').meta(meta({ description: 'Address other agents reach this one at (card, OAuth issuer). Empty = server.public_url, else http://127.0.0.1:<server.port>.' })),
             progress: z.enum(['none', 'summary']).catch('summary').default('summary').meta(meta({ description: '`summary`: each tool the agent calls is sent as a working update; `none`: nothing until the end.' })),
             role: z.string().default('a2a_agent').meta(meta({ description: 'Role of callers that sign in with A2A credentials (OAuth tokens, `agento a2a token issue`).' })),
             auto_approve: z.boolean().default(false).meta(meta({ description: 'Approve every agent that registers, without asking the operator. Not recommended.' })),
@@ -84,7 +84,7 @@ export const clientSettings = (config: ConfigService): A2aClientSettings => conf
 
 /** Where other agents reach this one (NET-202, ADR 0018 §4); no trailing slash. */
 export function baseUrl(config: ConfigService): string {
-  const configured = serverSettings(config).public_url || String(config.get('media.public_base_url') ?? '');
+  const configured = serverSettings(config).public_url || publicAddress(config);
   if (configured) return configured.replace(/\/+$/, '');
   return `http://127.0.0.1:${config.get<number>('server.port')}`;
 }

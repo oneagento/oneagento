@@ -514,6 +514,30 @@ describe('models are optional (owner principle: never pick a backend)', () => {
 });
 
 // NET-219: static A2A tokens from the terminal (ADR 0018).
+describe('agento auth', () => {
+  it('shows the public key, changes it, and makes a shared secret', async () => {
+    const dir = tmp();
+    await main(['init'], io(dir));
+    const run = async (...argv: string[]) => {
+      const t = io(dir);
+      return { code: await main(argv, t), out: t.stdout.join('\n'), err: t.stderr.join('\n') };
+    };
+    const first = await run('auth', 'public-key');
+    expect(first).toMatchObject({ code: EXIT.ok });
+    expect(first.out).toMatch(/^-----BEGIN PUBLIC KEY-----/);
+    expect(first.out).not.toContain('PRIVATE');
+    const kid = JSON.parse((await run('auth', 'public-key', '--json')).out).kid as string;
+    expect(first.out).toContain(kid);
+    expect((await run('auth', 'rotate-key')).out).toContain('stays listed there for a day');
+    const after = JSON.parse((await run('auth', 'public-key', '--json')).out);
+    expect(after.kid).not.toBe(kid);
+    expect(after.d).toBeUndefined();
+    expect((await run('auth', 'new-secret')).out).toMatch(/^whsec_[A-Za-z0-9+/]{43}=$/);
+    expect((await run('auth')).code).toBe(EXIT.usage);
+    expect((await run('auth', 'public-key', 'x')).code).toBe(EXIT.usage);
+  });
+});
+
 describe('agento pair and agento devices', () => {
   const run = async (dir: string, ...argv: string[]) => {
     const t = io(dir);

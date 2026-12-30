@@ -33,7 +33,7 @@ export function registerNetworkSchema(registry: SchemaRegistry): void {
         p2p: z
           .object({
             enabled: z.boolean().default(false).meta(meta({ description: 'Let other agents connect to this one directly (P2P), and give the agent the p2p tools. Needs a public https address.' })),
-            public_url: z.string().default('').meta(meta({ description: 'The https address other agents reach this one at: a tunnel or reverse proxy you run. Empty = a2a.server.public_url, else media.public_base_url.' })),
+            public_url: z.string().default('').meta(meta({ description: 'The https address other agents reach this one at: a tunnel or reverse proxy you run. Empty = a2a.server.public_url, else server.public_url.' })),
             allow_plaintext: z.boolean().default(false).meta(meta({ description: 'Also connect with agents that cannot encrypt end to end (Python AgentO). Their messages can be read by whoever carries the traffic, e.g. the tunnel provider.' })),
             require_signed: z.boolean().default(true).meta(meta({ description: 'Refuse handshakes not signed with the peer\'s agent key. Unsigned peers (old Python versions) also need allow_plaintext.' })),
             role: z.string().default('p2p_peer').meta(meta({ description: 'Role of peers that are not on a team roster (untrusted by default).' })),

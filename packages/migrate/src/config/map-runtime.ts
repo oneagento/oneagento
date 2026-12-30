@@ -95,7 +95,7 @@ function mapNetwork(ctx: ConvertCtx): void {
   ctx.set('network.p2p.enabled', on);
   if (!on) return;
   if (str(n.ngrok_authtoken) || ctx.secretNames.has('NGROK_AUTHTOKEN')) {
-    ctx.note('action', 'channels.network.ngrok_authtoken', 'Node does not open an ngrok tunnel itself: run your own tunnel to the server and set network.p2p.public_url (or media.public_base_url)');
+    ctx.note('action', 'channels.network.ngrok_authtoken', 'Node does not open an ngrok tunnel itself: run your own tunnel to the server and set network.p2p.public_url (or server.public_url)');
   }
   const transport = ['ngrok', 'webrtc', 'both'].includes(str(n.transport)) ? str(n.transport) : 'both';
   if (transport !== 'ngrok') {

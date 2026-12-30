@@ -141,7 +141,8 @@ conversation, so that answers there become alerts again.
 
 ## Other programs
 
-A `webhook` with a `secret` is signed, so the receiver can tell that it came from you:
+A `webhook` can prove that it came from you. For most programs use the `auth` block, see
+[Prove to other systems that it is your agent](prove-identity.md). For another OneAgento, use `secret`:
 
 ```yaml [agento.yaml]
 notify_router:

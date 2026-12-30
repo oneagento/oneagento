@@ -11,7 +11,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { HTTP_ROUTES, HTTP_SERVER, HttpProblem, notFound } from '@oneagento/server';
 import type { RouteModule } from '@oneagento/server';
 import { z } from 'zod';
-import { registerMcpSchema } from './config.ts';
+import { redirectBase, registerMcpSchema } from './config.ts';
 import type { McpClientConfig } from './config.ts';
 import { McpClientManager } from './manager.ts';
 import { buildMcpServer } from './server.ts';
@@ -165,7 +165,7 @@ export function mcpFeature(options: McpFeatureOptions): Feature {
               store: () => (c.has(DB) ? c.get(CREDENTIALS) : undefined),
               flowTtlMs: () => c.get(CONFIG).get<number>('mcp.oauth.flow_ttl_seconds') * 1000,
               defaultRedirectUrl: () => {
-                const base = c.get(CONFIG).get<string | undefined>('mcp.oauth.redirect_base_url')?.trim();
+                const base = redirectBase(c.get(CONFIG));
                 const port = c.tryGet(HTTP_SERVER)?.boundPort ?? c.get(CONFIG).get<number>('server.port');
                 return `${base ? base.replace(/\/+$/, '') : `http://localhost:${port}`}/oauth/callback`;
               },

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { meta, secretRef } from '@oneagento/config';
-import type { SchemaRegistry } from '@oneagento/config';
+import type { ConfigService, SchemaRegistry } from '@oneagento/config';
 import { Criticality, ToolMode } from '@oneagento/contracts';
 import { BUILTIN_POLICY_PACKS, PolicyPack } from './policy-packs.ts';
 
@@ -50,6 +50,10 @@ export const McpClientConfig = z
   });
 export type McpClientConfig = z.infer<typeof McpClientConfig>;
 
+/** The address a browser comes back to after a sign-in, when one is set. */
+export const redirectBase = (config: ConfigService): string | undefined =>
+  config.get<string | undefined>('mcp.oauth.redirect_base_url')?.trim() || config.get<string>('server.public_url').trim() || undefined;
+
 export function registerMcpSchema(registry: SchemaRegistry): void {
   registry.section(
     'mcp',
@@ -70,7 +74,7 @@ export function registerMcpSchema(registry: SchemaRegistry): void {
         oauth: z
           .object({
             flow_ttl_seconds: z.number().int().min(30).max(3600).default(600).meta(meta({ description: 'How long a browser sign-in to an MCP server may take.' })),
-            redirect_base_url: z.string().optional().meta(meta({ description: 'Address browsers use to reach this instance, for the sign-in callback (default: the address the request came in on, or http://localhost:<server.port>).' })),
+            redirect_base_url: z.string().optional().meta(meta({ description: 'Address browsers use to reach this instance, for the sign-in callback (default: server.public_url, else the address the request came in on, or http://localhost:<server.port>).' })),
           })
           .prefault({}),
         server: z

@@ -26,6 +26,7 @@ import { HELP, closestCommand } from './help.ts';
 import { a2aCommand, p2pCommand } from './peer-commands.ts';
 import { setupCommand } from './setup.ts';
 import { devicesCommand, pairCommand, webAppLine } from './pair-commands.ts';
+import { authCommand } from './auth-commands.ts';
 import type { NpmRunner } from './plugins.ts';
 
 export { VERSION } from './version.ts';
@@ -660,6 +661,9 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
 
     case 'devices':
       return devicesCommand(root, mode, io, sub, rest[0], flags.json === true);
+
+    case 'auth':
+      return rest.length ? usage(io, 'auth public-key | auth rotate-key | auth new-secret') : authCommand(root, mode, io, sub, flags.json === true);
 
     case 'identity':
       // NET-412: makes the agent key if there is none yet.

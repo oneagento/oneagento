@@ -10,6 +10,11 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 
 ### New since 1.0.0-rc.4
 
+- **Prove to other systems that it is your agent:** alert webhooks take an `auth` block. It signs each message (Standard Webhooks),
+  sends a key, gets a token from a login server, or sends a token your agent signs itself. New commands: `agento auth new-secret`,
+  `agento auth public-key`, `agento auth rotate-key`. See "Prove to other systems that it is your agent".
+- **One public address:** `server.public_url` is used for sign-in callbacks, links, A2A, P2P and the Telegram webhook, wherever those
+  have no address of their own. Its host name needs no entry in `server.allowed_hosts`.
 - **Fixed:** with two mistakes in one list of `agento.yaml` (agents, MCP servers, alert targets …), a correct entry next to them could be
   left out as well, and the message named the wrong one.
 

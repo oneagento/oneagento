@@ -125,6 +125,12 @@ All errors are RFC 9457 `application/problem+json` documents with a machine-read
 | `DELETE /api/v2/me/data` | Erase everything stored for you (conversations, files, memory, schedules, alerts) | `sessions:own` |
 | `DELETE /api/v2/users/{userId}/data` | Erase a user's data: conversations (with files, logs, sub-agents), memory, schedules, alerts, notes | `auth:manage` |
 
+## Identity
+
+| Request | What it does | Scope |
+|---|---|---|
+| `GET /.well-known/jwks.json` | Public keys of this agent's tokens (a JWK set) | none |
+
 ## Inbound events
 
 | Request | What it does | Scope |

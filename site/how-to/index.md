@@ -16,6 +16,7 @@ Each guide solves one task and assumes you have an agent that answers. If not, s
 - [Talk on Telegram or Discord](chat-channels.md)
 - [Write a client](clients.md)
 - [Connect agents to each other](other-agents.md)
+- [Prove to other systems that it is your agent](prove-identity.md)
 - [Let it work by itself](automation.md)
 
 **Run it**

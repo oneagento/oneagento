@@ -131,6 +131,17 @@ export const HTTP_ROUTES = registryKind<RouteModule>('http-routes');
  */
 export const PUBLIC_ADDRESSES = registryKind<() => string>('public-addresses');
 
+/** The host name of an https/http address, lower case; undefined when it is not one. */
+export function hostOfUrl(url: string): string | undefined {
+  if (!url.trim()) return undefined;
+  try {
+    const u = new URL(url.trim());
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.hostname.toLowerCase() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export class PortInUseError extends Error {
   readonly port: number;
   constructor(port: number, host: string) {
@@ -259,6 +270,8 @@ export class HttpServer implements ManagedService {
     const name = hostName(host);
     if (isLoopbackName(host) || extra.includes(name) || extra.includes('*')) return true;
     // The public listener is what a tunnel exposes: the addresses the instance gives out as its own are its names.
+    // Named by the operator as its own address, which no other website can have.
+    if (name === hostOfUrl(this.opts.config.get<string>('server.public_url'))) return true;
     if (this.isPublic && this.opts.publicHosts?.().includes(name)) return true;
     // Bound beyond loopback with no list: the operator has not said which names are theirs, so any is accepted.
     return !isLoopback(this.bindHost()) && this.bindHost() !== 'localhost' && extra.length === 0;

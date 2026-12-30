@@ -41,7 +41,7 @@ export function registerChannelsSchema(registry: SchemaRegistry): void {
             poll_interval_seconds: z.number().min(0.1).max(60).default(1).meta(meta({ description: 'Wait after a failed poll; doubles on each failure, up to 30 s.' })),
             api_root: z.string().default('').meta(meta({ description: 'Bot API server; empty = https://api.telegram.org (set it for a local Bot API server).' })),
             mode: z.enum(['polling', 'webhook']).default('polling').meta(meta({ description: '`polling`: the bot asks Telegram for messages (works anywhere, the default). `webhook`: Telegram posts them to this server\'s public address (server.public), for servers and containers.' })),
-            webhook_url: z.string().default('').meta(meta({ description: 'With mode webhook: the public https address Telegram reaches this server at (e.g. https://bot.example.com); /api/v2/channels/telegram/webhook is added. Empty = media.public_base_url.' })),
+            webhook_url: z.string().default('').meta(meta({ description: 'With mode webhook: the public https address Telegram reaches this server at (e.g. https://bot.example.com); /api/v2/channels/telegram/webhook is added. Empty = server.public_url.' })),
             unknown_chat_reply: z.enum(['silent', 'hint']).default('silent').meta(meta({ description: '`silent`: a chat that may not use the bot gets no answer. `hint`: it is told its chat id (at most once an hour per chat), so you can add it to allowed_chat_ids.' })),
           })
           .prefault({}),

@@ -42,6 +42,14 @@ What `agento` can do in a terminal. `agento --help` prints the same list.
 | `agento migrate config --from <dir>` | Convert a Python AgentO configuration into agento.yaml (a preview; --apply writes, --quiet leaves the YAML out, --force replaces settings that are there). Run it before migrate import |
 | `agento migrate import --from <dir>` | Bring a Python AgentO instance across (a preview; --apply imports). Stop the agent first. --memory-export FILE: its exported memory; --user OLD=NEW: another name for a user; --replace-key: take its identity although this instance has one; --no-workspace: leave its files; --engine-db, --scheduler-db, --sessions-db FILE and --memory-dir DIR: data kept elsewhere |
 
+## agento auth
+
+| Command | What it does |
+|---|---|
+| `agento auth public-key` | The public key other systems check the tokens of this agent with (`auth: { mode: identity }`) |
+| `agento auth rotate-key` | Sign with a new key; the one before stays published for a day |
+| `agento auth new-secret` | Make a shared secret for signed requests (`auth: { mode: signature }`); it is printed, not stored |
+
 ## agento plugin
 
 | Command | What it does |

@@ -1,4 +1,4 @@
-import { CLOCK, CONFIG, SECRETS } from '@oneagento/config';
+import { CLOCK, CONFIG, SECRETS, publicAddress } from '@oneagento/config';
 import type { Feature, SecretResolver } from '@oneagento/config';
 import { DIAGNOSTICS, sharedLimiter, token } from '@oneagento/kernel';
 import type { ServiceContainer } from '@oneagento/kernel';
@@ -8,6 +8,8 @@ import { BUILTIN_AUTHENTICATORS } from './builtin.ts';
 import { chainOf, registerAuthSchema, rolesOf } from './config.ts';
 import { POSTURE_RULES, PostureService, blockingFindings, coreRules, isExposed, registerSecuritySchema } from './posture.ts';
 import type { PostureFinding, PostureRule } from './posture.ts';
+import { IdentityKeys } from './identity.ts';
+import { Outbound } from './outbound.ts';
 import { AuthService } from './service.ts';
 import { PairingService } from './pairing.ts';
 import { AUTHENTICATORS } from './types.ts';
@@ -16,6 +18,10 @@ import type { AuthServices } from './types.ts';
 export const AUTH = token<AuthService>('auth');
 export const API_KEYS = token<ApiKeyStore>('api-keys');
 export const AUTH_SERVICES = token<AuthServices>('auth-services');
+/** Signs who a call is for, for systems outside. Needs the database. */
+export const IDENTITY_KEYS = token<IdentityKeys>('identity-keys');
+/** Calls addresses from the settings and proves who is calling. */
+export const OUTBOUND = token<Outbound>('outbound');
 export const POSTURE = token<PostureService>('posture');
 
 /**
@@ -73,6 +79,13 @@ export function authFeature(options: AuthFeatureOptions = {}): Feature {
           return value;
         };
         s.provide(CREDENTIALS, (c) => new CredentialStore(c.get(DB), () => ownSecret(c.get(SECRETS), CREDENTIALS_SECRET), () => c.get(CLOCK).now()));
+        s.provide(IDENTITY_KEYS, (c) => new IdentityKeys({
+          store: c.get(CREDENTIALS), now: () => c.get(CLOCK).now(),
+          issuer: () => publicAddress(c.get(CONFIG)) || `http://127.0.0.1:${c.get(CONFIG).get<number>('server.port')}`,
+        }));
+        s.provide(OUTBOUND, (c) => new Outbound({
+          interpolate: (v) => c.get(SECRETS).interpolate(v), identity: () => (c.has(DB) ? c.get(IDENTITY_KEYS) : undefined), now: () => c.get(CLOCK).now(),
+        }));
         s.provide(PAIRING, (c) => {
           const config = c.get(CONFIG);
           return new PairingService({

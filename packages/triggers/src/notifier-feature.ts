@@ -5,7 +5,7 @@ import { hasScope } from '@oneagento/contracts';
 import type { Principal } from '@oneagento/contracts';
 import { EVENT_VERSION, newId } from '@oneagento/contracts';
 import type { EngineEvent } from '@oneagento/contracts';
-import { AUTH } from '@oneagento/auth';
+import { AUTH, OUTBOUND, OutboundAuth } from '@oneagento/auth';
 import { ABILITIES, AGENTS, EVENT_BUS, HUB, TOOLS } from '@oneagento/engine';
 import { token } from '@oneagento/kernel';
 import type { ServiceContainer } from '@oneagento/kernel';
@@ -31,7 +31,8 @@ const PUSH_SENDER = token<ReturnType<typeof pushSender>>('push-sender');
 const SinkConfig = z.looseObject({
   name: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,62}$/, 'lowercase letters, digits, _ and -').meta(meta({ description: 'Name the routes use.' })),
   type: z.string().min(1).meta(meta({ description: '`desktop`, `webhook`, `telegram`, `discord`, or a type a plugin adds.' })),
-});
+  auth: OutboundAuth.optional().meta(meta({ description: 'Type webhook: how this agent proves who it is to the receiver. Needs an https address, except on this computer.' })),
+}).meta(meta({ atomic: true }));
 
 export function registerNotifierSchema(registry: SchemaRegistry): void {
   const route = (level: string) => z.array(z.string()).default([]).meta(meta({ description: `Sinks for ${level} alerts, tried in order.` }));
@@ -289,7 +290,7 @@ export function notifierFeature(options: { fetch?: typeof fetch; desktop?: Deskt
       requires: ['engine', 'server'],
       setup(ctx) {
         const s = ctx.services;
-        ctx.register(NOTIFY_SINK_TYPES, 'webhook', (settings) => webhookSink((v) => s.get(SECRETS).interpolate(v), options.fetch)(settings));
+        ctx.register(NOTIFY_SINK_TYPES, 'webhook', (settings) => webhookSink((v) => s.get(SECRETS).interpolate(v), options.fetch, s.tryGet(OUTBOUND))(settings));
         ctx.register(NOTIFY_SINK_TYPES, 'desktop', desktopSink(options.desktop));
         const push: WebPushDeps = {
           subscriptions: () => s.get(PUSH_SUBSCRIPTIONS), keys: () => vapidKeys(s.get(CREDENTIALS)), clock: s.get(CLOCK), accepted: (id) => s.get(AUTH).stillAccepted(id),

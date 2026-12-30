@@ -93,6 +93,8 @@ export function registerCoreSchema(registry: SchemaRegistry): void {
           .prefault({}),
         restart: z.enum(['disabled', 'exit']).default('disabled').meta(meta({ impact: 'live', security: true, description: 'Whether an operator may restart the agent over the API (POST /api/v2/system/restart). `exit`: it stops cleanly with exit code 0 and relies on a supervisor that always starts it again (Docker `restart: unless-stopped`, systemd `Restart=always`, launchd `KeepAlive`).' })),
         shutdown_budget_ms: z.number().int().positive().default(8000).meta(meta({ description: 'How long a stop may take. Turns still running are cut off then and continue at the next start.' })),
+        public_url: z.string().default('').refine((u) => u === '' || /^https?:$/.test(URL.parse(u)?.protocol ?? ''), 'not an http(s) address')
+          .meta(meta({ impact: 'live', security: true, description: 'The address people and other systems reach this agent at, e.g. https://agent.example.com: used in sign-in callbacks, links and the tokens it signs. Its host name is accepted without an entry in allowed_hosts. Empty: only this computer.' })),
         cors_allow_origins: z.array(z.string()).default([]).meta(meta({ impact: 'live', security: true, description: 'Web origins allowed to call the API from a browser.' })),
         allowed_hosts: z.array(z.string()).default([]).meta(meta({ impact: 'live', security: true, description: 'Extra Host names accepted (a domain or tunnel in front of the server). Loopback names are always accepted.' })),
         trusted_proxies: z
@@ -118,4 +120,16 @@ export function registerCoreSchema(registry: SchemaRegistry): void {
       .prefault({})
       .meta(meta({ impact: 'restart', mutableBy: 'operator' })),
   );
+}
+
+/**
+ * The address this instance is reached at from outside, without a trailing slash; '' when none is set.
+ * `media.public_base_url` was the general one before `server.public_url` existed.
+ */
+export function publicAddress(config: { get(path: string): unknown }): string {
+  for (const path of ['server.public_url', 'media.public_base_url']) {
+    const url = config.get(path);
+    if (typeof url === 'string' && url.trim()) return url.trim().replace(/\/+$/, '');
+  }
+  return '';
 }

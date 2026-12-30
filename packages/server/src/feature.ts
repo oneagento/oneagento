@@ -3,6 +3,7 @@ import { housekeepingRoutes } from './routes/housekeeping.ts';
 import { OPERATIONS, Operations, operationRoutes } from './operations.ts';
 import { PRESENCE, Presence } from './presence.ts';
 import { LIVE_CONNECTIONS, LiveConnections } from './live.ts';
+import { identityRoutes } from './routes/identity.ts';
 import { openApiRoutes } from './routes/openapi.ts';
 import { AUTH, PostureError, postureBlocking } from '@oneagento/auth';
 import { CLOCK, CONFIG } from '@oneagento/config';
@@ -11,7 +12,7 @@ import type { Feature } from '@oneagento/config';
 import { DIAGNOSTICS, token } from '@oneagento/kernel';
 import type { ServiceContainer } from '@oneagento/kernel';
 import { CONVERSATIONS, MEDIA } from '@oneagento/store';
-import { HTTP_ROUTES, HttpServer, PUBLIC_ADDRESSES } from './http.ts';
+import { HTTP_ROUTES, HttpServer, PUBLIC_ADDRESSES, hostOfUrl } from './http.ts';
 import { adminRoutes } from './routes/admin.ts';
 import { healthRoutes } from './routes/health.ts';
 import { MEDIA_LINKS, MediaLinks, mediaRoutes, registerMediaSchema } from './media.ts';
@@ -61,6 +62,7 @@ export function serverFeature(options: ServerFeatureOptions): Feature {
         ctx.register(HTTP_ROUTES, 'pairing', pairingRoutes);
         ctx.register(HTTP_ROUTES, 'media', mediaRoutes);
         ctx.register(HTTP_ROUTES, 'openapi', openApiRoutes);
+        ctx.register(HTTP_ROUTES, 'identity', identityRoutes);
         ctx.register(HTTP_ROUTES, 'operations', operationRoutes);
         // Always present (the API document does not depend on which features run); 503 without the memory feature.
         ctx.register(HTTP_ROUTES, 'knowledge', knowledgeRoutes);
@@ -148,15 +150,4 @@ export function serverFeature(options: ServerFeatureOptions): Feature {
       },
     },
   };
-}
-
-/** The host name of an https/http address, lower case; undefined when it is not one. */
-function hostOfUrl(url: string): string | undefined {
-  if (!url.trim()) return undefined;
-  try {
-    const u = new URL(url.trim());
-    return u.protocol === 'https:' || u.protocol === 'http:' ? u.hostname.toLowerCase() : undefined;
-  } catch {
-    return undefined;
-  }
 }

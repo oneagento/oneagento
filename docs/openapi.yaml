@@ -37,6 +37,7 @@ tags:
   - name: Health
   - name: Heartbeat
   - name: Housekeeping
+  - name: Identity
   - name: Inbound
   - name: Knowledge
   - name: Link-codes
@@ -74,6 +75,34 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+  /.well-known/jwks.json:
+    get:
+      operationId: get-.wellKnownJwks.json
+      summary: Public keys of this agent's tokens (a JWK set)
+      description: |-
+        For systems this agent calls with `auth: { mode: identity }`. Empty until the first token was made. A replaced key stays in the list for a day.
+
+        Public: public keys, which other systems check the tokens of this agent with.
+      tags:
+        - Identity
+      security: []
+      responses:
+        "200":
+          description: Public keys of this agent's tokens (a JWK set)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  keys:
+                    type: array
+                    items:
+                      type: object
+                      propertyNames:
+                        type: string
+                      additionalProperties: {}
+                required:
+                  - keys
   /a2a:
     post:
       operationId: postA2a

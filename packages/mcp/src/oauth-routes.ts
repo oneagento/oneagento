@@ -6,6 +6,7 @@ import type { RouteContext, RouteModule } from '@oneagento/server';
 
 type FastifyReply = RouteContext['reply'];
 type FastifyRequest = RouteContext['req'];
+import { redirectBase } from './config.ts';
 import { MCP_CLIENTS } from './feature.ts';
 import { SignInError } from './manager.ts';
 import { flowView } from './oauth.ts';
@@ -71,7 +72,6 @@ const FlowSchema = z.object({
 /** Browser sign-in to MCP servers that use OAuth (spec 12 §4.14). */
 export const oauthRoutes: RouteModule = (router, services) => {
   const manager = () => services.get(MCP_CLIENTS);
-  const redirectBase = () => services.get(CONFIG).get<string | undefined>('mcp.oauth.redirect_base_url');
 
   router.add({
     method: 'GET', path: '/oauth/callback', surface: 'public', public: 'the browser returns here from an MCP server sign-in; only a live, single-use state is accepted',
@@ -105,7 +105,7 @@ export const oauthRoutes: RouteModule = (router, services) => {
     description: 'Returns at once; poll `/oauth/flows/{flow_id}`. A server that is already signed in just reconnects. The callback address is `mcp.oauth.redirect_base_url`, or the address this request came in on, plus `/oauth/callback`.',
     handler: ({ params, req, principal }) => {
       try {
-        const flow = manager().startSignIn(params.id ?? '', { redirectUrl: callbackUrl(redirectBase(), req) });
+        const flow = manager().startSignIn(params.id ?? '', { redirectUrl: callbackUrl(redirectBase(services.get(CONFIG)), req) });
         const operation = trackSignIn(services, flow, principal.userId);
         return { ...flowView(flow), poll: `/oauth/flows/${flow.id}`, ...(operation ? { operation_id: operation } : {}) };
       } catch (err) {

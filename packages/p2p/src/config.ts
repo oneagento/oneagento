@@ -1,3 +1,4 @@
+import { publicAddress } from '@oneagento/config';
 import type { ConfigService } from '@oneagento/config';
 
 /** `network.p2p` (ADR 0019); the schema lives with the network section. */
@@ -24,10 +25,10 @@ const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
 /**
  * This agent's public address, which peers reach through the operator's tunnel or proxy
- * (ADR 0019 §2): `network.p2p.public_url`, else the A2A one, else the media link base.
+ * (ADR 0019 §2): `network.p2p.public_url`, else the A2A one, else the general one (`server.public_url`).
  */
 export function publicUrl(config: ConfigService): string {
-  const url = str(p2pSettings(config).public_url) || str(config.get('a2a.server.public_url')) || str(config.get('media.public_base_url'));
+  const url = str(p2pSettings(config).public_url) || str(config.get('a2a.server.public_url')) || publicAddress(config);
   return url.replace(/\/+$/, '');
 }
 

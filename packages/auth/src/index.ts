@@ -6,4 +6,6 @@ export * from './pairing.ts';
 export * from './builtin.ts';
 export * from './service.ts';
 export * from './posture.ts';
+export * from './identity.ts';
+export * from './outbound.ts';
 export * from './feature.ts';
