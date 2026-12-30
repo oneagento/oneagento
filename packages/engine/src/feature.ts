@@ -433,6 +433,7 @@ export function engineFeature(options: EngineFeatureOptions = {}): Feature {
             pending: c.get(PENDING_CALLS), store: c.get(CONVERSATIONS), clock: c.get(CLOCK),
             ttlMs: Number(c.get(CONFIG).get('engine.approval_ttl_minutes')) * 60_000,
             submit: async (sessionId, command) => void (await c.get(HUB).submit(sessionId, command)),
+            connected: async (call) => (await c.get(TOOLS).get(call.tool)?.account?.connected?.(call.principal)) ?? true,
             keepSecrets: (approvalId, userId, values) => c.get(PAGE_SECRETS).keep(approvalId, userId, values),
           }),
         );

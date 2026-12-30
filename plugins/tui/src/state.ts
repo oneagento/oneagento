@@ -7,7 +7,7 @@ export type ChatItem =
   | { k: 'assistant'; text: string; streaming?: boolean }
   | { k: 'tool_call'; name: string; preview: string }
   | { k: 'tool_result'; name: string; ok: boolean; text: string; files: string[] }
-  | { k: 'approval'; id: string; tool: string; preview: string; risk?: 'low' | 'mid' | 'high' }
+  | { k: 'approval'; id: string; tool: string; preview: string; risk?: 'low' | 'mid' | 'high'; /** The account the person has to connect first. */ connect?: string }
   | { k: 'error'; text: string; lines?: string[] }
   | { k: 'system'; text: string }
   | { k: 'info'; text: string; tone: 'ok' | 'warn' | 'error' | 'plain' };
@@ -116,7 +116,7 @@ export function applyEvent(state: ChatState, e: EngineEvent): ChatState {
     case 'approval.requested':
       // The short id is enough to answer with; the summary says in one line what will run.
       return {
-        items: push(settle(items), { k: 'approval', id: e.payload.shortId ?? e.payload.approvalId, tool: e.payload.tool, preview: preview(e.payload.preview, 600), ...(e.payload.risk ? { risk: e.payload.risk } : {}) }),
+        items: push(settle(items), { k: 'approval', id: e.payload.shortId ?? e.payload.approvalId, tool: e.payload.tool, preview: preview(e.payload.preview, 600), ...(e.payload.risk ? { risk: e.payload.risk } : {}), ...(e.payload.connect ? { connect: e.payload.connect.title } : {}) }),
         status: { ...status, running: false },
       };
     case 'approval.resolved':

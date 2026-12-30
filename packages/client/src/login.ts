@@ -1,5 +1,5 @@
 /** The parts of a browser page used here; this package is also loaded where there is none. */
-const page = globalThis as unknown as {
+export const page = globalThis as unknown as {
   location: { href: string; assign(address: string): void };
   history?: { replaceState(state: unknown, title: string, address?: string): void };
 };
@@ -10,7 +10,7 @@ interface Kept {
   expiresAt: number;
   renewalToken: string;
 }
-type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+export type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export interface AgentoLoginOptions {
   /** Where the agent listens, e.g. https://agent.example.com */
@@ -30,7 +30,14 @@ export type LoginResult = 'signed_in' | 'none' | 'cancelled' | 'failed' | 'unava
 /** A token that ends sooner than this is renewed before it is used. */
 const RENEW_BEFORE_MS = 60_000;
 
-const base64url = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export const base64url = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/** A secret of this browser, and what is shown of it to begin with. */
+export async function newSecret(): Promise<{ secret: string; challenge: string }> {
+  if (!globalThis.crypto?.subtle) throw new Error('signing in needs an https page (or one on this computer)');
+  const secret = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  return { secret, challenge: base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret)))) };
+}
 
 /**
  * "Sign in with Google" in a browser page:
@@ -94,9 +101,7 @@ export function createAgentoLogin(options: AgentoLoginOptions) {
 
     /** Leaves the page for the login provider. */
     async start(provider: string): Promise<void> {
-      if (!globalThis.crypto?.subtle) throw new Error('signing in needs an https page (or one on this computer)');
-      const secret = base64url(crypto.getRandomValues(new Uint8Array(32)));
-      const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))));
+      const { secret, challenge } = await newSecret();
       // Only this browser has it, so a code that somebody else gets hold of is worth nothing.
       store.setItem(SECRET, secret);
       const back = (options.returnTo?.() ?? page.location.href).split('#')[0] ?? '';

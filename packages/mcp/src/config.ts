@@ -17,10 +17,15 @@ export type ToolOverride = z.infer<typeof ToolOverride>;
 export const MCP_AUTH_MODES = ['none', 'oauth', 'oauth_client', 'identity', 'forward'] as const;
 /** Set by the connection, or a cookie: browsers send those along with requests that other websites make. */
 const NOT_FOR_TOKENS = new Set(['host', 'cookie', 'content-type', 'content-length', 'connection', 'transfer-encoding', 'accept', 'last-event-id', 'mcp-session-id', 'mcp-protocol-version']);
+/** What keeps a sign-in safe is not for the settings. */
+const OWN_PARAMS = new Set(['client_id', 'redirect_uri', 'response_type', 'response_mode', 'scope', 'state', 'nonce', 'code_challenge', 'code_challenge_method', 'resource', 'request', 'request_uri']);
 const tokenHeader = z.string().regex(HEADER_NAME, 'not a header name').transform((h) => h.toLowerCase()).refine((h) => !NOT_FOR_TOKENS.has(h), 'this header cannot carry a token');
 
 const McpAuth = z.strictObject({
   mode: z.enum(MCP_AUTH_MODES).default('none').meta(meta({ description: '`oauth`: sign in through the browser once; the tokens are kept (encrypted) and refreshed. `oauth_client`: a short-lived token for the agent from a login server. `identity`: tells the server who is asking, in a token signed with this agent\'s key. `forward`: passes on a token that your page sends with each message.' })),
+  per: z.enum(['agent', 'user']).default('agent').meta(meta({ description: 'oauth: `agent` is one sign-in for everybody. `user`: each person connects their own account, in the chat, and the agent acts with it for them only. They need the right `connections:own`.' })),
+  provider: z.string().min(1).optional().meta(meta({ description: 'oauth: a login provider from auth.providers. Its client id and secret are used, and people sign in there and nowhere else.' })),
+  authorize_params: z.record(z.string(), z.string()).default({}).meta(meta({ description: 'oauth: extra words for the sign-in page of the provider, if it needs some for a lasting sign-in. Set by itself for Google.' })),
   client_id: z.string().optional().meta(meta({ description: 'oauth: your own OAuth client registered with the server. Empty: the server registers one for this instance. oauth_client: the id this agent has at the login server.' })),
   client_secret: secretRef('oauth, oauth_client: the secret of that client.'),
   scope: z.string().optional().meta(meta({ description: 'oauth, oauth_client: scopes to ask for. Empty: what the server advertises.' })),
@@ -46,6 +51,7 @@ export const McpClientConfig = z
     url: z.url().optional().meta(meta({ description: 'http and sse: the server\'s address.' })),
     headers: z.record(z.string(), z.string()).default({}).meta(meta({ secretKeys: true, description: 'Extra HTTP headers. Values may be ${secret:NAME}; literal values of credential headers (Authorization, *-Token, *-Key) are moved to the secret store.' })),
     enabled: z.boolean().default(true).meta(meta({ description: 'Off: the server is kept in the list but not connected.' })),
+    title: z.string().max(60).optional().meta(meta({ description: 'Its name for people, e.g. on the button "Connect Google Calendar". Default: made from the id.' })),
     description: z.string().default('').meta(meta({ description: 'What the server is for. For a worker, the agent sees it with each tool.' })),
     trust: z.enum(['untrusted', 'reviewed']).default('untrusted').meta(meta({ description: '`untrusted`: tools that are not read-only need approval, and results are shown to the model as outside data. `reviewed`: you vouch for this server.' })),
     namespace: z.boolean().default(false).meta(meta({ description: 'Put `<id>__` in front of tool names, so two servers can offer tools with the same name.' })),
@@ -62,7 +68,14 @@ export const McpClientConfig = z
     if (auth.mode !== 'none' && c.transport === 'stdio') {
       ctx.addIssue({ code: 'custom', path: ['auth', 'mode'], message: auth.mode === 'oauth' ? 'OAuth sign-in only works for http and sse servers' : `'${auth.mode}' only works for http and sse servers; a program started here gets no headers` });
     }
-    if (auth.mode === 'oauth_client' || auth.mode === 'identity' || auth.mode === 'forward') {
+    if (auth.mode !== 'oauth') {
+      if (auth.per === 'user') ctx.addIssue({ code: 'custom', path: ['auth', 'per'], message: "`per: user` is for mode 'oauth'; with 'identity' and 'forward' each person is told apart anyway" });
+      if (auth.provider) ctx.addIssue({ code: 'custom', path: ['auth', 'provider'], message: "provider is for mode 'oauth'" });
+    }
+    if (auth.provider && (auth.client_id || auth.client_secret)) ctx.addIssue({ code: 'custom', path: ['auth', 'provider'], message: 'the provider brings its own client id and secret; remove client_id and client_secret, or provider' });
+    for (const key of Object.keys(auth.authorize_params)) if (OWN_PARAMS.has(key)) ctx.addIssue({ code: 'custom', path: ['auth', 'authorize_params', key], message: `'${key}' is set by the sign-in itself${key === 'scope' ? '; use auth.scope' : ''}` });
+    const perUser = auth.mode === 'oauth' && auth.per === 'user';
+    if (perUser || auth.mode === 'oauth_client' || auth.mode === 'identity' || auth.mode === 'forward') {
       for (const address of [['url', c.url], ['auth', 'token_url', auth.mode === 'oauth_client' ? auth.token_url : undefined]]) {
         const value = address.pop();
         // A token sent in the open could be read and used by others.
@@ -76,13 +89,18 @@ export const McpClientConfig = z
       }
       const needs = auth.mode === 'forward' ? (['from'] as const) : auth.mode === 'oauth_client' ? (['token_url', 'client_id', 'client_secret'] as const) : [];
       for (const key of needs) if (!auth[key]) ctx.addIssue({ code: 'custom', path: ['auth', key], message: `mode '${auth.mode}' needs ${key}` });
-      const taken = auth.mode === 'oauth_client' ? 'authorization' : auth.header;
+      const taken = perUser || auth.mode === 'oauth_client' ? 'authorization' : auth.header;
       if (Object.keys(c.headers).some((h) => h.toLowerCase() === taken)) ctx.addIssue({ code: 'custom', path: ['headers'], message: `the header '${taken}' is used by auth.mode '${auth.mode}' already; set auth.header to another one, or remove it here` });
     }
     if (c.transport === 'stdio' && !c.command) ctx.addIssue({ code: 'custom', path: ['command'], message: "transport 'stdio' needs a command" });
     if (c.transport !== 'stdio' && !c.url) ctx.addIssue({ code: 'custom', path: ['url'], message: `transport '${c.transport}' needs a url` });
   });
 export type McpClientConfig = z.infer<typeof McpClientConfig>;
+
+/** Whether each person connects an account of their own to this server. */
+export const perUser = (c: Pick<McpClientConfig, 'auth'>): boolean => c.auth.mode === 'oauth' && c.auth.per === 'user';
+/** "google_calendar" reads as "Google Calendar". */
+export const titleOf = (c: Pick<McpClientConfig, 'id' | 'title'>): string => c.title?.trim() || c.id.split(/[_-]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 
 /** The address a browser comes back to after a sign-in, when one is set. */
 export const redirectBase = (config: ConfigService): string | undefined =>
@@ -130,5 +148,16 @@ export function registerMcpSchema(registry: SchemaRegistry): void {
     return (mcp.clients ?? [])
       .filter((c) => c.policy_pack && !known.has(c.policy_pack))
       .map((c) => ({ path: `mcp.clients[${c.id}].policy_pack`, message: `policy pack '${c.policy_pack}' does not exist (built-in: ${Object.keys(BUILTIN_POLICY_PACKS).join(', ')}; or define it under mcp.policy_packs)` }));
+  }, 'mcp');
+  registry.crossRef('mcp-auth-provider', (config) => {
+    const providers = ((config.auth ?? {}) as { providers?: Record<string, { kind?: string; issuer?: string }> }).providers ?? {};
+    return (((config.mcp ?? {}) as { clients?: McpClientConfig[] }).clients ?? []).flatMap((c) => {
+      const name = c.auth?.provider;
+      if (!name) return [];
+      const path = `mcp.clients[${c.id}].auth.provider`;
+      const provider = Object.hasOwn(providers, name) ? providers[name] : undefined;
+      if (!provider) return [{ path, message: `there is no '${name}' in auth.providers` }];
+      return provider.issuer || provider.kind === 'github' ? [] : [{ path, message: `a provider of the kind '${provider.kind}' cannot be used here; write client_id and client_secret instead` }];
+    });
   }, 'mcp');
 }

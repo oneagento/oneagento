@@ -164,6 +164,21 @@ export interface PendingToolCallsTable {
   used_output_tokens: Generated<number>;
   /** Who provided the tool when the call was made (`builtin`, `mcp:github`). Null: a call from before this was kept. */
   source: Generated<string | null>;
+  /** JSON (`PendingAccount`), when the tool acts with an account of the person who asked. */
+  account: Generated<string | null>;
+}
+
+/** The account of one person at one other service (an MCP server with `auth.per: user`). */
+export interface ConnectionsTable {
+  service: string;
+  user_id: string;
+  /** Keys and what is needed to renew them, encrypted. */
+  data: string;
+  /** Counts the changes, so that two servers do not renew the same key at once. */
+  version: number;
+  renewing_until: number;
+  connected_at: number;
+  updated_at: number;
 }
 
 export interface ApiKeysTable {
@@ -485,6 +500,7 @@ export interface Database {
   push_subscriptions: PushSubscriptionsTable;
   one_time: OneTimeTable;
   sign_ins: SignInsTable;
+  connections: ConnectionsTable;
   kb_files: KbFilesTable;
   context_state: ContextStateTable;
   model_limits: ModelLimitsTable;

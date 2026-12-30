@@ -11,6 +11,7 @@ import { ApplyChangesBar } from "./components/ApplyChangesBar";
 import { Icon, LogoMark } from "./components/ui/Icon";
 import { useIsMobile } from "./lib/useIsMobile";
 import { apiFetch, LOGIN, loginAt, TOKEN_REFUSED } from "./lib/api";
+import { finishConnecting } from "./lib/connections";
 import { readStored, startingServer } from "./lib/server";
 import { LOGIN_PROBLEM, SignIn, takePairCode, whoAmI } from "./lib/signIn";
 import { AlertCards } from "./components/AlertCards";
@@ -42,6 +43,7 @@ export default function App() {
   const [signIn, setSignIn] = useState<SignIn>({ state: "checking" });
   const [linkCode, setLinkCode] = useState(STARTING_CODE);
   const [loginProblem, setLoginProblem] = useState("");
+  const [connected, setConnected] = useState<{ ok: boolean; text: string } | null>(null);
   const [alerts, setAlerts] = useState<AgentAlert[]>([]);
   const [alertToOpen, setAlertToOpen] = useState(STARTING_ALERT);
   const [route, setRoute] = useState(parseHash);
@@ -113,6 +115,22 @@ export default function App() {
 
   // ── alerts ──
   const signedIn = signIn.state === "in";
+  // Back from connecting an account: to the conversation, or wherever it began.
+  useEffect(() => {
+    if (!signedIn) return;
+    void finishConnecting(apiBaseUrl, adminToken).then(r => {
+      if (!r) return;
+      setConnected(r);
+      navigate(r.back.page, r.back.sub);
+    });
+  }, [signedIn, apiBaseUrl, adminToken, navigate]);
+
+  useEffect(() => {
+    if (!connected?.ok) return;
+    const t = setTimeout(() => setConnected(null), 8000);
+    return () => clearTimeout(t);
+  }, [connected]);
+
   const addAlert = useCallback((a: AgentAlert) => setAlerts(prev => (prev.some(x => x.id === a.id) ? prev : [a, ...prev])), []);
   const openAlert = useCallback(async (a: AgentAlert) => {
     const sessionId = await continueAlert(apiBaseUrl, adminToken, a.id);
@@ -207,6 +225,13 @@ export default function App() {
             </button>
             <LogoMark size={26} />
             <span style={{ fontWeight: 600 }}>{pageLabel}</span>
+          </div>
+        )}
+
+        {connected && (
+          <div role="status" style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: "8px 16px", fontSize: 13, borderBottom: "1px solid var(--line)", background: "var(--bg-surface)", color: connected.ok ? "var(--success)" : "var(--warning)" }}>
+            <span style={{ flex: 1 }}>{connected.text}</span>
+            <button className="btn btn-quiet btn-sm" onClick={() => setConnected(null)}>Close</button>
           </div>
         )}
 

@@ -280,6 +280,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `mcp.clients[].url` | *string* | at once | http and sse: the server's address. |
 | `mcp.clients[].headers` | `{}` | at once | Extra HTTP headers. Values may be ${secret:NAME}; literal values of credential headers (Authorization, \*-Token, \*-Key) are moved to the secret store. |
 | `mcp.clients[].enabled` | `true` | at once | Off: the server is kept in the list but not connected. |
+| `mcp.clients[].title` | *string* | at once | Its name for people, e.g. on the button "Connect Google Calendar". Default: made from the id. |
 | `mcp.clients[].description` | *empty* | at once | What the server is for. For a worker, the agent sees it with each tool. |
 | `mcp.clients[].trust` | `untrusted` | at once | `untrusted`: tools that are not read-only need approval, and results are shown to the model as outside data. `reviewed`: you vouch for this server. |
 | `mcp.clients[].namespace` | `false` | at once | Put `<id>__` in front of tool names, so two servers can offer tools with the same name. |
@@ -294,6 +295,9 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `mcp.clients[].tools.<name>.group` | *string* | at once | Group it counts as (default mcp:&lt;id&gt;). |
 | `mcp.clients[].call_timeout_ms` | `120000` | at once | How long one tool call may take. |
 | `mcp.clients[].auth.mode` | `none` | at once | `oauth`: sign in through the browser once; the tokens are kept (encrypted) and refreshed. `oauth_client`: a short-lived token for the agent from a login server. `identity`: tells the server who is asking, in a token signed with this agent's key. `forward`: passes on a token that your page sends with each message. One of `none`, `oauth`, `oauth_client`, `identity`, `forward`. |
+| `mcp.clients[].auth.per` | `agent` | at once | oauth: `agent` is one sign-in for everybody. `user`: each person connects their own account, in the chat, and the agent acts with it for them only. They need the right `connections:own`. |
+| `mcp.clients[].auth.provider` | *string* | at once | oauth: a login provider from auth.providers. Its client id and secret are used, and people sign in there and nowhere else. |
+| `mcp.clients[].auth.authorize_params` | `{}` | at once | oauth: extra words for the sign-in page of the provider, if it needs some for a lasting sign-in. Set by itself for Google. |
 | `mcp.clients[].auth.client_id` | *string* | at once | oauth: your own OAuth client registered with the server. Empty: the server registers one for this instance. oauth_client: the id this agent has at the login server. |
 | `mcp.clients[].auth.client_secret` | *string* | at once | oauth, oauth_client: the secret of that client. |
 | `mcp.clients[].auth.scope` | *string* | at once | oauth, oauth_client: scopes to ask for. Empty: what the server advertises. |
@@ -389,7 +393,7 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `auth.login.token_minutes` | `15` | at once | How long a login token is good. The page renews it by itself. A sign-out reaches other servers after at most this long. |
 | `auth.login.stay_signed_in_days` | `30` | at once | After this many days a person signs in at the provider again. Someone removed there stays signed in here for at most this long. |
 | `auth.roles` | `{}` | at once | Added to the built-in roles `operator`, `device`, `a2a_agent` and `p2p_peer`. |
-| `auth.roles.<name>.scopes` | `[]` | at once | What callers may do: chat:send, sessions:own, sessions:all, sessions:tools, agents:choose, approvals:resolve, notifications:read, scheduler:read, scheduler:write, config:read, config:write, secrets:manage, logs:read, diagnostics:read, network:manage, pairing:manage, auth:manage, knowledge:manage, plugins:manage, or `*` for everything. |
+| `auth.roles.<name>.scopes` | `[]` | at once | What callers may do: chat:send, sessions:own, sessions:all, sessions:tools, agents:choose, approvals:resolve, connections:own, notifications:read, scheduler:read, scheduler:write, config:read, config:write, secrets:manage, logs:read, diagnostics:read, network:manage, pairing:manage, auth:manage, knowledge:manage, plugins:manage, or `*` for everything. |
 | `auth.roles.<name>.agent` | *empty* | at once | Pin callers with this role to one agent. Empty = no pin. |
 | `auth.roles.<name>.memory` | `private` | at once | Long-term memory: `private` reads and writes the caller's own, `read_only` never writes, `none` has none. |
 | `auth.roles.<name>.rate_per_minute` | `0` | at once | Messages per minute per caller. 0 = unlimited. |

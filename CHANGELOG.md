@@ -23,6 +23,11 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 - **Tool servers (MCP) can know who is asking:** `mcp.clients[].auth` has three new modes. `identity` tells the server about the person in a
   token your agent signs, `forward` passes on a token your page sends with each message, and `oauth_client` gets a token for the agent from
   a login server. With the first two each person has a connection of their own. See "Tell the server who is asking".
+- **People connect their own calendar, mailbox and other accounts:** `auth: { mode: oauth, per: user }` of a tool server. The chat shows "Connect …",
+  the person signs in there, and the step goes on by itself. The web app lists them under Settings → My accounts, and `createAgentoConnections` of
+  `@oneagento/client` puts the button on your own website. `auth.provider` uses a login server from `auth.providers`, for one account per agent too.
+- **Customers confirm their own steps:** a person with the new right `connections:own` is asked before a tool changes something with their own account, and
+  only they can answer. The operator cannot do it for them any more, unless it is their own conversation.
 - **A sign-in that cannot be checked just now is 503 instead of 401** (WebSockets close with 1013), so pages keep a token that is still good.
 - **Security:** a wrong or expired credential no longer falls back to `local`. A program on the computer of the agent that sends a wrong
   token gets 401; before, it was the owner. The web app drops such a token by itself.

@@ -1,9 +1,9 @@
-import { IDENTITY_KEYS, OUTBOUND, POSTURE_RULES } from '@oneagento/auth';
+import { IDENTITY_KEYS, ONE_TIME, OUTBOUND, POSTURE_RULES } from '@oneagento/auth';
 import type { PostureRule } from '@oneagento/auth';
 import { CLOCK, CONFIG, REDACTOR, SECRETS } from '@oneagento/config';
 import { EVENT_VERSION, newId } from '@oneagento/contracts';
 import type { EngineEvent } from '@oneagento/contracts';
-import { CREDENTIALS, DB, MEDIA } from '@oneagento/store';
+import { CREDENTIALS, ConnectionStore, DB, HOUSEKEEPERS, MEDIA, SECURITY_EVENTS } from '@oneagento/store';
 import type { Feature } from '@oneagento/config';
 import { ABILITIES, EVENT_BUS, PAGE_SECRETS, TOOLS } from '@oneagento/engine';
 import { DIAGNOSTICS, token } from '@oneagento/kernel';
@@ -14,11 +14,15 @@ import { z } from 'zod';
 import { MCP_AUTH_MODES, redirectBase, registerMcpSchema } from './config.ts';
 import type { McpClientConfig } from './config.ts';
 import { McpClientManager } from './manager.ts';
+import { PersonAccounts } from './accounts.ts';
+import { connectionRoutes } from './connection-routes.ts';
 import { buildMcpServer } from './server.ts';
 import { mcpCompatRoutes } from './compat.ts';
 import { oauthRoutes } from './oauth-routes.ts';
 
 export const MCP_CLIENTS = token<McpClientManager>('mcp-clients');
+/** Accounts people connected themselves (`mcp.clients[].auth.per: user`). Needs the database. */
+export const PERSON_ACCOUNTS = token<PersonAccounts>('person-accounts');
 
 export interface McpFeatureOptions {
   baseDir: string;
@@ -111,6 +115,7 @@ const mcpRoutes: RouteModule = (router, services) => {
     response: z.object({
       clients: z.array(z.object({
         id: z.string(), kind: z.enum(['mcp', 'worker']), transport: z.enum(['stdio', 'http', 'sse']), enabled: z.boolean(),
+        perUser: z.boolean().describe('Each person connects an account of their own (`auth.per: user`).'),
         state: z.enum(['connected', 'connecting', 'failed', 'disabled', 'sign_in_required']), auth: z.enum(MCP_AUTH_MODES),
         tools: z.array(z.string()), collisions: z.array(z.string()).describe('Tools the server offers that were skipped because another source has that name.'),
         server: z.object({ name: z.string(), version: z.string() }).optional(),
@@ -119,7 +124,7 @@ const mcpRoutes: RouteModule = (router, services) => {
     }),
     handler: async () => {
       const manager = services.get(MCP_CLIENTS);
-      return { clients: await Promise.all(manager.status().map(async (c) => (c.auth === 'oauth' ? { ...c, ...(await manager.signInState(c.id)) } : c))) };
+      return { clients: await Promise.all(manager.status().map(async (c) => (c.auth === 'oauth' && !c.perUser ? { ...c, ...(await manager.signInState(c.id)) } : c))) };
     },
   });
   router.add({
@@ -153,15 +158,28 @@ export function mcpFeature(options: McpFeatureOptions): Feature {
         ctx.register(HTTP_ROUTES, 'mcp', mcpRoutes);
         ctx.register(HTTP_ROUTES, 'mcp-endpoint', mcpEndpoint);
         ctx.register(HTTP_ROUTES, 'mcp-oauth', oauthRoutes);
+        ctx.register(HTTP_ROUTES, 'connections', connectionRoutes);
         ctx.register(HTTP_ROUTES, 'mcp-compat-v1', (router, c) => {
           if (c.get(CONFIG).get<boolean>('server.compat_v1') !== false) mcpCompatRoutes(router, c);
         });
         const s = ctx.services;
+        ctx.register(HOUSEKEEPERS, 'connections', { eraseUser: async (userId) => (s.has(DB) ? s.get(PERSON_ACCOUNTS).eraseUser(userId) : 0) });
+        s.provide(PERSON_ACCOUNTS, (c) => {
+          const store = new ConnectionStore(c.get(DB), () => c.get(CREDENTIALS), () => c.get(CLOCK).now());
+          return new PersonAccounts({
+            store: () => store, oneTime: () => c.get(ONE_TIME), credentials: () => c.get(CREDENTIALS), clock: c.get(CLOCK), logger: ctx.logger,
+            clients: () => c.get(CONFIG).get<McpClientConfig[] | undefined>('mcp.clients') ?? [],
+            own: (config) => c.get(MCP_CLIENTS).loginOf(config),
+            audit: (kind, detail, by) => void c.tryGet(SECURITY_EVENTS)?.append(kind, detail, by).catch(() => undefined),
+          });
+        });
+        const accounts = () => (s.has(DB) ? s.get(PERSON_ACCOUNTS) : undefined);
         s.provide(MCP_CLIENTS, (c) =>
           new McpClientManager({
             config: c.get(CONFIG), secrets: c.get(SECRETS), tools: c.get(TOOLS), diagnostics: c.get(DIAGNOSTICS), logger: ctx.logger, clock: c.get(CLOCK),
             baseDir: options.baseDir, supervisor: options.supervisor, media: () => c.tryGet(MEDIA),
-            proof: { identity: () => (c.has(DB) ? c.get(IDENTITY_KEYS) : undefined), outbound: () => c.get(OUTBOUND) },
+            proof: { identity: () => (c.has(DB) ? c.get(IDENTITY_KEYS) : undefined), outbound: () => c.get(OUTBOUND), accounts },
+            accounts,
             oauth: {
               store: () => (c.has(DB) ? c.get(CREDENTIALS) : undefined),
               flowTtlMs: () => c.get(CONFIG).get<number>('mcp.oauth.flow_ttl_seconds') * 1000,

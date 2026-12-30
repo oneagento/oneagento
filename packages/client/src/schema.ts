@@ -609,7 +609,7 @@ export interface paths {
         };
         /**
          * Tool calls waiting for your approval
-         * @description Requires `approvals:resolve`.
+         * @description Requires `approvals:resolve` or `connections:own`.
          */
         get: operations["getApprovals"];
         put?: never;
@@ -631,7 +631,7 @@ export interface paths {
         put?: never;
         /**
          * Approve or deny a tool call
-         * @description Requires `approvals:resolve`.
+         * @description Requires `approvals:resolve` or `connections:own`.
          */
         post: operations["postApprovalsByApprovalId"];
         delete?: never;
@@ -946,6 +946,76 @@ export interface paths {
          * @description Requires `config:write`.
          */
         post: operations["postConfigReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Services you can connect your own account to
+         * @description Requires `connections:own`.
+         */
+        get: operations["getConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/connections/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin to connect your account
+         * @description Answers with the address to send the browser to. `challenge` is the SHA-256, in base64url, of a secret the page keeps. Afterwards the browser is sent to `returnTo` (its origin must be in `auth.login.return_to`) with `#agento_connect=<code>`, or `#agento_connect_error=cancelled|failed`.
+         *
+         *     Requires `connections:own`.
+         */
+        post: operations["postConnectionsByService"];
+        /**
+         * Disconnect your account
+         * @description Deletes the key here, and asks the other service to end it where it offers that.
+         *
+         *     Requires `connections:own`.
+         */
+        delete: operations["deleteConnectionsByService"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/connections/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish connecting an account
+         * @description Hand in the code from the address (`#agento_connect=<code>`) and the secret whose hash was the `challenge`, signed in as the person who began. Calls that waited for this account then go on.
+         *
+         *     Requires `connections:own`.
+         */
+        post: operations["postConnectionsFinish"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2558,6 +2628,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/connect/callback/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where the browser returns after connecting an account
+         * @description Register this address at the login server of the service. Each service has one of its own.
+         *
+         *     Public: the browser returns here after a person allowed access to their account; only a live, single-use state is accepted.
+         */
+        get: operations["getConnectCallbackByService"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -2871,6 +2963,13 @@ export interface components {
             preview: unknown;
             createdAt: number;
             expiresAt: number | null;
+            /** @description The tool acts with an account of yours; nobody else can answer. */
+            own?: boolean;
+            /** @description You have to connect this account first (POST /api/v2/connections/{service}); that also allows the call. */
+            connect?: {
+                service: string;
+                title: string;
+            };
         };
         ComponentReport: {
             component: string;
@@ -5161,6 +5260,168 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    getConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Services you can connect your own account to */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connections: {
+                            service: string;
+                            title: string;
+                            connected: boolean;
+                            connectedAt?: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not signed in. */
+            401: components["responses"]["Problem"];
+            /** @description Signed in, but without the scope this needs. */
+            403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
+        };
+    };
+    postConnectionsByService: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key (and body) within 24 hours returns the first answer instead of doing it again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                service: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    returnTo: string;
+                    challenge: string;
+                    /** @description The waiting call this is for. It runs when the account is connected. */
+                    approvalId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Begin to connect your account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                    };
+                };
+            };
+            /** @description The request body or query is not valid. */
+            400: components["responses"]["Problem"];
+            /** @description Not signed in. */
+            401: components["responses"]["Problem"];
+            /** @description Signed in, but without the scope this needs. */
+            403: components["responses"]["Problem"];
+            /** @description Not found (or not yours). */
+            404: components["responses"]["Problem"];
+            /** @description Understood, but cannot be done. */
+            422: components["responses"]["Problem"];
+            /** @description Too many requests. */
+            429: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
+        };
+    };
+    deleteConnectionsByService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnect your account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        disconnected: string;
+                    };
+                };
+            };
+            /** @description Not signed in. */
+            401: components["responses"]["Problem"];
+            /** @description Signed in, but without the scope this needs. */
+            403: components["responses"]["Problem"];
+            /** @description Not found (or not yours). */
+            404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
+        };
+    };
+    postConnectionsFinish: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key (and body) within 24 hours returns the first answer instead of doing it again. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    verifier: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Finish connecting an account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        service: string;
+                        title: string;
+                        /** @description How many waiting calls went on because of it. */
+                        continued: number;
+                    };
+                };
+            };
+            /** @description The request body or query is not valid. */
+            400: components["responses"]["Problem"];
+            /** @description Not signed in. */
+            401: components["responses"]["Problem"];
+            /** @description Signed in, but without the scope this needs. */
+            403: components["responses"]["Problem"];
+            /** @description Understood, but cannot be done. */
+            422: components["responses"]["Problem"];
+            /** @description Too many requests. */
+            429: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
+        };
+    };
     getDevices: {
         parameters: {
             query?: never;
@@ -5708,6 +5969,8 @@ export interface operations {
                             /** @enum {string} */
                             transport: "stdio" | "http" | "sse";
                             enabled: boolean;
+                            /** @description Each person connects an account of their own (`auth.per: user`). */
+                            perUser: boolean;
                             /** @enum {string} */
                             state: "connected" | "connecting" | "failed" | "disabled" | "sign_in_required";
                             /** @enum {string} */
@@ -8589,6 +8852,32 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getConnectCallbackByService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where the browser returns after connecting an account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Not found (or not yours). */
+            404: components["responses"]["Problem"];
             /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };

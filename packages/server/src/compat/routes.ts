@@ -221,13 +221,13 @@ export function compatRoutes(state: CompatState): RouteModule {
 
     // ── approvals ──
     router.add({
-      method: 'GET', path: '/sessions/:sessionId/approvals', scope: 'approvals:resolve', session: true,
+      method: 'GET', path: '/sessions/:sessionId/approvals', scope: 'approvals:resolve', orScope: 'connections:own', session: true,
       handler: async ({ principal, session }) => ({
-        pending: (await services.get(APPROVALS).list(principal, session.id)).map((p) => ({ approval_id: p.ref, tool_name: p.tool, args: shown(services, p.args ?? p.preview ?? {}), created_at: iso(p.createdAt) })),
+        pending: (await services.get(APPROVALS).list(principal, session.id)).map((p) => ({ approval_id: p.ref, tool_name: p.tool, args: shown(services, p.args ?? p.preview ?? {}), created_at: iso(p.createdAt), ...(p.account ? { own: true } : {}), ...(p.account?.connect !== undefined ? { connect: { service: p.account.service, title: p.account.connect } } : {}) })),
       }),
     });
     router.add({
-      method: 'POST', path: '/sessions/:sessionId/approvals/:approvalId', scope: 'approvals:resolve', session: true,
+      method: 'POST', path: '/sessions/:sessionId/approvals/:approvalId', scope: 'approvals:resolve', orScope: 'connections:own', session: true,
       body: z.object({ decision: z.enum(['accept_once', 'accept_session', 'deny', 'custom']), custom_text: z.string().max(4000).nullish() }),
       handler: async ({ principal, session, params, body }) => {
         if (body.decision === 'custom' && !body.custom_text?.trim()) throw new HttpProblem(422, 'Unprocessable Content', "a 'custom' decision needs custom_text", { code: 'invalid' });

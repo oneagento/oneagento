@@ -72,6 +72,8 @@ export interface RouteDef<B = unknown, Q = unknown> {
   path: string;
   /** The scope a caller needs. Exactly one of `scope` and `public` must be given. */
   scope?: string;
+  /** Holders of this scope may call it too; the handler shows them only what is theirs. */
+  orScope?: string;
   /** Why anyone may call this route without signing in. */
   public?: string;
   /** The path has `:sessionId`; the caller must own that session or hold `sessions:all`. */
@@ -419,7 +421,7 @@ export class HttpServer implements ManagedService {
           if (def.scope) {
             if (!caller) throw new HttpProblem(401, 'Unauthorized', 'missing or invalid credential; send the admin token (state/admin-token in the instance folder), an API key or a device token as `Authorization: Bearer …`', { code: 'unauthenticated' });
             // A session route also admits `sessions:all` holders; ownership is checked below either way.
-            if (def.scope !== AUTHENTICATED && !hasScope(caller, def.scope) && !(def.session && hasScope(caller, 'sessions:all'))) throw new HttpProblem(403, 'Forbidden', `this credential does not allow '${def.scope}'`, { code: 'forbidden' });
+            if (def.scope !== AUTHENTICATED && !hasScope(caller, def.scope) && !(def.orScope && hasScope(caller, def.orScope)) && !(def.session && hasScope(caller, 'sessions:all'))) throw new HttpProblem(403, 'Forbidden', `this credential does not allow '${def.scope}'`, { code: 'forbidden' });
           }
           const params = (req.params ?? {}) as Record<string, string>;
           let session: Session | undefined;

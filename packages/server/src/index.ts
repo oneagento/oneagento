@@ -16,6 +16,7 @@ export { WEB_SURFACE } from './compat/state.ts';
 export { openApiDocument, documentedRoutes, API_DESCRIPTION } from './openapi.ts';
 export { API_VERSION } from './routes/openapi.ts';
 export { Cursor, NextCursor, SHARED_SCHEMAS } from './schemas.ts';
+export { ownAddress } from './routes/login.ts';
 export { LIVE_CONNECTIONS, LiveConnections } from './live.ts';
 export { PRESENCE, Presence } from './presence.ts';
 export { OPERATIONS, Operations, OperationView } from './operations.ts';

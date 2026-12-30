@@ -60,6 +60,10 @@ export interface PendingApproval {
   tool_name: string;
   args: Record<string, unknown>;
   created_at?: string;
+  /** Uses the person's own account, so only they are asked. */
+  own?: boolean;
+  /** They have not connected that account yet. */
+  connect?: { service: string; title: string };
 }
 
 export type ToolPermission = "no_approval" | "approval_required" | "always_approve" | "denied";

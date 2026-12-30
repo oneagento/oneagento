@@ -36,7 +36,7 @@ async function limited<T>(services: ServiceContainer, clientHost: string, what: 
 }
 
 /** The address of this agent as the browser sees it: the public one, or this computer. */
-function ownAddress(services: ServiceContainer, req: RouteContext['req']): { base: string | undefined; origins: string[] } {
+export function ownAddress(services: ServiceContainer, req: RouteContext['req']): { base: string | undefined; origins: string[] } {
   const open = publicAddress(services.get(CONFIG));
   const here = isLoopbackName(req.headers.host) ? `http://${String(req.headers.host)}` : undefined;
   const origins = [URL.parse(open)?.origin, here].filter((o): o is string => o !== undefined);

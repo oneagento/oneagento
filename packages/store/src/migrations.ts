@@ -753,6 +753,23 @@ const core: Record<string, Migration> = {
       await db.schema.createIndex('sign_ins_user').on('sign_ins').columns(['user_id', 'created_at']).execute();
     },
   },
+  '0034_connections': {
+    async up(db: Kysely<unknown>) {
+      await db.schema
+        .createTable('connections')
+        .addColumn('service', 'text', (c) => c.notNull())
+        .addColumn('user_id', 'text', (c) => c.notNull())
+        .addColumn('data', 'text', (c) => c.notNull())
+        .addColumn('version', 'integer', (c) => c.notNull())
+        .addColumn('renewing_until', 'integer', (c) => c.notNull())
+        .addColumn('connected_at', 'integer', (c) => c.notNull())
+        .addColumn('updated_at', 'integer', (c) => c.notNull())
+        .addPrimaryKeyConstraint('connections_pk', ['service', 'user_id'])
+        .execute();
+      await db.schema.createIndex('connections_user').on('connections').column('user_id').execute();
+      await db.schema.alterTable('pending_tool_calls').addColumn('account', 'text').execute();
+    },
+  },
 };
 
 export interface MigrationReport {

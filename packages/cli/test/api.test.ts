@@ -22,7 +22,7 @@ import { memoryFeature } from '@oneagento/memory';
 import { SKILLS, skillsFeature, toolsCoreFeature } from '@oneagento/tools-core';
 import { serverFeature } from '@oneagento/server';
 import { heartbeatFeature, inboundFeature, notifierFeature, triggersFeature } from '@oneagento/triggers';
-import { FakeLlm, FakeLoginServer, FakeMcpServer } from '@oneagento/testkit';
+import { FakeLlm, FakeCalendar, FakeLoginServer, FakeMcpServer } from '@oneagento/testkit';
 import type { ScriptStep } from '@oneagento/testkit';
 import { createApp, resolvePlugin } from '../src/index.ts';
 import type { App } from '../src/index.ts';
@@ -70,10 +70,10 @@ let base = '';
 let admin = '';
 let llm: FakeLlm;
 
-async function boot(yaml = '', script: ScriptStep[] = [], extra: (root: string) => Feature[] = () => []) {
+async function boot(yaml = '', script: ScriptStep[] = [], extra: (root: string) => Feature[] = () => [], again?: string) {
   ran.length = 0;
   llm = new FakeLlm(script);
-  const root = join(mkdtempSync(join(tmpdir(), 'agento-api-')), '.agento');
+  const root = again ?? join(mkdtempSync(join(tmpdir(), 'agento-api-')), '.agento');
   const { mkdirSync, writeFileSync } = await import('node:fs');
   mkdirSync(root, { recursive: true });
   writeFileSync(join(root, 'agento.yaml'), `server:\n  port: ${freePort()}\n  validate_responses: true\n${yaml}`);
@@ -120,7 +120,7 @@ describe('sign-in on every route', () => {
     expect(routes.length).toBeGreaterThan(20);
     for (const r of routes) expect(Boolean(r.scope) !== Boolean(r.public), `${r.method} ${r.path}`).toBe(true);
     expect(routes.filter((r) => r.public).map((r) => r.path).sort()).toEqual([
-      '/.well-known/jwks.json', '/api/v1/auth/visitor', '/api/v1/pairing/exchange', '/api/v2/auth/login', '/api/v2/auth/login/renew', '/api/v2/auth/login/sign-out', '/api/v2/auth/login/token', '/api/v2/auth/visitor', '/api/v2/openapi.json', '/api/v2/pairing/exchange', '/health', '/health/live', '/health/ready', '/login/:provider', '/login/callback/:provider', '/media/:id', '/oauth/callback', '/oauth/flows/:id',
+      '/.well-known/jwks.json', '/api/v1/auth/visitor', '/api/v1/pairing/exchange', '/api/v2/auth/login', '/api/v2/auth/login/renew', '/api/v2/auth/login/sign-out', '/api/v2/auth/login/token', '/api/v2/auth/visitor', '/api/v2/openapi.json', '/api/v2/pairing/exchange', '/connect/callback/:service', '/health', '/health/live', '/health/ready', '/login/:provider', '/login/callback/:provider', '/media/:id', '/oauth/callback', '/oauth/flows/:id',
     ]);
   });
 
@@ -392,7 +392,7 @@ describe('public listener (#18)', () => {
     // Operator routes do not exist there, even with the admin token.
     for (const path of ['/api/v2/sessions', '/api/v2/config', '/health', '/api/v2/openapi.json']) expect(await status(`${pub}${path}`), path).toBe(404);
     expect(await status(`${base}/api/v2/sessions`)).toBe(200);
-    expect(app.kernel.services.get(HTTP_PUBLIC).routes.map((r) => r.path).sort()).toEqual(['/.well-known/jwks.json', '/health/live', '/login/:provider', '/login/callback/:provider', '/media/:id', '/oauth/callback', '/oauth/flows/:id']);
+    expect(app.kernel.services.get(HTTP_PUBLIC).routes.map((r) => r.path).sort()).toEqual(['/.well-known/jwks.json', '/connect/callback/:service', '/health/live', '/login/:provider', '/login/callback/:provider', '/media/:id', '/oauth/callback', '/oauth/flows/:id']);
   });
 });
 
@@ -4458,5 +4458,273 @@ describe('a tool server that knows who is asking', () => {
     expect(said(2)).toMatchObject({ sub: 'shop-mara', kind: 'login' });
     // The key it is checked with is public.
     expect((await call('GET', '/.well-known/jwks.json', { token: null })).json.keys).toHaveLength(1);
+  });
+});
+
+describe('people connect their own account to a tool server', () => {
+  let cal: FakeCalendar;
+  let users: { url: string; stop(): void };
+  let root = '';
+  beforeEach(async () => {
+    cal = await new FakeCalendar().start();
+    const { createServer } = await import('node:http');
+    const s = createServer((req, res) => {
+      const name = /^Bearer tok-(\w+)$/.exec(req.headers.authorization ?? '')?.[1];
+      if (name) res.end(JSON.stringify({ id: name }));
+      else res.writeHead(401).end();
+    });
+    await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
+    users = { url: `http://127.0.0.1:${(s.address() as { port: number }).port}/me`, stop: () => { s.closeAllConnections(); s.close(); } };
+  });
+  afterEach(() => { cal.stop(); users.stop(); });
+
+  const PAGE = 'https://shop.example.com/chat';
+  const yaml = (more = '', auth = '{mode: oauth, per: user}') => `auth:\n  login: {return_to: ["https://shop.example.com"]}\n  authenticators:\n    - {type: ask_url, role: member, url: "${users.url}", header: x-user-token, user_prefix: shop-}\n    - {type: visitor, role: guest}\n    - {type: api_key}\n    - {type: operator_token, role: operator}\n  roles:\n    member: {scopes: [chat, "sessions:own", "connections:own"]}\n    guest: {scopes: [chat, "sessions:own", "connections:own"], agent: assistant}\nagents:\n  catalog:\n    - {id: assistant, trust: {untrusted_tools: {names: [list_events, add_event], max_criticality: high}}}\nmcp:\n  clients:\n    - {id: my_calendar, transport: http, url: "${cal.mcp.url}", trust: reviewed, tools: {add_event: {permission: approval_required}}, auth: ${auth}}\n${more}`;
+  const as = (name: string) => ({ token: null, headers: { 'x-user-token': `tok-${name}` } });
+  const uses = (tool: string, args: Record<string, unknown> = {}): ScriptStep => ({ toolCalls: [{ name: tool, args }] });
+  type Who = Parameters<typeof call>[2];
+  const clientsState = async () => (await call('GET', '/api/v2/mcp/clients')).json.clients[0] as { state: string; tools: string[]; perUser: boolean };
+  const until = async (ok: () => Promise<boolean> | boolean) => {
+    for (let i = 0; i < 600; i++) {
+      if (await ok()) return;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    throw new Error('it did not happen');
+  };
+  const secretOf = (n: number) => `page-secret-${n}`.padEnd(43, 'x');
+  const challengeOf = async (secret: string) => (await import('node:crypto')).createHash('sha256').update(secret).digest('base64url');
+  const begin = async (who: Who, secret: string, approvalId?: string) => call('POST', '/api/v2/connections/my_calendar', { ...who, body: { returnTo: PAGE, challenge: await challengeOf(secret), ...(approvalId ? { approvalId } : {}) } });
+  /** The browser: login page, back to the agent, back to the page. Gives what the page finds in its address. */
+  const browser = async (url: string, person: string) => {
+    const back = await cal.visit(url, person);
+    const res = await fetch(back, { redirect: 'manual' });
+    return new URL(res.headers.get('location') ?? '');
+  };
+  const connect = async (who: Who, person: string, approvalId?: string) => {
+    const secret = secretOf(1);
+    const page = await browser((await begin(who, secret, approvalId)).json.url as string, person);
+    expect(page.origin + page.pathname).toBe(PAGE);
+    return call('POST', '/api/v2/connections/finish', { ...who, body: { code: new URLSearchParams(page.hash.slice(1)).get('agento_connect'), verifier: secret } });
+  };
+  /** The operator connects once, so that the agent knows the tools. */
+  const up = async (script: ScriptStep[], more = '', auth?: string) => {
+    await boot(yaml(more, auth), script, (r) => { root = r; return []; });
+    await until(async () => (await clientsState()).state === 'sign_in_required');
+    expect((await connect({}, 'boss')).status).toBe(200);
+    await until(async () => (await clientsState()).tools.length === 2);
+    cal.entries.length = 0;
+  };
+  const ask = (who: Who, text: string) => call('POST', '/api/v2/messages', { ...who, body: { text, wait: true } });
+  const waiting = async (who: Who) => (await call('GET', '/api/v2/approvals', who)).json.approvals as { approvalId: string; sessionId: string; own?: boolean; connect?: { service: string; title: string } }[];
+  const settled = async (sid: string) => {
+    const { HUB } = await import('@oneagento/engine');
+    await app?.kernel.services.get(HUB).idle(sid);
+    return JSON.stringify((await call('GET', `/api/v2/sessions/${sid}/messages`)).json);
+  };
+
+  it('asks to connect, goes on by itself afterwards, and does not ask again', async () => {
+    await up([uses('list_events'), { text: 'Dentist on Friday.' }, uses('list_events'), { text: 'Still Friday.' }]);
+    const r = await ask(as('mara'), 'What is in my calendar?');
+    expect(r.json.status).toBe('suspended');
+    const [w] = await waiting(as('mara'));
+    expect(w).toMatchObject({ own: true, connect: { service: 'my_calendar', title: 'My Calendar' } });
+    // A plain yes is not enough: there is no account yet.
+    expect((await call('POST', `/api/v2/approvals/${w?.approvalId}`, { ...as('mara'), body: { decision: 'approve_once' } })).json).toMatchObject({ status: 409, code: 'not_connected' });
+    expect((await connect(as('mara'), 'mara', w?.approvalId)).json).toEqual({ service: 'my_calendar', title: 'My Calendar', continued: 1 });
+    expect(await settled(r.json.sessionId as string)).toContain('Dentist on Friday.');
+    expect(cal.entries).toEqual([{ person: 'mara', tool: 'list_events', args: {} }]);
+    expect((await call('POST', `/api/v2/sessions/${r.json.sessionId}/messages`, { ...as('mara'), body: { text: 'And now?', wait: true } })).json).toMatchObject({ status: 'ok', text: 'Still Friday.' });
+    expect((await call('GET', '/api/v2/connections', as('mara'))).json.connections).toEqual([{ service: 'my_calendar', title: 'My Calendar', connected: true, connectedAt: expect.any(Number) }]);
+    // Nobody else is connected because of it, and no key is readable anywhere.
+    expect((await call('GET', '/api/v2/connections', as('ben'))).json.connections).toMatchObject([{ connected: false }]);
+    const { readFileSync, readdirSync } = await import('node:fs');
+    const files = readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => readFileSync(join(f.parentPath, f.name), 'latin1')).join('');
+    expect(files + JSON.stringify(llm.requests)).not.toMatch(/cal-(key|renew)-/);
+  });
+
+  it('a customer confirms steps with their own account; the operator cannot do it for them', async () => {
+    await up([uses('add_event', { title: 'Flight' }), { text: 'It is in.' }]);
+    await connect(as('mara'), 'mara');
+    const r = await ask(as('mara'), 'Save the flight');
+    expect(r.json.status).toBe('suspended');
+    const [w] = await waiting(as('mara'));
+    expect(w).toMatchObject({ own: true });
+    expect(w).not.toHaveProperty('connect');
+    expect(await waiting({})).toEqual([]);
+    expect(await waiting(as('ben'))).toEqual([]);
+    for (const other of [{}, as('ben')]) expect((await call('POST', `/api/v2/approvals/${w?.approvalId}`, { ...other, body: { decision: 'approve_once' } })).status).toBe(403);
+    expect(cal.entries).toEqual([]);
+    expect((await call('POST', `/api/v2/approvals/${w?.approvalId}`, { ...as('mara'), body: { decision: 'approve_once' } })).status).toBe(200);
+    expect(await settled(r.json.sessionId as string)).toContain('added to the calendar of mara');
+    expect(cal.entries).toEqual([{ person: 'mara', tool: 'add_event', args: { title: 'Flight' } }]);
+  });
+
+  it('connecting runs the step it was for, and leaves others that need a yes waiting', async () => {
+    await up([uses('add_event', { title: 'One' }), uses('add_event', { title: 'Two' }), { text: 'a' }, { text: 'b' }]);
+    const one = await ask(as('mara'), 'one');
+    await ask(as('mara'), 'two');
+    const w = await waiting(as('mara'));
+    expect(w).toHaveLength(2);
+    const first = w.find((x) => x.sessionId === one.json.sessionId);
+    expect((await connect(as('mara'), 'mara', first?.approvalId)).json.continued).toBe(1);
+    await settled(one.json.sessionId as string);
+    expect(cal.entries.map((e) => e.args.title)).toEqual(['One']);
+    const rest = await waiting(as('mara'));
+    expect(rest).toHaveLength(1);
+    expect(rest[0]).not.toHaveProperty('connect');
+  });
+
+  it('waits across a restart, and goes on with the page helper', async () => {
+    await up([uses('list_events')]);
+    const sid = (await ask(as('mara'), 'calendar?')).json.sessionId as string;
+    const [w] = await waiting(as('mara'));
+    await app?.stop();
+    await boot(yaml(), [{ text: 'Dentist on Friday.' }], () => [], root);
+    const { createAgentoConnections } = await import('@oneagento/client');
+    const kept = new Map<string, string>();
+    let opened = '';
+    const page = (user: string) => createAgentoConnections({
+      baseUrl: `${base}/`, returnTo: () => `${PAGE}#/chat`, open: (a) => { opened = a; },
+      fetch: (a, init) => fetch(a, { ...init, headers: { ...(init?.headers as Record<string, string>), 'x-user-token': `tok-${user}`, connection: 'close' } }),
+      storage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v), removeItem: (k) => void kept.delete(k) },
+    });
+    expect(await page('mara').finish(PAGE)).toEqual({ result: 'none' });
+    await expect(page('mara').connect('nothing')).rejects.toThrow('there is no service');
+    await page('mara').connect('my_calendar', w?.approvalId);
+    expect(kept.size).toBe(1);
+    const back = (await browser(opened, 'mara')).href;
+    // In a browser that did not begin it, there is no secret.
+    const secret = [...kept];
+    kept.clear();
+    expect(await page('mara').finish(back)).toEqual({ result: 'failed' });
+    for (const [k, v] of secret) kept.set(k, v);
+    expect(await page('mara').finish(back)).toEqual({ result: 'connected', title: 'My Calendar' });
+    expect(await settled(sid)).toContain('Dentist on Friday.');
+    expect(await page('mara').list()).toMatchObject([{ service: 'my_calendar', connected: true }]);
+    expect(await page('mara').disconnect('my_calendar')).toBe(true);
+    expect(await page('mara').disconnect('my_calendar')).toBe(false);
+  });
+
+  it('"not now" is an answer too', async () => {
+    await up([uses('list_events'), { text: 'All right.' }]);
+    const r = await ask(as('mara'), 'calendar?');
+    const [w] = await waiting(as('mara'));
+    expect((await call('POST', `/api/v2/approvals/${w?.approvalId}`, { ...as('mara'), body: { decision: 'deny' } })).status).toBe(200);
+    expect(await settled(r.json.sessionId as string)).toContain('does not want to connect their My Calendar account now');
+    expect(cal.entries).toEqual([]);
+  });
+
+  it('a link that is sent on to somebody else connects nothing', async () => {
+    await up([]);
+    // Eve begins, and gets Mara to open the link. Mara allows it at the calendar.
+    const secret = secretOf(2);
+    const page = await browser((await begin(as('eve'), secret)).json.url as string, 'mara');
+    const code = new URLSearchParams(page.hash.slice(1)).get('agento_connect');
+    // The code is in Mara's browser. Her page has another secret and another login.
+    expect((await call('POST', '/api/v2/connections/finish', { ...as('mara'), body: { code, verifier: secretOf(3) } })).status).toBe(422);
+    // It was used up by that, so even with everything known it is worth nothing.
+    expect((await call('POST', '/api/v2/connections/finish', { ...as('eve'), body: { code, verifier: secret } })).status).toBe(422);
+    // With the right secret but another login: no.
+    const again = await browser((await begin(as('eve'), secret)).json.url as string, 'mara');
+    expect((await call('POST', '/api/v2/connections/finish', { ...as('mara'), body: { code: new URLSearchParams(again.hash.slice(1)).get('agento_connect'), verifier: secret } })).status).toBe(422);
+    for (const p of ['eve', 'mara']) expect((await call('GET', '/api/v2/connections', as(p))).json.connections).toMatchObject([{ connected: false }]);
+    expect(cal.log.filter((l) => l.path === '/token')).toHaveLength(1); // only the operator's own
+  });
+
+  it('refuses strangers\' pages, used links, wrong addresses, and callers who are not a known person', async () => {
+    await up([uses('list_events'), { text: 'Please sign in.' }, uses('list_events'), { text: 'ok' }]);
+    const challenge = await challengeOf(secretOf(1));
+    for (const returnTo of ['https://evil.example/chat', 'https://shop.example.com.evil.example/', 'javascript:alert(1)']) {
+      expect((await call('POST', '/api/v2/connections/my_calendar', { ...as('mara'), body: { returnTo, challenge } })).status).toBe(422);
+    }
+    expect((await call('POST', '/api/v2/connections/other', { ...as('mara'), body: { returnTo: PAGE, challenge } })).status).toBe(404);
+    const back = await cal.visit((await begin(as('mara'), secretOf(1))).json.url as string, 'mara');
+    expect((await fetch(String(back).replace('/callback/my_calendar', '/callback/other'), { redirect: 'manual' })).status).toBe(404);
+    expect((await fetch(back, { redirect: 'manual' })).status).toBe(404);
+    // A visitor is nobody the agent knows, whatever their role says.
+    const visitor = (await call('POST', '/api/v2/auth/visitor', { token: null, body: {} })).json.token as string;
+    expect((await begin({ token: visitor }, secretOf(1))).status).toBe(403);
+    const r = await ask({ token: visitor }, 'calendar?');
+    expect(r.json.status).toBe('ok');
+    expect(await settled(r.json.sessionId as string)).toContain('Only people who have signed in can connect an account');
+    const key = (await call('POST', '/api/v2/auth/api-keys', { body: { role: 'member' } })).json.token as string;
+    expect((await begin({ token: key }, secretOf(1))).status).toBe(403);
+    // Cancelled at the calendar.
+    cal.cancel = true;
+    expect((await browser((await begin(as('mara'), secretOf(1))).json.url as string, 'mara')).hash).toBe('#agento_connect_error=cancelled');
+  });
+
+  it('uses the account of the person who asks, not of the owner of the conversation; scheduled work may use it', async () => {
+    await up([uses('list_events'), { text: 'a' }, uses('list_events'), { text: 'b' }, uses('list_events'), { text: 'c' }]);
+    await connect(as('mara'), 'mara');
+    const sid = (await ask(as('mara'), 'mine?')).json.sessionId as string;
+    await call('POST', `/api/v2/sessions/${sid}/messages`, { body: { text: 'and mine?', wait: true } });
+    expect(cal.entries.map((e) => e.person)).toEqual(['mara', 'boss']);
+    const { HUB } = await import('@oneagento/engine');
+    await app?.kernel.services.get(HUB).submit(sid, { t: 'trigger_fire', jobId: 'job_1', source: 'schedule', content: [{ type: 'text', text: 'the daily look' }], trust: 'trusted' });
+    await settled(sid);
+    expect(cal.entries.map((e) => e.person)).toEqual(['mara', 'boss', 'mara']);
+  });
+
+  it('renews keys once for all calls at the same time, and asks again when the person took the access back', async () => {
+    await up([]);
+    await connect(as('mara'), 'mara');
+    const renewals = () => cal.log.filter((l) => l.form.get('grant_type') === 'refresh_token').length;
+    cal.expireKeys();
+    llm.push(...Array.from({ length: 12 }, () => (req: { messages: unknown }) => (JSON.stringify(req.messages).includes('dentist') ? { text: 'done' } : uses('list_events')) as ScriptStep));
+    const before = renewals();
+    const all = await Promise.all(Array.from({ length: 6 }, (_, i) => ask(as('mara'), `look ${i}`)));
+    expect(all.map((r) => r.json.text)).toEqual(Array.from({ length: 6 }, () => 'done'));
+    expect(renewals() - before).toBe(1);
+    cal.endAll();
+    llm.push(uses('list_events'), uses('list_events'));
+    const r = await ask(as('mara'), 'and now?');
+    // The first try tells the model; its second one asks the person.
+    expect(r.json.status).toBe('suspended');
+    expect(await waiting(as('mara'))).toMatchObject([{ connect: { title: 'My Calendar' } }]);
+  });
+
+  it('keeps the list of tools when the account it was read with is gone', async () => {
+    await up([uses('list_events'), { text: 'Friday.' }]);
+    await connect(as('mara'), 'mara');
+    expect((await call('DELETE', '/api/v2/connections/my_calendar')).json).toEqual({ disconnected: 'my_calendar' });
+    expect(cal.log.some((l) => l.path === '/revoke')).toBe(true);
+    await call('POST', '/api/v2/mcp/clients/my_calendar/reconnect');
+    await until(async () => (await clientsState()).tools.length === 2);
+    expect((await ask(as('mara'), 'calendar?')).json).toMatchObject({ status: 'ok', text: 'Friday.' });
+  });
+
+  it('deleting a user, or the server, deletes and ends their keys', async () => {
+    await up([]);
+    for (const p of ['mara', 'ben']) await connect(as(p), p);
+    const { HOUSEKEEPING } = await import('@oneagento/engine');
+    const { DB } = await import('@oneagento/store');
+    const db = app!.kernel.services.get(DB); // eslint-disable-line @typescript-eslint/no-non-null-assertion
+    const left = async () => (await db.selectFrom('connections').select('user_id').orderBy('user_id').execute()).map((r) => r.user_id);
+    expect((await app?.kernel.services.get(HOUSEKEEPING).eraseUser('shop-mara'))?.records.connections).toBe(1);
+    expect(await left()).not.toContain('shop-mara');
+    const ended = cal.log.filter((l) => l.path === '/revoke').length;
+    expect(ended).toBe(1);
+    expect((await call('PATCH', '/api/v2/config', { body: { ops: [{ path: 'mcp.clients', value: [] }] } })).status).toBe(200);
+    await until(async () => (await left()).length === 0);
+    await until(() => cal.log.filter((l) => l.path === '/revoke').length === 3);
+  });
+
+  it('with auth.provider: signs in at that provider only, with its client', async () => {
+    cal.client = { id: 'our-id', secret: 'our-secret' };
+    const providers = (issuer: string) => yaml('', '{mode: oauth, per: user, provider: company}').replace('auth:\n', `auth:\n  providers: {company: {kind: oidc, issuer: "${issuer}", client_id: our-id, client_secret: our-secret}}\n`);
+    await boot(providers(cal.login), []);
+    expect((await connect(as('mara'), 'mara')).status).toBe(200);
+    expect(cal.log.some((l) => l.path === '/register')).toBe(false);
+    await app?.stop();
+    // The server names another login server: our secret and the person's key are not for that one.
+    const other = await new FakeLoginServer().start();
+    try {
+      await boot(providers(other.url), []);
+      expect((await begin(as('mara'), secretOf(1))).json).toMatchObject({ status: 422, detail: expect.stringContaining('wants people to sign in at') });
+      expect(other.requests.filter((r) => r.path === '/token')).toEqual([]);
+    } finally {
+      other.stop();
+    }
   });
 });

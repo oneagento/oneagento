@@ -10,7 +10,7 @@ import { isLoopbackName } from './loopback.ts';
  * `config:write:models`); `*` grants everything.
  */
 export const SCOPES = [
-  'chat:send', 'sessions:own', 'sessions:all', 'sessions:tools', 'agents:choose', 'approvals:resolve', 'notifications:read',
+  'chat:send', 'sessions:own', 'sessions:all', 'sessions:tools', 'agents:choose', 'approvals:resolve', 'connections:own', 'notifications:read',
   'scheduler:read', 'scheduler:write', 'config:read', 'config:write', 'secrets:manage', 'logs:read', 'diagnostics:read',
   'network:manage', 'pairing:manage', 'auth:manage', 'knowledge:manage', 'plugins:manage',
 ] as const;

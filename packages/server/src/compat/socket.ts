@@ -149,7 +149,12 @@ class V1Connection {
 
   private async forward(e: EngineEvent): Promise<void> {
     let approvalArgs: unknown;
-    if (e.type === 'approval.requested') approvalArgs = shown(this.deps.services, (await this.deps.services.tryGet(PENDING_CALLS)?.byRef(e.payload.approvalId))?.args);
+    if (e.type === 'approval.requested') {
+      const call = await this.deps.services.tryGet(PENDING_CALLS)?.byRef(e.payload.approvalId);
+      // A question about somebody's own account is for them alone.
+      if (call?.account && call.principal.userId !== this.principal.userId) return;
+      approvalArgs = shown(this.deps.services, call?.args);
+    }
     const links = this.deps.services.tryGet(MEDIA_LINKS);
     const frame = toV1(e, { userId: this.principal.userId, channelId: this.channelId, approvalArgs, ...(links ? { mediaUrl: (id: string) => links.url(id) } : {}) });
     if (frame) this.send(frame);

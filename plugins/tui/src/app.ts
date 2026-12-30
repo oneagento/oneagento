@@ -75,6 +75,13 @@ function ItemView({ item, width }: { item: ChatItem; width: number }): ReactNode
         item.text ? h(Text, { color: THEME.dim }, item.text.split('\n').map((l) => `  ${l}`).join('\n')) : null,
         ...item.files.map((f, i) => h(Text, { key: i, color: THEME.accent }, `  ${f}`)));
     case 'approval':
+      if (item.connect) {
+        return h(Box, { flexDirection: 'column', borderStyle: 'round', borderColor: THEME.warn, paddingX: 1 },
+          h(Text, { color: THEME.warn, bold: true }, `⚠ Account needed  ${item.tool} works with your own ${item.connect} account`),
+          h(Text, null, item.preview),
+          h(Text, { color: THEME.dim }, `Connect it in the web app: Settings, My accounts. This step then runs by itself.`),
+          h(Text, { color: THEME.dim }, `/approve ${item.id} deny      not now`));
+      }
       return h(Box, { flexDirection: 'column', borderStyle: 'round', borderColor: THEME.warn, paddingX: 1 },
         h(Text, { color: THEME.warn, bold: true }, `⚠ Approval needed  tool=${item.tool}${item.risk ? `  risk=${item.risk}` : ''}`),
         h(Text, null, item.preview),

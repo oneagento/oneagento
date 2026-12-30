@@ -486,6 +486,7 @@ export async function runTurn(deps: TurnDeps, given: TurnInput): Promise<TurnOut
             sessionId: session.id, type: 'approval.requested', turnId: turn.id,
             payload: {
               approvalId: outcome.approval.approvalId, callId: call.callId, tool: call.name, preview: outcome.approval.preview, ...(outcome.approval.expiresAt ? { expiresAt: outcome.approval.expiresAt } : {}),
+              ...(outcome.approval.own ? { own: true } : {}), ...(outcome.approval.connect ? { connect: outcome.approval.connect } : {}),
               ...approvalSummary(outcome.approval.approvalId, call, callView.permitted.get(call.name)?.meta.criticality),
             },
           });

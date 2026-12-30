@@ -34,6 +34,7 @@ tags:
   - name: A2a
   - name: A2a-oauth
   - name: Admin
+  - name: Connections
   - name: Health
   - name: Heartbeat
   - name: Housekeeping
@@ -1720,7 +1721,7 @@ paths:
     get:
       operationId: getApprovals
       summary: Tool calls waiting for your approval
-      description: Requires `approvals:resolve`.
+      description: Requires `approvals:resolve` or `connections:own`.
       tags:
         - Sessions
       x-required-scope: approvals:resolve
@@ -1760,7 +1761,7 @@ paths:
     post:
       operationId: postApprovalsByApprovalId
       summary: Approve or deny a tool call
-      description: Requires `approvals:resolve`.
+      description: Requires `approvals:resolve` or `connections:own`.
       tags:
         - Sessions
       x-required-scope: approvals:resolve
@@ -2695,6 +2696,245 @@ paths:
         "503":
           $ref: "#/components/responses/Problem"
           description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
+  /api/v2/connections:
+    get:
+      operationId: getConnections
+      summary: Services you can connect your own account to
+      description: Requires `connections:own`.
+      tags:
+        - Connections
+      x-required-scope: connections:own
+      responses:
+        "200":
+          description: Services you can connect your own account to
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  connections:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        service:
+                          type: string
+                        title:
+                          type: string
+                        connected:
+                          type: boolean
+                        connectedAt:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - service
+                        - title
+                        - connected
+                required:
+                  - connections
+        "401":
+          $ref: "#/components/responses/Problem"
+          description: Not signed in.
+        "403":
+          $ref: "#/components/responses/Problem"
+          description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
+  /api/v2/connections/{service}:
+    delete:
+      operationId: deleteConnectionsByService
+      summary: Disconnect your account
+      description: |-
+        Deletes the key here, and asks the other service to end it where it offers that.
+
+        Requires `connections:own`.
+      tags:
+        - Connections
+      x-required-scope: connections:own
+      parameters:
+        - name: service
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Disconnect your account
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  disconnected:
+                    type: string
+                required:
+                  - disconnected
+        "401":
+          $ref: "#/components/responses/Problem"
+          description: Not signed in.
+        "403":
+          $ref: "#/components/responses/Problem"
+          description: Signed in, but without the scope this needs.
+        "404":
+          $ref: "#/components/responses/Problem"
+          description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
+    post:
+      operationId: postConnectionsByService
+      summary: Begin to connect your account
+      description: |-
+        Answers with the address to send the browser to. `challenge` is the SHA-256, in base64url, of a secret the page keeps. Afterwards the browser is sent to `returnTo` (its origin must be in `auth.login.return_to`) with `#agento_connect=<code>`, or `#agento_connect_error=cancelled|failed`.
+
+        Requires `connections:own`.
+      tags:
+        - Connections
+      x-required-scope: connections:own
+      parameters:
+        - name: service
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+          description: Retrying with the same key (and body) within 24 hours returns the first answer instead of doing it again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                returnTo:
+                  type: string
+                  maxLength: 2000
+                challenge:
+                  type: string
+                  maxLength: 100
+                approvalId:
+                  description: The waiting call this is for. It runs when the account is connected.
+                  type: string
+                  maxLength: 100
+              required:
+                - returnTo
+                - challenge
+      responses:
+        "200":
+          description: Begin to connect your account
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                required:
+                  - url
+        "400":
+          $ref: "#/components/responses/Problem"
+          description: The request body or query is not valid.
+        "401":
+          $ref: "#/components/responses/Problem"
+          description: Not signed in.
+        "403":
+          $ref: "#/components/responses/Problem"
+          description: Signed in, but without the scope this needs.
+        "404":
+          $ref: "#/components/responses/Problem"
+          description: Not found (or not yours).
+        "422":
+          $ref: "#/components/responses/Problem"
+          description: Understood, but cannot be done.
+        "429":
+          $ref: "#/components/responses/Problem"
+          description: Too many requests.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
+  /api/v2/connections/finish:
+    post:
+      operationId: postConnectionsFinish
+      summary: Finish connecting an account
+      description: |-
+        Hand in the code from the address (`#agento_connect=<code>`) and the secret whose hash was the `challenge`, signed in as the person who began. Calls that waited for this account then go on.
+
+        Requires `connections:own`.
+      tags:
+        - Connections
+      x-required-scope: connections:own
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+          description: Retrying with the same key (and body) within 24 hours returns the first answer instead of doing it again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                verifier:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+              required:
+                - code
+                - verifier
+      responses:
+        "200":
+          description: Finish connecting an account
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  service:
+                    type: string
+                  title:
+                    type: string
+                  continued:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: How many waiting calls went on because of it.
+                required:
+                  - service
+                  - title
+                  - continued
+        "400":
+          $ref: "#/components/responses/Problem"
+          description: The request body or query is not valid.
+        "401":
+          $ref: "#/components/responses/Problem"
+          description: Not signed in.
+        "403":
+          $ref: "#/components/responses/Problem"
+          description: Signed in, but without the scope this needs.
+        "422":
+          $ref: "#/components/responses/Problem"
+          description: Understood, but cannot be done.
+        "429":
+          $ref: "#/components/responses/Problem"
+          description: Too many requests.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/devices:
     get:
       operationId: getDevices
@@ -3490,6 +3730,9 @@ paths:
                             - sse
                         enabled:
                           type: boolean
+                        perUser:
+                          type: boolean
+                          description: "Each person connects an account of their own (`auth.per: user`)."
                         state:
                           type: string
                           enum:
@@ -3537,6 +3780,7 @@ paths:
                         - kind
                         - transport
                         - enabled
+                        - perUser
                         - state
                         - auth
                         - tools
@@ -7941,6 +8185,36 @@ paths:
         "503":
           $ref: "#/components/responses/Problem"
           description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
+  /connect/callback/{service}:
+    get:
+      operationId: getConnectCallbackByService
+      summary: Where the browser returns after connecting an account
+      description: |-
+        Register this address at the login server of the service. Each service has one of its own.
+
+        Public: the browser returns here after a person allowed access to their account; only a live, single-use state is accepted.
+      tags:
+        - Connections
+      security: []
+      parameters:
+        - name: service
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Where the browser returns after connecting an account
+          content:
+            text/html:
+              schema:
+                type: string
+        "404":
+          $ref: "#/components/responses/Problem"
+          description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /health:
     get:
       operationId: getHealth
@@ -8594,6 +8868,20 @@ components:
               minimum: -9007199254740991
               maximum: 9007199254740991
             - type: "null"
+        own:
+          description: The tool acts with an account of yours; nobody else can answer.
+          type: boolean
+        connect:
+          description: You have to connect this account first (POST /api/v2/connections/{service}); that also allows the call.
+          type: object
+          properties:
+            service:
+              type: string
+            title:
+              type: string
+          required:
+            - service
+            - title
       required:
         - approvalId
         - sessionId

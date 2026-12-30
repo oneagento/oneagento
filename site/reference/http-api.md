@@ -98,6 +98,16 @@ All errors are RFC 9457 `application/problem+json` documents with a machine-read
 | `POST /api/v2/network/webrtc/invite` | Make a WebRTC invite: a connection code for another agent's operator to answer (valid 10 minutes) | `network:manage` |
 | `GET /api/v2/network/webrtc/pending` | This agent's WebRTC invites still waiting for an answer code | `network:manage` |
 
+## Connections
+
+| Request | What it does | Scope |
+|---|---|---|
+| `GET /api/v2/connections` | Services you can connect your own account to | `connections:own` |
+| `DELETE /api/v2/connections/{service}` | Disconnect your account | `connections:own` |
+| `POST /api/v2/connections/{service}` | Begin to connect your account | `connections:own` |
+| `POST /api/v2/connections/finish` | Finish connecting an account | `connections:own` |
+| `GET /connect/callback/{service}` | Where the browser returns after connecting an account | none |
+
 ## Health
 
 | Request | What it does | Scope |

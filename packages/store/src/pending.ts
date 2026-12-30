@@ -3,6 +3,15 @@ import type { Selectable } from 'kysely';
 import type { Db } from './driver.ts';
 import type { PendingToolCallsTable } from './schema.ts';
 
+/** The call acts with an account of the person who asked: only they may answer. */
+export interface PendingAccount {
+  service: string;
+  /** Name of the service for people. Set while the account still had to be connected when the call was made. */
+  connect?: string;
+  /** It needs a yes besides the connection, so connecting because of another call does not run it. */
+  asks: boolean;
+}
+
 export interface PendingCall {
   sessionId: string;
   callId: string;
@@ -26,6 +35,7 @@ export interface PendingCall {
   expiresAt?: number;
   /** A `child` call: tokens the sub-agent has spent on this job so far, kept with the call so a restart does not lose them. */
   usage?: Usage;
+  account?: PendingAccount;
 }
 
 const toCall = (r: Selectable<PendingToolCallsTable>): PendingCall => ({
@@ -35,6 +45,7 @@ const toCall = (r: Selectable<PendingToolCallsTable>): PendingCall => ({
   ...(r.preview !== null ? { preview: JSON.parse(r.preview) as unknown } : {}),
   principal: JSON.parse(r.principal) as Principal, trust: r.trust as TrustLevel, status: r.status as PendingCall['status'], createdAt: r.created_at,
   ...(r.expires_at !== null ? { expiresAt: r.expires_at } : {}),
+  ...(r.account !== null ? { account: JSON.parse(r.account) as PendingAccount } : {}),
   ...(r.used_input_tokens || r.used_output_tokens ? { usage: { inputTokens: Number(r.used_input_tokens), outputTokens: Number(r.used_output_tokens) } } : {}),
 });
 
@@ -56,6 +67,7 @@ export class PendingCalls {
         session_id: call.sessionId, call_id: call.callId, turn_id: call.turnId, tool: call.tool, source: call.source ?? null, kind: call.kind, ref: call.ref, suspend: call.suspend ? 1 : 0,
         args: call.args === undefined ? null : JSON.stringify(call.args), preview: call.preview === undefined ? null : JSON.stringify(call.preview),
         principal: JSON.stringify(call.principal), trust: call.trust, status: 'waiting', created_at: this.now(), expires_at: call.expiresAt ?? null, resolved_at: null,
+        ...(call.account ? { account: JSON.stringify(call.account) } : {}),
       })
       .onConflict((oc) => oc.columns(['session_id', 'call_id']).doNothing())
       .execute();

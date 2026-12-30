@@ -101,7 +101,7 @@ The exact shapes are in `docs/asyncapi.yaml` in the repository.
 
 | Event | What it means | Payload |
 |---|---|---|
-| `approval.requested` | A person must decide whether a tool may run. | `approvalId`: string<br>`callId`: string<br>`tool`: string<br>`preview`: any<br>`expiresAt?`: number<br>`shortId?`: string<br>`summary?`: string<br>`argsPreview?`: string<br>`argsHash?`: string<br>`risk?`: low \| mid \| high |
+| `approval.requested` | A person must decide whether a tool may run. | `approvalId`: string<br>`callId`: string<br>`tool`: string<br>`preview`: any<br>`expiresAt?`: number<br>`shortId?`: string<br>`summary?`: string<br>`argsPreview?`: string<br>`argsHash?`: string<br>`risk?`: low \| mid \| high<br>`own?`: boolean<br>`connect?`: { service, title } |
 | `approval.resolved` | The decision about it, or that it expired. | `approvalId`: string<br>`decision`: approve_once \| approve_session \| deny \| expired<br>`by?`: string |
 
 ### compaction

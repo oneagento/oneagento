@@ -67,6 +67,11 @@ describe('rendering engine events (CLI-206, CH-070)', () => {
 });
 
 describe('the slash menu (CLI-204)', () => {
+  it('says which account a step needs, instead of asking for a yes that would not help', () => {
+    const st = run([ev('approval.requested', { approvalId: 'ap_9', callId: 'c', tool: 'list_events', preview: {}, own: true, connect: { service: 'calendar', title: 'Google Calendar' } })]);
+    expect(st.items.at(-1)).toMatchObject({ k: 'approval', id: 'ap_9', connect: 'Google Calendar' });
+  });
+
   it('lists commands by prefix while the input is /word, and approvals for /approve <prefix>', () => {
     expect(menuFor('/mo').map((m) => m.label.split(' ')[0])).toEqual(['/model', '/models']);
     expect(menuFor('/model x')).toEqual([]);

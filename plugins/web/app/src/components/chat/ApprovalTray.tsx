@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { PendingApproval } from "../../types";
 import { apiFetch } from "../../lib/api";
+import { connectAccount } from "../../lib/connections";
 import { Icon } from "../ui/Icon";
 
 type Decision = "accept_once" | "accept_session" | "deny" | "custom";
@@ -57,11 +58,25 @@ export const ApprovalTray: React.FC<ApprovalTrayProps> = ({ apiBaseUrl, adminTok
   const [index, setIndex] = useState(0);
   const [customText, setCustomText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
 
   const i = Math.min(index, approvals.length - 1);
   const approval = approvals[i];
   if (!approval) return null;
   const where = target(approval.args);
+  const { connect } = approval;
+
+  const goConnect = async () => {
+    if (!connect) return;
+    setError(null);
+    setLeaving(true);
+    try {
+      await connectAccount(apiBaseUrl, adminToken, connect.service, { page: "chat", sub: sessionId }, approval.approval_id);
+    } catch (e) {
+      setLeaving(false);
+      setError(e instanceof Error ? e.message : "That did not work.");
+    }
+  };
 
   const resolve = async (decision: Decision) => {
     if (decision === "custom" && !customText.trim()) {
@@ -84,7 +99,7 @@ export const ApprovalTray: React.FC<ApprovalTrayProps> = ({ apiBaseUrl, adminTok
         { method: "POST", body: JSON.stringify({ decision, custom_text: decision === "custom" ? capturedText.trim() : undefined }) });
       if (!r.ok && r.status !== 409) {
         const d = await r.json().catch(() => ({}));
-        onError?.(r.status === 401 || r.status === 403
+        onError?.((r.status === 401 || r.status === 403) && !approval.own
           ? "Approving needs the admin token. Add it in Settings › Connection."
           : d.detail || "Couldn't send your decision.");
       }
@@ -94,18 +109,18 @@ export const ApprovalTray: React.FC<ApprovalTrayProps> = ({ apiBaseUrl, adminTok
   };
 
   return (
-    <section aria-label="Approval needed" className="animate-rise" style={{
+    <section aria-label={connect ? "Account needed" : "Approval needed"} className="animate-rise" style={{
       borderRadius: 16, border: "1px solid rgba(251,191,36,0.38)",
       background: "linear-gradient(180deg, rgba(251,191,36,0.09), rgba(251,191,36,0.03))",
       padding: "12px 14px", display: "flex", flexDirection: "column", gap: 10,
     }}>
       <div style={{ display: "flex", alignItems: "center", gap: "6px 10px", flexWrap: "wrap" }}>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--warning)" }}>
-          <Icon name="shield" size={14} strokeWidth={2.4} /> Approval needed
+          <Icon name="shield" size={14} strokeWidth={2.4} /> {connect ? "Account needed" : "Approval needed"}
         </span>
         <span style={{ fontSize: 13.5, minWidth: 0 }}>
           <span className="mono">{approval.tool_name}</span>
-          {where && <> wants to use <span className="mono" style={{ overflowWrap: "anywhere" }}>{where}</span></>}
+          {connect ? <> needs your {connect.title} account</> : where && <> wants to use <span className="mono" style={{ overflowWrap: "anywhere" }}>{where}</span></>}
         </span>
         <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-muted)" }}>
           {otherChannels > 0 && <span>Also shown on {otherChannels} other {otherChannels === 1 ? "channel" : "channels"}</span>}
@@ -121,7 +136,15 @@ export const ApprovalTray: React.FC<ApprovalTrayProps> = ({ apiBaseUrl, adminTok
 
       <ArgsPreview args={approval.args} />
 
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+      {connect ? (
+        <>
+          <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>You sign in at {connect.title} itself; the agent never sees your password. When you come back, this step runs.</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <button className="btn btn-primary" disabled={leaving} onClick={() => void goConnect()}>Connect {connect.title}</button>
+            <button className="btn btn-ghost" disabled={leaving} onClick={() => resolve("deny")}>Not now</button>
+          </div>
+        </>
+      ) : <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
         <button className="btn btn-primary" onClick={() => resolve("accept_once")}>Allow once</button>
         <button className="btn btn-ghost" onClick={() => resolve("accept_session")}>Allow for this session</button>
         <button className="btn btn-danger" onClick={() => resolve("deny")}>Deny</button>
@@ -133,7 +156,7 @@ export const ApprovalTray: React.FC<ApprovalTrayProps> = ({ apiBaseUrl, adminTok
           />
           {customText.trim() && <button type="submit" className="btn btn-ghost">Send</button>}
         </form>
-      </div>
+      </div>}
       {error && <div role="alert" style={{ fontSize: 12.5, color: "var(--error)" }}>{error}</div>}
     </section>
   );

@@ -56,6 +56,19 @@ export type ToolOutput =
 /** The tool did not do what it was asked: the model reads why, and the call counts as failed. */
 export const failure = (content: string): ToolOutput => ({ status: 'error', content });
 
+/**
+ * The tool acts with an account of the person who asks: their calendar, their orders. So they are the one to
+ * confirm its steps, also when they are a customer from outside, and nobody else can do it for them.
+ */
+export interface ToolAccount {
+  /** Id of the other service, the same for all tools that use the same account. */
+  service: string;
+  /** Its name for people. */
+  title: string;
+  /** False: this person has to connect their account first, and the call waits for that. Left out: there is nothing to connect. */
+  connected?(principal: Principal): Promise<boolean>;
+}
+
 export interface ToolDefinition<S extends z.ZodType = z.ZodType> {
   name: string;
   description: string;
@@ -72,6 +85,7 @@ export interface ToolDefinition<S extends z.ZodType = z.ZodType> {
   execute(args: z.infer<S>, ctx: ToolContext): Promise<ToolOutput> | ToolOutput;
   /** Offered only to agents this returns true for (e.g. only agents that can escalate). */
   when?(spec: AgentSpec, view: ToolWhenView): boolean;
+  account?: ToolAccount;
 }
 
 /** Who asks. With `kind` and `userId`, tools can tell the owner from callers outside. */
@@ -98,6 +112,7 @@ export interface RegisteredTool {
   source: string;
   priority: number;
   when?(spec: AgentSpec, view: ToolWhenView): boolean;
+  account?: ToolAccount;
 }
 
 export function defineTool<S extends z.ZodType>(def: ToolDefinition<S>): ToolDefinition<S> {
@@ -142,6 +157,7 @@ export class ToolRegistry {
       preview: def.preview as RegisteredTool['preview'],
       execute: def.execute as RegisteredTool['execute'],
       ...(def.when ? { when: def.when } : {}),
+      ...(def.account ? { account: def.account } : {}),
       source,
       priority: opts.priority ?? 100,
     });

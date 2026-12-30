@@ -21,7 +21,7 @@ const INGRESS_STATUS: Record<IngressError['code'], [number, string]> = {
   budget_exceeded: [429, 'Too Many Requests'],
   busy: [429, 'Too Many Requests'],
 };
-const APPROVAL_STATUS: Record<ApprovalError['code'], [number, string]> = { not_found: [404, 'Not Found'], forbidden: [403, 'Forbidden'], already_resolved: [409, 'Conflict'] };
+const APPROVAL_STATUS: Record<ApprovalError['code'], [number, string]> = { not_found: [404, 'Not Found'], forbidden: [403, 'Forbidden'], already_resolved: [409, 'Conflict'], not_connected: [409, 'Conflict'] };
 
 /** Turns engine refusals into HTTP answers. */
 export async function translate<T>(run: () => Promise<T>): Promise<T> {
@@ -63,6 +63,7 @@ export async function deleteConversation(services: ServiceContainer, session: Se
 
 export const approvalView = (services: ServiceContainer) => (p: PendingCall) => ({
   approvalId: p.ref, sessionId: p.sessionId, tool: p.tool, preview: shown(services, p.preview ?? null), createdAt: p.createdAt, expiresAt: p.expiresAt ?? null,
+  ...(p.account ? { own: true } : {}), ...(p.account?.connect !== undefined ? { connect: { service: p.account.service, title: p.account.connect } } : {}),
 });
 
 export const sessionRoutes: RouteModule = (router, services) => {
@@ -225,12 +226,12 @@ export const sessionRoutes: RouteModule = (router, services) => {
     },
   });
   router.add({
-    method: 'GET', path: '/api/v2/approvals', scope: 'approvals:resolve', query: z.object({ sessionId: z.string().optional() }), summary: 'Tool calls waiting for your approval',
+    method: 'GET', path: '/api/v2/approvals', scope: 'approvals:resolve', orScope: 'connections:own', query: z.object({ sessionId: z.string().optional() }), summary: 'Tool calls waiting for your approval',
     response: z.object({ approvals: z.array(Approval) }),
     handler: async ({ principal, query }) => ({ approvals: (await services.get(APPROVALS).list(principal, query.sessionId)).map(approvalView(services)) }),
   });
   router.add({
-    method: 'POST', path: '/api/v2/approvals/:approvalId', scope: 'approvals:resolve',
+    method: 'POST', path: '/api/v2/approvals/:approvalId', scope: 'approvals:resolve', orScope: 'connections:own',
     body: z.object({ decision: z.enum(['approve_once', 'approve_session', 'deny']) }), summary: 'Approve or deny a tool call', errors: [404, 409],
     response: z.object({ approvalId: z.string(), decision: z.string() }),
     handler: async ({ principal, params, body, req }) => {

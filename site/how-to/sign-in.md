@@ -194,7 +194,7 @@ auth:
 
 ## Let tools know who it is
 
-A tool server can be told who is asking, or get the user's token: see
+A tool server can be told who is asking, or get the user's token, or people connect their own account there, such as their calendar: see
 [Tell the server who is asking](mcp.md#tell-the-server-who-is-asking).
 
 ## In your page

@@ -181,6 +181,13 @@ execute: async (args, ctx) => {
 
 Send it to that one system only, and never put it into a result or a log.
 
+When the tool acts with something that belongs to the person, say so in its definition. Then that person is asked before a step that needs a yes,
+also a customer whose role has `connections:own`, and nobody else can answer for them:
+
+```js
+account: { service: 'air_tickets', title: 'Air Tickets' },
+```
+
 ## Other things a plugin can add
 
 `ctx.register({ kind }, name, value)` works the same way for every kind of extension. The plugins of OneAgento are the examples to read,

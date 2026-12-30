@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { OAuthClientProvider, OAuthDiscoveryState } from '@modelcontextprotocol/sdk/client/auth.js';
-import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js';
+import type { AuthorizationServerMetadata, OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js';
 import type { CredentialStore } from '@oneagento/store';
 
 /** Credential kind under which MCP OAuth records are kept, one per client id. */
@@ -32,6 +32,8 @@ export interface ProviderOptions {
   /** Your own OAuth client, instead of letting the server register one. */
   ownClient?: { clientId: string; clientSecret?: string };
   scope?: string;
+  /** The login server, when the settings name one: the client secret goes nowhere else. */
+  login?: { address: string; metadata?: AuthorizationServerMetadata };
   /**
    * Interactive sign-in: called with the address to send the user to. Without it, a server
    * that needs a fresh sign-in makes the provider throw `SignInRequired` (and never registers
@@ -153,7 +155,10 @@ export class StoredOAuthProvider implements OAuthClientProvider {
   }
 
   async discoveryState(): Promise<OAuthDiscoveryState | undefined> {
-    return (await this.record())?.discovery;
+    const known = (await this.record())?.discovery;
+    const { login } = this.o;
+    if (!login || known?.authorizationServerUrl === login.address) return known;
+    return { authorizationServerUrl: login.address, ...(login.metadata ? { authorizationServerMetadata: login.metadata } : {}) };
   }
 
   async invalidateCredentials(scope: 'all' | 'client' | 'tokens' | 'verifier' | 'discovery'): Promise<void> {

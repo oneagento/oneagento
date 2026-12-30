@@ -44,6 +44,15 @@ describe('frames', () => {
     expect(frame()).toMatchSnapshot();
   });
 
+  it('a step that needs an account the person has not connected', async () => {
+    const { client, frame, type } = await start();
+    await type('what is in my calendar\r');
+    client.emit('approval.requested', { approvalId: 'ap_78', shortId: 'ap78', callId: 'c1', tool: 'list_events', preview: {}, own: true, connect: { service: 'calendar', title: 'Google Calendar' } } as never);
+    await until(() => frame().includes('Account needed'));
+    expect(frame()).toContain('Settings, My accounts');
+    expect(frame()).not.toContain('/approve ap78 once');
+  });
+
   it('help and the command menu', async () => {
     const { frame, type } = await start();
     await type('/t');

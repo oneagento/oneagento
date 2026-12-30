@@ -371,7 +371,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ apiBaseUrl, adminToken, show
         case "approval_requested":
           if (p.approval_id && p.tool_name) {
             setPendingApprovals(prev => prev.some(a => a.approval_id === p.approval_id) ? prev
-              : [...prev, { approval_id: p.approval_id as string, tool_name: p.tool_name as string, args: (p.args as Record<string, unknown>) || {} }]);
+              : [...prev, { approval_id: p.approval_id as string, tool_name: p.tool_name as string, args: (p.args as Record<string, unknown>) || {}, own: p.own === true, connect: p.connect as PendingApproval["connect"] }]);
           }
           return;
         case "retry":

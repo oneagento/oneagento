@@ -76,7 +76,7 @@ export function toV1(e: EngineEvent, ctx: { userId: string; channelId: string; a
     case 'turn.retry':
       return frame('retry', { error_kind: e.payload.kind, attempt: e.payload.attempt, delay: e.payload.delayMs / 1000, content: e.payload.detail ?? '' });
     case 'approval.requested':
-      return frame('approval_requested', { approval_id: e.payload.approvalId, tool_name: e.payload.tool, args: ctx.approvalArgs ?? e.payload.preview ?? {}, call_id: e.payload.callId });
+      return frame('approval_requested', { approval_id: e.payload.approvalId, tool_name: e.payload.tool, args: ctx.approvalArgs ?? e.payload.preview ?? {}, call_id: e.payload.callId, ...(e.payload.own ? { own: true } : {}), ...(e.payload.connect ? { connect: e.payload.connect } : {}) });
     case 'session.model_changed':
       return frame('model_switched', { model_id: e.payload.modelId });
     case 'presence.changed':

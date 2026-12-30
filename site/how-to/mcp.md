@@ -68,9 +68,10 @@ Let the connection say who is asking. `auth.mode` has a way for each kind of ser
 | wants a token of its own that your page has | [`forward`](#forward-the-token-your-page-has) |
 | knows your agent only, with a token from a login server | `{ mode: oauth_client, token_url: …, client_id: …, client_secret: "${secret:…}" }` |
 | knows your agent only, with a fixed key | none; use `headers` |
+| has accounts of its own, and each person has one there: a calendar, a mailbox | [`oauth` with `per: user`](#people-connect-their-own-account) |
 | has a sign-in of its own in the browser, once for the whole agent | `{ mode: oauth }`, then sign in on the **Tools** page |
 
-With `identity` and `forward` every person has a connection of their own in each conversation, so a server that remembers something about a
+With `identity`, `forward` and `per: user` every person has a connection of their own in each conversation, so a server that remembers something about a
 connection never mixes people up. All of these need `https://`, except on this computer, and none works for `stdio` servers.
 
 People have to be known to the agent first: see [Let people sign in](sign-in.md). Anonymous visitors are told apart, but nobody knows who they are.
@@ -161,10 +162,87 @@ socket.send(JSON.stringify({ type: 'message', text: 'Where is my order?', header
   them access to more than you think.
 - With several agent servers, send all messages of a conversation to the same one (sticky sessions), because the token is in the memory of one.
 
+### People connect their own account
+
+"Save the flight to my calendar": the agent needs the calendar of the person who asks, not yours. Each person signs in at the calendar
+themselves, once, and the agent acts with their key for them only.
+
+```yaml [agento.yaml]
+server:
+  public_url: "https://agent.example.com"
+  cors_allow_origins: ["https://shop.example.com"]
+auth:
+  providers:
+    google:
+      kind: oidc
+      issuer: "https://accounts.google.com"
+      client_id: "1234-abc.apps.googleusercontent.com"
+      client_secret: "${secret:GOOGLE_CLIENT_SECRET}"
+  login:
+    return_to: ["https://shop.example.com"]
+  authenticators:
+    - { type: operator_token, role: operator }
+    - { type: login, role: member, who: anyone }
+  roles:
+    member: { scopes: ["chat:send", "sessions:own", "connections:own"], agent: helpdesk }
+agents:
+  catalog:
+    - id: helpdesk
+      trust: { untrusted_tools: { names: [list_events, add_event], max_criticality: mid } }
+mcp:
+  clients:
+    - id: calendar
+      title: Google Calendar
+      transport: http
+      url: "https://calendar-mcp.example.com/mcp"
+      trust: reviewed
+      auth: { mode: oauth, per: user, provider: google, scope: "https://www.googleapis.com/auth/calendar.events" }
+```
+
+1. **Give the role the right `connections:own`.** The operator has it.
+2. **Register the return address** `https://agent.example.com/connect/callback/calendar` at the provider: the last part is the `id` of the server.
+3. **Connect your own account first,** in the web app under **Settings → My accounts**. The agent reads the list of tools with it and
+   keeps the list. It never uses your account for anybody else.
+
+Now somebody asks for their calendar. The step waits, and the web app shows **Connect Google Calendar**. They sign in at Google, come back to the
+conversation, and the step runs by itself. The agent never sees their password. They can also say "Not now", and disconnect later in **My accounts**.
+
+- **`provider`** names a login server of `auth.providers`, and its id and secret are used. Leave it out when the server has a login of its own: the
+  agent finds it, and registers there by itself if the server allows that. If not, give `client_id` and `client_secret`.
+- **Signing in to the agent is something else.** Somebody who signed in with Google still allows the calendar once, separately.
+- **Only that person confirms steps with their account.** Neither you nor another user can say yes for them, or see the question.
+- Reminders and other scheduled work may use an account that is connected. If it is not, nobody is asked, and the agent says so.
+- In Telegram and Discord there is no button: people connect in the web app, signed in as the same user.
+- Keys are stored encrypted, renewed by themselves, and deleted when the person or the server is removed. Where the login server
+  offers it, they are ended there too.
+
+**A button on your own website,** with `@oneagento/client`:
+
+```ts
+import { createAgentoConnections } from '@oneagento/client';
+
+const connections = createAgentoConnections({
+  baseUrl: 'https://agent.example.com',
+  fetch: async (address, init) => fetch(address, { ...init, headers: { ...init?.headers, authorization: `Bearer ${await login.token()}` } }),
+});
+
+// When the page loads, after login.finish():
+const { result } = await connections.finish(); // connected, cancelled, failed or none
+
+// A waiting step (the event `approval.requested`, or GET /api/v2/approvals) has `connect: { service, title }`:
+button.textContent = `Connect ${step.connect.title}`;
+button.onclick = () => connections.connect(step.connect.service, step.approvalId);
+```
+
+`connections.list()` and `connections.disconnect(service)` are for a settings page.
+
 ### What customers may do
 
-A person who signed in from outside gets only reading tools of low risk. Name the others for the agent they talk to, and let them run without a
-question only if the server checks that the order belongs to `sub`:
+A person who signed in from outside gets only reading tools of low risk. Name the others for the agent they talk to. When such a tool works with
+their own account (`identity`, `forward` or `per: user`) and their role has `connections:own`, they are asked themselves before a step that changes
+something. Without that right the step needs you.
+
+Let it run without a question only if the server checks that the order belongs to `sub`:
 
 ```yaml [agento.yaml]
 agents:

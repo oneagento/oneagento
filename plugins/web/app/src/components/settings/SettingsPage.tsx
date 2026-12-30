@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { createApiClient, ApiError } from "../../lib/apiClient";
 import { ConnectionPanel } from "./ConnectionPanel";
 import type { ConnectionPanelProps } from "./ConnectionPanel";
+import { AccountsPanel } from "./AccountsPanel";
 import { EnvironmentPanel } from "./EnvironmentPanel";
 import { AgentPanel } from "./AgentPanel";
 import { ModelsPanel } from "./ModelsPanel";
@@ -15,11 +16,12 @@ import { PageHeader } from "../ui/primitives";
 import { Spinner } from "../ui/Icon";
 
 export type SettingsSection =
-  | "connection" | "agent" | "models" | "memory" | "summarizer"
+  | "connection" | "accounts" | "agent" | "models" | "memory" | "summarizer"
   | "skills" | "notifications" | "environment" | "raw";
 
 const SECTIONS: { id: SettingsSection; label: string; hint: string }[] = [
   { id: "connection", label: "Connection", hint: "sign in, sign out" },
+  { id: "accounts", label: "My accounts", hint: "calendar, mail and others" },
   { id: "agent", label: "Agent", hint: "name, prompt, limits" },
   { id: "models", label: "Models", hint: "registry and roles" },
   { id: "memory", label: "Memory", hint: "backend, auto-feed" },
@@ -109,6 +111,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <ConnectionPanel key={connection.linkCode} {...connection} />
               </div>
             )}
+            {section === "accounts" && <AccountsPanel {...props} />}
             {section === "agent" && <div><AgentPanel {...props} /></div>}
             {section === "models" && <ModelsPanel {...props} />}
             {section === "memory" && <div><MemoryPanel {...props} /></div>}

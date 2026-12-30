@@ -39,6 +39,8 @@ interface Principal {
   memory authorise themselves (fixes V02/V04).
 - **Tool servers (MCP) see the person too,** when `auth.mode` is `identity` (a token signed by the agent) or `forward` (a token
   the page sends with the message, kept in memory only); each person and conversation has a connection of its own (ADR 0047).
+- **People connect their own accounts** (`oauth` with `per: user`): the key lands only with the person who began, is encrypted per person and
+  service, and is used for calls of that person only. Steps with somebody's own account are confirmed by that person alone (ADR 0048).
 
 ## 2. Scopes
 

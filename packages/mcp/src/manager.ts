@@ -2,22 +2,25 @@ import { z } from 'zod';
 import { auth } from '@modelcontextprotocol/sdk/client/auth.js';
 import type { ConfigService, SecretResolver } from '@oneagento/config';
 import { hostListed, secretNamesIn } from '@oneagento/config';
-import type { Clock, ContentPart, EventPayload } from '@oneagento/contracts';
+import type { Clock, ContentPart, EventPayload, Principal } from '@oneagento/contracts';
 import type { CredentialStore, MediaStore } from '@oneagento/store';
 import { defineTool } from '@oneagento/engine';
-import type { RegisteredTool, ToolContext, ToolDefinition, ToolRegistry } from '@oneagento/engine';
+import type { RegisteredTool, ToolAccount, ToolContext, ToolDefinition, ToolRegistry } from '@oneagento/engine';
 import { Supervisor, describeError } from '@oneagento/kernel';
 import type { Diagnostics, Logger } from '@oneagento/kernel';
 import { classify, toOutcome } from './classify.ts';
 import type { McpContent } from './classify.ts';
 import { addressParam, findPack } from './policy-packs.ts';
 import type { PolicyPack } from './policy-packs.ts';
+import { perUser, titleOf } from './config.ts';
 import type { McpAuth, McpClientConfig } from './config.ts';
+import { extraParams, loginAddress } from './accounts.ts';
+import type { AccountDeps, PersonAccounts, ProviderSettings } from './accounts.ts';
 import { NeedsPerson, agentProof, isPersonal, personProof, provingFetch, without } from './proof.ts';
-import type { ProofDeps } from './proof.ts';
+import type { Proof, ProofDeps } from './proof.ts';
 import { PersonalConnections } from './personal.ts';
 import { keepFiles } from './files.ts';
-import { McpConnection, connectionHash, flattenError, refusedWith, resolveCwd } from './connection.ts';
+import { McpConnection, connectionHash, flattenError, refusedWith, resolveCwd, within } from './connection.ts';
 import { OAUTH_KIND, OAuthFlows, StoredOAuthProvider } from './oauth.ts';
 import type { OAuthFlow, OAuthRecord } from './oauth.ts';
 import type { RemoteTool, ResolvedClient, ServerOffers } from './connection.ts';
@@ -29,6 +32,7 @@ export interface McpClientStatus {
   enabled: boolean;
   state: 'connected' | 'connecting' | 'failed' | 'disabled' | 'sign_in_required';
   auth: McpAuth['mode'];
+  perUser: boolean;
   tools: string[];
   /** Tools the server offers that were not added because another source has that name. */
   collisions: string[];
@@ -62,6 +66,8 @@ export interface McpManagerDeps {
   supervisor?: { baseDelayMs?: number; maxDelayMs?: number; jitter?: number };
   /** For servers that are told who is calling (`auth.mode` identity, forward, oauth_client). */
   proof?: ProofDeps;
+  /** People's own accounts, for servers with `auth.per: user`. */
+  accounts?(): PersonAccounts | undefined;
   /** Tests make personal connections few and short. */
   personal?: { idleMs?: number; max?: number };
   /** Browser sign-in for servers with `auth.mode: oauth`. */
@@ -80,13 +86,23 @@ export interface McpOAuthDeps {
   notify?<T extends SignInEvent>(sessionId: string, type: T, payload: EventPayload<T>): void;
 }
 
+/** Where the list of tools of a server with `auth.per: user` comes from. */
+const TOOLS_KIND = 'mcp_tools';
+interface KnownTools {
+  url?: string;
+  /** Whose account reads it: somebody who may change the MCP settings. Never used for calls. */
+  by: string;
+  tools?: RemoteTool[];
+  offers?: ServerOffers;
+}
+
 const sourceOf = (c: McpClientConfig): string => `${c.kind}:${c.id}`;
 
 interface Live {
   connection: McpConnection;
   config: McpClientConfig;
   /** Opens a connection for one person, for servers that want one. */
-  forPerson?(ctx: ToolContext): { key: string; hidden?: string; open(): McpConnection };
+  forPerson?(ctx: ToolContext): Promise<{ key: string; hidden?(): string | undefined; open(): McpConnection }>;
   tools: string[];
   collisions: string[];
   signInRequired: boolean;
@@ -135,7 +151,12 @@ export class McpClientManager {
     const listToken = config.auth.mode === 'forward' ? one(config.auth.list_token) : undefined;
     const clientSecret = config.auth.mode === 'oauth_client' ? one(config.auth.client_secret) : undefined;
     let ownClient: ResolvedClient['ownClient'];
-    if (config.auth.mode === 'oauth' && config.auth.client_id) {
+    const provider = config.auth.mode === 'oauth' ? this.providerOf(config) : undefined;
+    if (provider) {
+      const secret = provider.client_secret ? this.deps.secrets.interpolate(provider.client_secret) : undefined;
+      missing.push(...(secret?.missing ?? []));
+      ownClient = { clientId: provider.client_id, ...(secret?.value ? { clientSecret: secret.value } : {}) };
+    } else if (config.auth.mode === 'oauth' && config.auth.client_id) {
       const secret = config.auth.client_secret ? this.deps.secrets.interpolate(config.auth.client_secret) : undefined;
       missing.push(...(secret?.missing ?? []));
       ownClient = { clientId: config.auth.client_id, ...(secret?.value ? { clientSecret: secret.value } : {}) };
@@ -143,15 +164,42 @@ export class McpClientManager {
     return { config, env: resolveMap(config.env), headers: resolveMap(config.headers), missingSecrets: missing, cwd: resolveCwd(config.cwd, this.deps.baseDir), ownClient, listToken, clientSecret };
   }
 
+  /** The settings of `auth.provider`. */
+  private providerOf(config: McpClientConfig): ProviderSettings | undefined {
+    const all = this.deps.config.get<Record<string, ProviderSettings> | undefined>('auth.providers') ?? {};
+    const { provider } = config.auth;
+    if (!provider) return undefined;
+    if (!Object.hasOwn(all, provider)) throw new Error(`there is no '${provider}' in auth.providers`);
+    return all[provider];
+  }
+
+  /** The client id of a server from the settings, and the login server when the settings fix it. */
+  loginOf(config: McpClientConfig): ReturnType<AccountDeps['own']> {
+    const provider = this.providerOf(config);
+    const { ownClient, missingSecrets } = this.resolve(config);
+    if (ownClient && missingSecrets.length) throw new Error(`secret not set: ${missingSecrets.join(', ')}`);
+    const how = provider?.client_auth === 'basic' || provider?.client_auth === 'post' ? { token_endpoint_auth_method: `client_secret_${provider.client_auth}` } : {};
+    return {
+      ...(ownClient ? { client: { client_id: ownClient.clientId, ...(ownClient.clientSecret ? { client_secret: ownClient.clientSecret } : {}), ...how } } : {}),
+      ...(provider ? { login: loginAddress(provider) } : {}),
+    };
+  }
+
   /** The OAuth provider for a server; interactive when `onAuthorize` is given. */
   private async provider(resolved: ResolvedClient, interactive?: { redirectUrl: string; onAuthorize(url: URL): void }): Promise<StoredOAuthProvider | undefined> {
     const store = this.deps.oauth?.store();
-    if (resolved.config.auth.mode !== 'oauth' || !store || !this.deps.oauth) return undefined;
+    if (resolved.config.auth.mode !== 'oauth' || perUser(resolved.config) || !store || !this.deps.oauth) return undefined;
+    const fixed = this.providerOf(resolved.config);
+    const login = fixed && loginAddress(fixed);
     const recorded = interactive ? undefined : (await store.get<OAuthRecord>(OAUTH_KIND, resolved.config.id))?.redirectUrl;
     return new StoredOAuthProvider({
       client: resolved.config.id, store, ownClient: resolved.ownClient, scope: resolved.config.auth.scope, now: () => this.deps.clock.now(),
       redirectUrl: interactive?.redirectUrl ?? recorded ?? this.deps.oauth.defaultRedirectUrl(),
-      onAuthorize: interactive?.onAuthorize,
+      onAuthorize: interactive && ((url) => {
+        for (const [k, v] of Object.entries(extraParams(resolved.config, login?.address ?? ''))) url.searchParams.set(k, v);
+        interactive.onAuthorize(url);
+      }),
+      ...(login ? { login } : {}),
     });
   }
 
@@ -202,14 +250,25 @@ export class McpClientManager {
         desired.push({ service: current.connection, configHash: hash });
         continue;
       }
-      const proof = this.deps.proof ? agentProof(config, resolved.listToken, this.deps.proof) : undefined;
+      const known = perUser(config) ? await this.knownTools(config) : undefined;
+      const proof = perUser(config) ? this.listProof(config, known?.by) : this.deps.proof ? agentProof(config, resolved.listToken, this.deps.proof) : undefined;
       const entry: Live = { config, forPerson: this.forPerson(resolved, envMode, connectTimeoutMs), tools: [], collisions: [], signInRequired: false, connection: undefined as unknown as McpConnection };
       const connection = new McpConnection({
         resolved, envMode, connectTimeoutMs, logger: this.deps.logger,
         authProvider: await this.provider(resolved),
         ...(proof ? { fetch: provingFetch(config.url as string, proof) } : {}),
-        onSignInRequired: () => {
+        ...(perUser(config) ? { waitsForPerson: true } : {}),
+        onSignInRequired: async () => {
           entry.signInRequired = true;
+          if (perUser(config)) {
+            // People use it with their own accounts; only the list cannot be read anew.
+            const kept = await this.knownTools(config);
+            if (kept?.tools) return this.addTools(entry, kept.tools, kept.offers);
+            this.deps.diagnostics.for(`mcp:${config.id}:sign-in`).degraded(`the tools of '${config.id}' are not known yet`, {
+              fix: { kind: 'auth', path: `mcp.clients[${config.id}]`, hint: 'connect your own account once in the web app, under Settings → My accounts: the list of tools is read with it' },
+            });
+            return;
+          }
           this.deps.diagnostics.for(`mcp:${config.id}:sign-in`).degraded(`MCP server '${config.id}' needs you to sign in`, {
             fix: { kind: 'auth', path: `mcp.clients[${config.id}]`, hint: `sign in from the Tools page, or POST /api/v2/mcp/clients/${config.id}/sign-in` },
           });
@@ -218,6 +277,7 @@ export class McpClientManager {
           entry.signInRequired = false;
           this.deps.diagnostics.clear(`mcp:${config.id}:sign-in`);
           this.addTools(entry, tools, offers);
+          if (known) void this.deps.oauth?.store()?.put(TOOLS_KIND, config.id, { url: config.url, by: known.by, tools, offers } satisfies KnownTools).catch((err: unknown) => this.deps.logger.warn('the list of tools could not be kept', { client: config.id, error: describeError(err) }));
         },
         onDown: () => this.removeTools(entry),
         onLost: (err) => this.supervisor.reportFailure(connection.name, err),
@@ -246,9 +306,9 @@ export class McpClientManager {
   private forPerson(resolved: ResolvedClient, envMode: 'scoped' | 'inherit', connectTimeoutMs: number): Live['forPerson'] {
     const { config } = resolved;
     if (!isPersonal(config)) return undefined;
-    return (ctx) => {
+    return async (ctx) => {
       if (!this.deps.proof) throw new Error(`auth.mode '${config.auth.mode}' is not available here`);
-      const proof = personProof(config, ctx, this.deps.proof);
+      const proof = await personProof(config, ctx, this.deps.proof);
       return {
         key: proof.key, ...(proof.hidden ? { hidden: proof.hidden } : {}),
         open: () => new McpConnection({
@@ -259,22 +319,58 @@ export class McpClientManager {
     };
   }
 
+  private async knownTools(config: McpClientConfig): Promise<KnownTools | undefined> {
+    const known = await this.deps.oauth?.store()?.get<KnownTools>(TOOLS_KIND, config.id);
+    return known && (known.url === undefined || known.url === config.url) ? known : undefined;
+  }
+
+  /** Reads the list of tools with the account of the person who set the server up. Some servers show it to anybody. */
+  private listProof(config: McpClientConfig, by: string | undefined): Proof {
+    let last: string | undefined;
+    return {
+      key: 'list', renewable: by !== undefined,
+      headers: async (renew) => {
+        const token = by === undefined ? undefined : await this.deps.accounts?.()?.token(config.id, by, renew ? { refused: last } : undefined);
+        last = token;
+        return { ...(token && { authorization: `Bearer ${token}` }) };
+      },
+    };
+  }
+
+  /** Somebody who may change the settings connected their account: from now on the list of tools can be read with it. */
+  async learnTools(id: string, userId: string): Promise<void> {
+    const config = this.clients().find((c) => c.id === id);
+    const store = this.deps.oauth?.store();
+    if (!config || !perUser(config) || !store || this.live.get(id)?.connection.connected) return;
+    const known = await this.knownTools(config);
+    await store.put(TOOLS_KIND, id, { ...known, url: config.url, by: userId } satisfies KnownTools);
+    await this.reconnect(id);
+  }
+
   /** Runs a call on the connection it belongs on: the one of the person who asks, where the server wants to know them. */
   private async on<T>(entry: Live, ctx: ToolContext, run: (c: McpConnection) => Promise<T>): Promise<T> {
     const { config } = entry;
     if (!isPersonal(config)) return run(entry.connection);
-    const person = entry.forPerson?.(ctx);
+    const person = await entry.forPerson?.(ctx);
     if (!person) throw new Error('not connected');
     try {
-      return without(await this.personal.use(config.id, person.key, person.open, run), person.hidden);
+      return without(await this.personal.use(config.id, person.key, person.open, run), person.hidden?.());
     } catch (err) {
+      const needs = within(err, NeedsPerson);
+      if (needs) throw needs;
+      if (refusedWith(err) === 401 && perUser(config)) {
+        // Renewed just now, and still not wanted: the person has to allow it again.
+        await this.deps.accounts?.()?.disconnect(config.id, ctx.principal.userId);
+        throw new NeedsPerson(`${titleOf(config)} did not accept the account of the person who asks. Call the tool again, so that they are asked to connect it anew.`);
+      }
       if (refusedWith(err) === 401 && config.auth.mode === 'forward') {
         throw new NeedsPerson(`'${config.id}' did not accept the sign-in of the person who asks; it has probably ended. Ask them to sign in again on the page and to repeat the message.`);
       }
-      if (!person.hidden) throw err;
+      const hidden = person.hidden?.();
+      if (!hidden) throw err;
       // Without the cause: a server may repeat the person's token in its error, and causes are written to the log.
       // eslint-disable-next-line preserve-caught-error
-      throw new Error(without(describeError(err), person.hidden));
+      throw new Error(without(describeError(err), hidden));
     }
   }
 
@@ -290,6 +386,8 @@ export class McpClientManager {
     if (!before || !store || this.deps.config.issues().some((i) => i.severity !== 'info' && (!i.path || i.path.startsWith('mcp')))) return;
     for (const id of before) {
       if (now.has(id)) continue;
+      await store.delete(TOOLS_KIND, id).catch(() => false);
+      void this.deps.accounts?.()?.eraseService(id).catch((err: unknown) => this.deps.logger.warn('accounts of a removed server could not be deleted', { client: id, error: describeError(err) }));
       if (await store.delete(OAUTH_KIND, id).catch(() => false)) this.deps.logger.info('mcp sign-in forgotten with its removed server', { client: id });
     }
   }
@@ -367,6 +465,12 @@ export class McpClientManager {
     return { status, content: [...content, ...parts] };
   }
 
+  /** The person confirms steps taken with their own account themselves. */
+  private account(config: McpClientConfig): ToolAccount {
+    const connected = async (p: Principal) => (await this.deps.accounts?.()?.connected(config.id, p.userId)) ?? false;
+    return { service: config.id, title: titleOf(config), ...(perUser(config) ? { connected } : {}) };
+  }
+
   private pack(config: McpClientConfig): PolicyPack | undefined {
     return findPack(config.policy_pack, this.deps.config.get<Record<string, PolicyPack> | undefined>('mcp.policy_packs'));
   }
@@ -422,6 +526,7 @@ export class McpClientManager {
           input: z.record(z.string(), z.unknown()),
           parameters: t.parameters,
           meta: classify(config, t.remoteName, t.annotations, pack),
+          ...(isPersonal(config) ? { account: this.account(config) } : {}),
           ...(address ? { approvalPolicy: (args: Record<string, unknown>) => (this.siteListed(args[address]) ? 'skip' as const : 'ask' as const) } : {}),
           timeoutMs: config.call_timeout_ms,
           execute: async (args, ctx) => {
@@ -477,8 +582,8 @@ export class McpClientManager {
       const entry = this.live.get(c.id);
       const state = this.supervisor.state(`mcp:${c.id}`);
       return {
-        id: c.id, kind: c.kind, transport: c.transport, enabled: c.enabled, auth: c.auth.mode,
-        state: !c.enabled ? 'disabled' : entry?.connection.connected ? 'connected' : entry?.signInRequired ? 'sign_in_required' : state === 'backoff' ? 'failed' : 'connecting',
+        id: c.id, kind: c.kind, transport: c.transport, enabled: c.enabled, auth: c.auth.mode, perUser: perUser(c),
+        state: !c.enabled ? 'disabled' : entry?.connection.connected || (perUser(c) && entry?.tools.length) ? 'connected' : entry?.signInRequired ? 'sign_in_required' : state === 'backoff' ? 'failed' : 'connecting',
         tools: entry?.tools ?? [], collisions: entry?.collisions ?? [],
         ...(entry?.connection.serverInfo ? { server: entry.connection.serverInfo } : {}),
       };
@@ -512,6 +617,7 @@ export class McpClientManager {
     const config = this.clients().find((c) => c.id === id);
     if (!config) throw new SignInError(`no MCP server named '${id}'`, 'not_found');
     if (config.auth.mode !== 'oauth') throw new SignInError(`the MCP server '${id}' does not use OAuth (set auth.mode: oauth)`, 'invalid');
+    if (perUser(config)) throw new SignInError(`each person connects their own account to '${id}' (Settings → My accounts, or POST /api/v2/connections/${id})`, 'invalid');
     if (!this.deps.oauth?.store()) throw new SignInError('OAuth sign-in needs the database, which this instance does not have', 'unavailable');
     const flow = this.flows.create(id, opts.sessionId);
     void this.runSignIn(flow, config, opts.redirectUrl);

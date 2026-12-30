@@ -536,14 +536,14 @@ class SessionActor {
         let stopped = false;
         if (command.decision === 'deny') {
           // A denial with a note is the person answering instead: the agent should take the note into account.
-          const text = command.note ? `The user did not allow this action and replied: "${command.note}". Adjust your approach accordingly.` : 'The user denied this action.';
+          const text = command.note ? `The user did not allow this action and replied: "${command.note}". Adjust your approach accordingly.` : call.account?.connect !== undefined ? `The person does not want to connect their ${call.account.connect} account now. Do not ask again unless they bring it up.` : 'The user denied this action.';
           outcome = { status: 'error', content: [{ type: 'text', text }] };
         }
-        else if (command.decision === 'expired') outcome = { status: 'error', content: [{ type: 'text', text: 'Nobody answered the approval request in time, so the action was not run.' }] };
+        else if (command.decision === 'expired') outcome = { status: 'error', content: [{ type: 'text', text: call.account?.connect !== undefined ? `The person did not connect their ${call.account.connect} account in time, so the action was not run. They can ask for it again.` : 'Nobody answered the approval request in time, so the action was not run.' }] };
         else {
           if (command.decision === 'approve_session') {
             const source = call.source ?? this.deps.registry.get(call.tool)?.source;
-            if (source) approvals.grantForSession(session.id, call.tool, source);
+            if (source) approvals.grantForSession(session.id, call.tool, source, call.account ? call.principal.userId : undefined);
           }
           // Used up before the tool runs, so a crash while it runs cannot run it a second time.
           await pending.finish(session.id, call.callId, 'resolved');

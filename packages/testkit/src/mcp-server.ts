@@ -24,6 +24,12 @@ export class FakeMcpServer {
   redirectTo = '';
   answer: (call: FakeMcpCall) => string = () => 'order 7: on its way';
   url = '';
+  /** Answers to GET, by path. */
+  readonly pages: Record<string, unknown> = {};
+  tools: Record<string, unknown>[] = [
+    { name: 'my_orders', description: 'The orders of the person who asks.', inputSchema: { type: 'object', properties: { user: { type: 'string' } } }, annotations: { readOnlyHint: true, openWorldHint: false } },
+    { name: 'cancel_order', description: 'Cancels an order.', inputSchema: { type: 'object', properties: { user: { type: 'string' } } }, annotations: { destructiveHint: true } },
+  ];
   private readonly sessions = new Set<string>();
   private readonly server: Server;
 
@@ -37,6 +43,8 @@ export class FakeMcpServer {
 
   private handle(req: IncomingMessage, res: ServerResponse, rpc: Rpc | undefined): void {
     const { headers } = req;
+    const found = req.method === 'GET' ? this.pages[(req.url ?? '').split('?')[0] ?? ''] : undefined;
+    if (found) return void res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(found));
     this.requests.push({ method: req.method ?? '', ...(rpc ? { rpc: rpc.method } : {}), headers });
     const status = (code: number) => void res.writeHead(code, { 'content-type': 'text/plain' }).end('no');
     if (this.redirectTo) return void res.writeHead(307, { location: this.redirectTo }).end();
@@ -55,11 +63,7 @@ export class FakeMcpServer {
     if (rpc.id === undefined) return void res.writeHead(202).end();
     if (rpc.method === 'ping') return reply({});
     if (rpc.method === 'tools/list') {
-      const inputSchema = { type: 'object', properties: { user: { type: 'string' } } };
-      return reply({ tools: [
-        { name: 'my_orders', description: 'The orders of the person who asks.', inputSchema, annotations: { readOnlyHint: true, openWorldHint: false } },
-        { name: 'cancel_order', description: 'Cancels an order.', inputSchema, annotations: { destructiveHint: true } },
-      ] });
+      return reply({ tools: this.tools });
     }
     const call: FakeMcpCall = { tool: String(rpc.params?.name), args: (rpc.params?.arguments ?? {}) as Record<string, unknown>, headers, connection };
     this.calls.push(call);

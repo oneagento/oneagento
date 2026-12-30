@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ToolResult } from '@oneagento/contracts';
+import { ToolResult, hasScope } from '@oneagento/contracts';
 import type { Clock, ContentPart, Principal, ToolCallPart, TrustLevel } from '@oneagento/contracts';
 import { NOOP_TRACER, describeError } from '@oneagento/kernel';
 import type { Tracer } from '@oneagento/kernel';
@@ -18,18 +18,21 @@ export interface ApprovalRequest {
   /** Who the call was made for. */
   principal: Principal;
   trust: TrustLevel;
+  /** Set when only this person may answer, because the tool acts with their account. */
+  account?: { service: string; connect?: string; asks: boolean };
 }
 
 /** Decides whether a call may run now, and records requests for a human to answer. */
 export interface ApprovalGate {
-  isGranted(sessionId: string, tool: string, args: unknown, source: string): Promise<boolean> | boolean;
+  /** `userId`: the yes counts for calls of this person only (tools that act with their account). */
+  isGranted(sessionId: string, tool: string, args: unknown, source: string, userId?: string): Promise<boolean> | boolean;
   request(request: ApprovalRequest): Promise<{ approvalId: string; expiresAt?: number }>;
 }
 
 export interface PipelineOutcome {
   result: ToolResult;
   /** Set when the call is waiting for a human decision. */
-  approval?: { approvalId: string; preview: unknown; expiresAt?: number };
+  approval?: { approvalId: string; preview: unknown; expiresAt?: number; own?: boolean; connect?: { service: string; title: string } };
   /** The tool was permitted but its schema had not been shown to the model yet. */
   autoExposed: boolean;
 }
@@ -99,11 +102,24 @@ export class ToolPipeline {
         return { result: errorResult(`'${call.name}' could not be checked for approval: ${describeError(err)}`), autoExposed };
       }
       if (decision === 'deny') return { result: errorResult(`'${call.name}' is not allowed with these arguments.`), autoExposed };
-      const granted = decision === 'ask' && (await this.deps.approvals.isGranted(ctx.session.id, tool.name, args, tool.source));
-      if (granted) approved = true;
-      if (decision === 'ask' && !granted) {
+      const { account } = tool;
+      // Their own account, their own yes. The question goes to them and to nobody else.
+      const own = account !== undefined && answersFor(ctx);
+      const asks = decision === 'ask' && !(await this.deps.approvals.isGranted(ctx.session.id, tool.name, args, tool.source, own ? ctx.principal.userId : undefined));
+      if (decision === 'ask' && !asks) approved = true;
+      let connect: string | undefined;
+      try {
+        if (account?.connected && !(await account.connected(ctx.principal))) connect = account.title;
+      } catch (err) {
+        return { result: errorResult(`'${call.name}' was not run: ${describeError(err)}`), autoExposed };
+      }
+      if (account && connect !== undefined) {
+        const why = cannotConnect(ctx, own);
+        if (why) return { result: errorResult(`'${call.name}' was not run: it works with the ${account.title} account of the person who asks, which is not connected. ${why}`), autoExposed };
+      }
+      if (asks || connect !== undefined) {
         // Input from an untrusted source must not be able to put approval prompts in front of the owner.
-        if (ctx.trust === 'untrusted') {
+        if (ctx.trust === 'untrusted' && !own) {
           return { result: errorResult(`'${call.name}' needs human approval, which is not available for untrusted input.`), autoExposed };
         }
         // Nobody is asked to approve something other than what the model meant.
@@ -116,10 +132,11 @@ export class ToolPipeline {
         }
         const { approvalId, expiresAt } = await this.deps.approvals.request({
           sessionId: ctx.session.id, turnId: ctx.turnId, callId: call.callId, tool: tool.name, source: tool.source, args, preview, principal: ctx.principal, trust: ctx.trust,
+          ...(account && own ? { account: { service: account.service, asks, ...(connect !== undefined ? { connect } : {}) } } : {}),
         });
         return {
           result: { status: 'pending', content: [], pending: { kind: 'approval', ref: approvalId, suspend: true, ...(expiresAt ? { expiresAt } : {}) } },
-          approval: { approvalId, preview, expiresAt },
+          approval: { approvalId, preview, expiresAt, ...(own ? { own } : {}), ...(account && connect !== undefined ? { connect: { service: account.service, title: account.title } } : {}) },
           autoExposed,
         };
       }
@@ -186,6 +203,23 @@ export class ToolPipeline {
     const checked = ToolResult.safeParse(candidate);
     return checked.success ? checked.data : errorResult(`'${tool.name}' returned a result in an unexpected shape.`);
   }
+}
+
+/** Kinds of callers that are a person who is there. Not visitors: nobody knows who they are. */
+const PEOPLE: ReadonlySet<Principal['kind']> = new Set(['operator', 'local', 'device', 'login', 'jwt', 'channel_user']);
+
+/** Whether the person can be asked about their own account: they are there, are known, and may use accounts of their own. */
+export const mayUseOwnAccounts = (p: Principal): boolean => PEOPLE.has(p.kind) && hasScope(p, 'connections:own');
+// A sub-agent works in a conversation of its own, which the person does not see.
+const answersFor = (ctx: ToolContext): boolean => mayUseOwnAccounts(ctx.principal) && !ctx.session.parentId;
+
+function cannotConnect(ctx: ToolContext, own: boolean): string | undefined {
+  const { kind } = ctx.principal;
+  if (kind === 'system') return 'This work was not started by a person, so nobody can be asked now. They can connect it in a conversation, and then it works here too.';
+  if (kind === 'channel_user') return 'That needs a browser: ask them to connect it in the web app of this agent, under Settings.';
+  if (own) return undefined;
+  if (ctx.session.parentId) return 'It can be connected only from the main conversation: say in your answer that the tool has to be called there.';
+  return PEOPLE.has(kind) ? 'This person may not connect accounts here (their role lacks `connections:own`).' : 'Only people who have signed in can connect an account.';
 }
 
 /**

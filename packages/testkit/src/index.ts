@@ -6,3 +6,4 @@ export * from './coordination.ts';
 export * from './fault-model.ts';
 export * from './login-server.ts';
 export * from './mcp-server.ts';
+export * from './calendar.ts';

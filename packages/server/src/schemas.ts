@@ -51,6 +51,8 @@ export const EventEnvelope = z.object({
 
 export const Approval = z.object({
   approvalId: z.string(), sessionId: z.string(), tool: z.string(), preview: z.unknown(), createdAt: z.number().int(), expiresAt: z.number().int().nullable(),
+  own: z.boolean().optional().describe('The tool acts with an account of yours; nobody else can answer.'),
+  connect: z.object({ service: z.string(), title: z.string() }).optional().describe('You have to connect this account first (POST /api/v2/connections/{service}); that also allows the call.'),
 });
 
 export const ConfigIssue = z.object({ severity: z.enum(['error', 'warning', 'info']), path: z.string().optional(), message: z.string(), source: z.string().optional(), line: z.number().int().optional(), column: z.number().int().optional(), fix: z.string().optional().describe('What to do about it, in one line.'), rule: z.string().optional().describe('Set on cross-reference findings.') });

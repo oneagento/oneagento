@@ -4,6 +4,7 @@ export * from './policy-packs.ts';
 export * from './connection.ts';
 export * from './proof.ts';
 export * from './personal.ts';
+export * from './accounts.ts';
 export * from './manager.ts';
 export * from './feature.ts';
 export * from './server.ts';

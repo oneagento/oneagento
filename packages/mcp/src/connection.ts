@@ -80,7 +80,9 @@ export interface ConnectionDeps {
   /** For the calls of one person; the list of tools is known already. */
   personal?: boolean;
   /** The server needs a browser sign-in; the connection waits (no retries) until one is done. */
-  onSignInRequired?(): void;
+  onSignInRequired?(): void | Promise<void>;
+  /** A 401 or 403 means that: the list of tools waits for a person to connect an account. */
+  waitsForPerson?: boolean;
 }
 
 class MissingSecretsError extends Error {
@@ -97,6 +99,12 @@ export const refusedWith = (err: unknown): number | undefined => {
   for (let e = err as { code?: unknown; cause?: unknown } | undefined; e; e = e.cause as typeof e) if (typeof e.code === 'number' && e.code >= 400) return e.code;
   return undefined;
 };
+
+/** The error of this kind inside another, if there is one. */
+export function within<T extends Error>(err: unknown, kind: new (...args: never[]) => T): T | undefined {
+  for (let e = err as { cause?: unknown } | undefined; e; e = e.cause as typeof e) if (e instanceof kind) return e;
+  return undefined;
+}
 
 /** Flattens nested causes into one readable line. */
 export function flattenError(err: unknown): string {
@@ -199,10 +207,10 @@ export class McpConnection implements ManagedService {
       this.closing = true;
       await client.close().catch(() => undefined);
       const provider = this.deps.authProvider;
-      if (provider?.signInRequired && !provider.interactive) {
+      if ((provider?.signInRequired && !provider.interactive) || (this.deps.waitsForPerson && [401, 403].includes(refusedWith(err) ?? 0))) {
         // Retrying cannot help; the connection is opened again once someone signs in.
         this.waitingForSignIn = true;
-        this.deps.onSignInRequired?.();
+        await this.deps.onSignInRequired?.();
         this.deps.logger.info('mcp server needs sign-in', { client: config.id });
         return;
       }

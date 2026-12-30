@@ -62,6 +62,10 @@ const payloads = {
     approvalId: z.string(), callId: z.string(), tool: z.string(), preview: z.unknown(), expiresAt: z.number().optional(),
     shortId: z.string().optional(), summary: z.string().optional(), argsPreview: z.string().optional(), argsHash: z.string().optional(),
     risk: z.enum(['low', 'mid', 'high']).optional(),
+    /** The tool acts with an account of the person who asked, so only they can answer. */
+    own: z.boolean().optional(),
+    /** They have to connect that account first; doing so also allows this call. */
+    connect: z.object({ service: z.string(), title: z.string() }).optional(),
   }),
   'approval.resolved': z.object({ approvalId: z.string(), decision: z.enum(['approve_once', 'approve_session', 'deny', 'expired']), by: z.string().optional() }),
 

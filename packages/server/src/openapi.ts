@@ -172,7 +172,7 @@ export function openApiDocument(routes: readonly RouteDef[], info: OpenApiInfo):
     if (def.session) errors.add(404);
     for (const code of [...errors].sort()) responses[String(code)] = { ...PROBLEM, description: ERROR_TEXT[code] ?? 'Error.' };
 
-    const who = def.public ? `Public: ${def.public}.` : def.scope === 'authenticated' ? 'Any signed-in caller.' : `Requires \`${def.scope}\`${def.session ? ' and the session must be the caller\'s (or `sessions:all`)' : ''}.`;
+    const who = def.public ? `Public: ${def.public}.` : def.scope === 'authenticated' ? 'Any signed-in caller.' : `Requires \`${def.scope}\`${def.orScope ? ` or \`${def.orScope}\`` : ''}${def.session ? ' and the session must be the caller\'s (or `sessions:all`)' : ''}.`;
     const op: Record<string, unknown> = {
       operationId: operationId(def),
       summary: def.summary ?? `${def.method} ${openApiPath(def.path)}`,

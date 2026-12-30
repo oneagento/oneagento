@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { IdentityKeys, Outbound, OutboundAuth } from '@oneagento/auth';
 import type { ToolContext } from '@oneagento/engine';
+import { mayUseOwnAccounts } from '@oneagento/engine';
+import type { PersonAccounts } from './accounts.ts';
+import { perUser, titleOf } from './config.ts';
 import type { McpAuth, McpClientConfig } from './config.ts';
 
 /** What a connection shows a server with every request. */
@@ -12,13 +15,14 @@ export interface Proof {
   /** A new one can help when a request is refused with 401. */
   renewable?: boolean;
   /** Must not come back to the model in an answer of the server. */
-  hidden?: string;
+  hidden?(): string | undefined;
 }
 
 export interface ProofDeps {
   /** Undefined without a database: there is no key to sign with. */
   identity(): IdentityKeys | undefined;
   outbound(): Outbound;
+  accounts?(): PersonAccounts | undefined;
 }
 
 /** Said to the model instead of calling the server; it can act on it. */
@@ -26,7 +30,7 @@ export class NeedsPerson extends Error {}
 
 const PERSONAL = new Set<McpAuth['mode']>(['identity', 'forward']);
 /** Whether each person has a connection of their own to this server. */
-export const isPersonal = (config: Pick<McpClientConfig, 'auth'>): boolean => PERSONAL.has(config.auth.mode);
+export const isPersonal = (config: Pick<McpClientConfig, 'auth'>): boolean => PERSONAL.has(config.auth.mode) || perUser(config);
 
 const inHeader = (header: string, token: string): Record<string, string> => ({ [header]: header === 'authorization' ? `Bearer ${token}` : token });
 const audienceOf = (config: McpClientConfig): string => {
@@ -58,8 +62,9 @@ export function agentProof(config: McpClientConfig, listToken: string | undefine
 }
 
 /** For a call: the person the turn runs for. That is who asked, not who owns the conversation or allowed the call. */
-export function personProof(config: McpClientConfig, ctx: ToolContext, deps: ProofDeps): Proof {
+export async function personProof(config: McpClientConfig, ctx: ToolContext, deps: ProofDeps): Promise<Proof> {
   const { auth } = config;
+  if (auth.mode === 'oauth') return accountProof(config, ctx, deps);
   if (auth.mode === 'identity') {
     const p = ctx.principal;
     const claims = {
@@ -75,7 +80,28 @@ export function personProof(config: McpClientConfig, ctx: ToolContext, deps: Pro
     throw new NeedsPerson(`'${config.id}' works only with the sign-in of the person who asks, and none came with this message. Ask them to sign in on the page and to send the message again. It is not available in sub-agents, in scheduled work, or after this turn has waited for something.`);
   }
   // With the person and the conversation: the same token does not make two of them one.
-  return { key: JSON.stringify([ctx.principal.id, ctx.session.id, createHash('sha256').update(token).digest('hex')]), hidden: token, headers: async () => inHeader(auth.header, token) };
+  return { key: JSON.stringify([ctx.principal.id, ctx.session.id, createHash('sha256').update(token).digest('hex')]), hidden: () => token, headers: async () => inHeader(auth.header, token) };
+}
+
+/** The person's own account, which they connected themselves. Work they scheduled may use it too. */
+async function accountProof(config: McpClientConfig, ctx: ToolContext, deps: ProofDeps): Promise<Proof> {
+  const accounts = deps.accounts?.();
+  if (!accounts) throw new Error('accounts of people need the database, which is not available');
+  const { principal: p } = ctx;
+  if (p.kind !== 'system' && !mayUseOwnAccounts(p)) throw new NeedsPerson(`'${config.id}' works only for people who have signed in and may use accounts of their own.`);
+  const again = `The ${titleOf(config)} account of the person who asks is not connected (any more). Call the tool again, so that they are asked to connect it.`;
+  const id = await accounts.idOf(config.id, p.userId);
+  if (!id) throw new NeedsPerson(again);
+  let last: string | undefined;
+  return {
+    key: JSON.stringify([p.id, ctx.session.id, id]), renewable: true, hidden: () => last,
+    headers: async (renew) => {
+      const token = await accounts.token(config.id, p.userId, renew ? { refused: last } : undefined);
+      if (!token) throw new NeedsPerson(again);
+      last = token;
+      return inHeader('authorization', token);
+    },
+  };
 }
 
 /**
