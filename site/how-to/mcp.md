@@ -57,34 +57,6 @@ mcp:
 Reading tools of a server you marked as reviewed can also be used for other agents, API keys and visitors, who are told the
 answer. If they should not be, set `criticality: mid` for those tools.
 
-## Let your own server know who is asking
-
-A server that keeps things per person, such as orders or bookings, must know whose they are. Do not let the agent pass a
-customer number: a visitor could talk it into another one. Switch on `share_caller` instead:
-
-```yaml [agento.yaml]
-mcp:
-  clients:
-    - { id: orders, transport: http, url: "http://127.0.0.1:4000/mcp", trust: reviewed, share_caller: true }
-```
-
-Each tool call then carries the caller in its `_meta` field. The agent can neither see nor change it:
-
-```json
-{ "oneagento/caller": { "userId": "visitor-…", "kind": "visitor", "sessionId": "ses_…" } }
-```
-
-`userId` stays the same for one browser, or one signed-in user. In a server made with the MCP SDK:
-
-```js
-server.registerTool('my_orders', { description: 'Orders of the person asking.', inputSchema: {} }, (_args, extra) => {
-  const caller = extra._meta?.['oneagento/caller'];
-  return { content: [{ type: 'text', text: JSON.stringify(ordersOf(caller.userId)) }] };
-});
-```
-
-Your server believes whoever calls it, so let only the agent reach it: on the same machine, or with a secret in `headers`.
-
 ## Connect many servers
 
 Every tool's description is sent with each message. With dozens of tools, let the agent load them when it needs them:

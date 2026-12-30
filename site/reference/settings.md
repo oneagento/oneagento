@@ -282,7 +282,6 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `mcp.clients[].enabled` | `true` | at once | Off: the server is kept in the list but not connected. |
 | `mcp.clients[].description` | *empty* | at once | What the server is for. For a worker, the agent sees it with each tool. |
 | `mcp.clients[].trust` | `untrusted` | at once | `untrusted`: tools that are not read-only need approval, and results are shown to the model as outside data. `reviewed`: you vouch for this server. |
-| `mcp.clients[].share_caller` | `false` | at once | Tell the server with each tool call who is asking (user id, kind such as `visitor`, conversation id), in the `_meta` field `oneagento/caller`. The model can neither see nor change it. For your own servers that keep things per person, such as orders. |
 | `mcp.clients[].namespace` | `false` | at once | Put `<id>__` in front of tool names, so two servers can offer tools with the same name. |
 | `mcp.clients[].disabled_tools` | `[]` | at once | Tools of this server that are not offered. |
 | `mcp.clients[].expose_resources` | `true` | at once | When the server has resources: offer `<id>__list_resources` and `<id>__read_resource` (read-only). |

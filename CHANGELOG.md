@@ -8,12 +8,6 @@ versions follow [Semantic Versioning](https://semver.org).
 The first release of OneAgento, the successor of the Python AgentO, rebuilt for Node.js. The command, `agento.yaml` and the
 `.agento` folder keep their names.
 
-### After 1.0.0-rc.4
-
-- **Tools can know who is asking:** `share_caller: true` on an MCP server sends the user, the kind of user and the conversation
-  with each tool call, so your order or booking system can show people only what is theirs. The agent can neither see nor
-  change it. Off by default. See "Add tools with MCP".
-
 ### New in 1.0.0-rc.4
 
 - **Security:** with the `personal` profile and `server.host: 0.0.0.0`, a malicious website in a browser on the computer of the
