@@ -8,6 +8,11 @@ versions follow [Semantic Versioning](https://semver.org).
 The first release of OneAgento, the successor of the Python AgentO, rebuilt for Node.js. The command, `agento.yaml` and the
 `.agento` folder keep their names.
 
+### New since 1.0.0-rc.4
+
+- **Fixed:** with two mistakes in one list of `agento.yaml` (agents, MCP servers, alert targets …), a correct entry next to them could be
+  left out as well, and the message named the wrong one.
+
 ### New in 1.0.0-rc.4
 
 - **Security:** with the `personal` profile and `server.host: 0.0.0.0`, a malicious website in a browser on the computer of the

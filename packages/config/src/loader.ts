@@ -68,28 +68,50 @@ function toConfigPath(data: unknown, zodPath: readonly PropertyKey[]): string {
   return joinPath(segments);
 }
 
-function removeByZodPath(data: Dict, zodPath: readonly PropertyKey[]): boolean {
-  if (zodPath.length === 0) return false;
+function parentOf(data: Dict, zodPath: readonly PropertyKey[]): unknown {
   let parent: unknown = data;
   for (const key of zodPath.slice(0, -1)) parent = Array.isArray(parent) ? parent[Number(key)] : isDict(parent) ? parent[String(key)] : undefined;
-  const last = zodPath.at(-1);
-  if (Array.isArray(parent) && typeof last === 'number') {
-    if (last >= parent.length) return false;
-    parent.splice(last, 1);
-    return true;
+  return parent;
+}
+
+/** What to take out for a wrong value at `zodPath`: the value, or the item around it when the value is missing (a required field). */
+function removable(data: Dict, zodPath: readonly PropertyKey[]): readonly PropertyKey[] | undefined {
+  for (let path = zodPath; path.length > 0; path = path.slice(0, -1)) {
+    const parent = parentOf(data, path);
+    const last = path.at(-1);
+    if (Array.isArray(parent) && typeof last === 'number') return last < parent.length ? path : undefined;
+    if (isDict(parent) && String(last) in parent) return path;
   }
-  if (isDict(parent) && String(last) in parent) {
-    Reflect.deleteProperty(parent, String(last));
-    return true;
+  return undefined;
+}
+
+/** Later list entries first, and what is inside an entry before the entry: so no removal moves what another one names. */
+function removalOrder(a: readonly PropertyKey[], b: readonly PropertyKey[]): number {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const [x, y] = [a[i], b[i]];
+    if (x === y) continue;
+    return typeof x === 'number' && typeof y === 'number' ? y - x : String(x) < String(y) ? -1 : 1;
   }
-  // The value is missing (a required field): drop the enclosing item instead.
-  return removeByZodPath(data, zodPath.slice(0, -1));
+  return b.length - a.length;
+}
+
+function removeAll(data: Dict, targets: readonly (readonly PropertyKey[])[]): void {
+  const seen = new Set<string>();
+  for (const path of [...targets].sort(removalOrder)) {
+    // One entry with two mistakes is still one entry.
+    const key = JSON.stringify(path);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const parent = parentOf(data, path);
+    const last = path.at(-1);
+    if (Array.isArray(parent)) parent.splice(Number(last), 1);
+    else if (isDict(parent)) Reflect.deleteProperty(parent, String(last));
+  }
 }
 
 /** Sets the value at a zod issue path, if its parent exists. */
 function setByZodPath(data: Dict, zodPath: readonly PropertyKey[], value: unknown): boolean {
-  let parent: unknown = data;
-  for (const key of zodPath.slice(0, -1)) parent = Array.isArray(parent) ? parent[Number(key)] : isDict(parent) ? parent[String(key)] : undefined;
+  const parent = parentOf(data, zodPath);
   const last = zodPath.at(-1);
   if (!isDict(parent) || last === undefined) return false;
   parent[String(last)] = value;
@@ -108,6 +130,8 @@ export function validateLenient(registry: SchemaRegistry, input: Dict): { value:
     const result = root.safeParse(data);
     if (result.success) return { value: result.data, issues };
     let progressed = false;
+    // Taken out together after the loop: every issue names places in the data as it was checked.
+    const out: (readonly PropertyKey[])[] = [];
     for (const issue of result.error.issues) {
       const path = toConfigPath(data, issue.path);
       const security = registry.metaFor(path).security;
@@ -135,8 +159,15 @@ export function validateLenient(registry: SchemaRegistry, input: Dict): { value:
             ? `fix what the message names, or set ${path}: false`
             : `correct the value, or remove it to use the default (\`agento config explain ${path}\` shows what it takes)`,
       });
-      if (switchOff ? setByZodPath(data, issue.path, false) : removeByZodPath(data, cut > 0 ? issue.path.slice(0, cut) : issue.path)) progressed = true;
+      if (switchOff) {
+        if (setByZodPath(data, issue.path, false)) progressed = true;
+        continue;
+      }
+      const target = removable(data, cut > 0 ? issue.path.slice(0, cut) : issue.path);
+      if (target) out.push(target);
     }
+    removeAll(data, out);
+    if (out.length) progressed = true;
     if (!progressed) break;
   }
   issues.push({ severity: 'error', message: 'config could not be validated; running on defaults' });
