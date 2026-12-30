@@ -54,6 +54,8 @@ RUN npm ci --omit=dev --no-audit --no-fund --cache /tmp/npm-cache && rm -rf /tmp
 FROM manifests AS web-pages
 COPY plugins/web/package.json plugins/web/
 RUN npm ci -w plugins/web --no-audit --no-fund --cache /tmp/npm-cache
+# The pages use the sign-in helper of the client package.
+COPY packages/client packages/client
 COPY plugins/web plugins/web
 RUN npm run pages -w @oneagento/web
 

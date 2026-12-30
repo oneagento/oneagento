@@ -76,8 +76,8 @@ a person in gives them their role.
 | `{ claims: { groups: [support, sales] } }` | people about whom the provider says this, one of the values for each name. For Microsoft: `{ claims: { tid: ["<tenant id>"] } }` |
 
 `emails` and `domains` count only addresses the provider has checked. A login server of your own that does not say so
-(`email_verified`) needs `trust_email: true`. With `providers: [google]` an entry is for these providers only. A change of `who` works at
-once, also for people who are signed in.
+(`email_verified`) needs `trust_email: true`. With `providers: [google]` an entry is for these providers only. A change of `who`
+counts as soon as the file is read again (restart, or **Settings → Raw config → Reload from disk** in the web app), also for people who are signed in.
 
 **4. Add the button to your page.** For your own website, `@oneagento/client` does the work:
 
