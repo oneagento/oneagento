@@ -2,7 +2,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
 import type { WebSocket } from 'ws';
-import { httpContext } from '@oneagento/auth';
+import { httpContext, isSignInUnavailable } from '@oneagento/auth';
 import type { AuthService } from '@oneagento/auth';
 import { hasScope, newId } from '@oneagento/contracts';
 import type { EngineEvent, Principal, Session } from '@oneagento/contracts';
@@ -194,9 +194,10 @@ export function v1Socket(deps: Deps): UpgradeHandler {
       const context = httpContext(req.headers, deps.http.clientAddress(req), 'ws');
       deps.auth
         .authenticate(context)
-        .catch(() => undefined)
+        .catch((err: unknown) => (isSignInUnavailable(err) ? 'unavailable' as const : undefined))
         .then((principal) => {
           wss.handleUpgrade(req, socket, head, (ws) => {
+            if (principal === 'unavailable') return ws.close(1013, 'sign-in could not be checked; try again');
             // v1 clients expect the socket to open and then close with a reason.
             if (!principal || !hasScope(principal, 'chat:send')) return ws.close(4401, 'Unauthorized');
             if (!channelId || channelId.length > 200) return ws.close(4400, 'bad channel id');

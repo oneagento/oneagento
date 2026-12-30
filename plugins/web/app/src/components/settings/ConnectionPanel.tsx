@@ -18,6 +18,7 @@ const WHO: Record<string, string> = {
   api_key: "Signed in with an API key.",
   visitor: "Signed in as a visitor.",
   jwt: "Signed in through your identity provider.",
+  login: "Signed in with your account.",
 };
 
 export interface ConnectionPanelProps {
@@ -133,6 +134,7 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
           note={<>On the computer of the agent, run <code style={{ whiteSpace: "nowrap" }}>agento pair --admin</code> and enter the code here. Without <code style={{ whiteSpace: "nowrap" }}>--admin</code> the code only allows chatting. This browser then gets access of its own, which you can end at any time.</>}
         >
           {signIn.state === "unreachable" && OWN_SERVER && <div style={{ fontSize: 12, color: "var(--error)" }}>The agent does not answer. Is it running?</div>}
+          {signIn.state === "unsure" && <div style={{ fontSize: 12, color: "var(--warning)" }}>The agent cannot check your sign-in just now. It tries again by itself; there is no need to sign in anew.</div>}
           {signIn.state === "out" && adminToken && <div style={{ fontSize: 12, color: "var(--warning)" }}>The access saved in this browser no longer works.</div>}
           <form style={{ display: "flex", flexDirection: "column", gap: 10 }} onSubmit={e => { e.preventDefault(); void redeem(); }}>
             <label style={small}>

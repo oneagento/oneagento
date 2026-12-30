@@ -97,4 +97,5 @@ auth:
     - { type: jwt, role: member, jwks_url: "https://login.example.com/jwks.json", issuer: "https://login.example.com", audience: my-chatbot }
 ```
 
-Each user then has conversations and a memory of their own.
+Each user then has conversations and a memory of their own. No signed tokens? The agent can ask your user service instead: see
+[Let people sign in with their own account](sign-in.md).

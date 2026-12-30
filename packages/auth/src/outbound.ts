@@ -2,14 +2,14 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { meta, secretRef } from '@oneagento/config';
 import { describeError } from '@oneagento/kernel';
-import { isLoopback, isLoopbackName } from './builtin.ts';
+import { isLoopback, isLoopbackName } from './loopback.ts';
 import type { IdentityKeys } from './identity.ts';
 
-const MODES = ['none', 'signature', 'header', 'oauth_client', 'identity'] as const;
+const MODES = ['none', 'signature', 'header', 'basic', 'oauth_client', 'identity'] as const;
 const NEEDS = {
-  none: [], identity: [], signature: ['secret'], header: ['name', 'value'], oauth_client: ['token_url', 'client_id', 'client_secret'],
+  none: [], identity: [], signature: ['secret'], header: ['name', 'value'], basic: ['client_id', 'client_secret'], oauth_client: ['token_url', 'client_id', 'client_secret'],
 } as const satisfies Record<(typeof MODES)[number], readonly string[]>;
-const HEADER_NAME = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/;
+export const HEADER_NAME = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/;
 /** Set by us or by the connection; a setting must not replace them. */
 const RESERVED_HEADERS = new Set(['host', 'content-type', 'content-length', 'connection', 'transfer-encoding', 'webhook-id', 'webhook-timestamp', 'webhook-signature']);
 
@@ -20,15 +20,15 @@ const RESERVED_HEADERS = new Set(['host', 'content-type', 'content-length', 'con
 export const OutboundAuth = z
   .strictObject({
     mode: z.enum(MODES).meta(meta({
-      description: '`signature`: signs each request (Standard Webhooks). `header`: a fixed key. `oauth_client`: a short-lived token from a login server. `identity`: a token signed with this agent\'s own key, checked with its public key. `none`: only for this computer.',
+      description: '`signature`: signs each request (Standard Webhooks). `header`: a fixed key. `basic`: an id and a secret (HTTP Basic). `oauth_client`: a short-lived token from a login server. `identity`: a token signed with this agent\'s own key, checked with its public key. `none`: only for this computer.',
     })),
     secret: secretRef('signature: the shared secret; make one with `agento auth new-secret`.'),
     previous_secret: secretRef('signature: the secret before, while the receiver changes to the new one. Requests carry both signatures.'),
     name: z.string().regex(HEADER_NAME, 'not a header name').optional().meta(meta({ description: 'header: its name, e.g. X-Api-Key.' })),
     value: secretRef('header: its value.'),
     token_url: z.string().min(1).optional().meta(meta({ description: 'oauth_client: where the login server gives out tokens.' })),
-    client_id: z.string().min(1).optional().meta(meta({ description: 'oauth_client: the id this agent has there.' })),
-    client_secret: secretRef('oauth_client: its secret.'),
+    client_id: z.string().min(1).optional().meta(meta({ description: 'basic, oauth_client: the id this agent has there.' })),
+    client_secret: secretRef('basic, oauth_client: its secret.'),
     client_auth: z.enum(['basic', 'post']).default('basic').meta(meta({ description: 'oauth_client: send id and secret in the Authorization header (`basic`) or in the form (`post`).' })),
     scope: z.string().optional().meta(meta({ description: 'oauth_client: the scope to ask for.' })),
     audience: z.string().optional().meta(meta({ description: 'identity: who the token is for (default: the address called). oauth_client: sent along when the login server wants one.' })),
@@ -73,7 +73,7 @@ export function signatureHeaders(secrets: readonly string[], message: { id: stri
 }
 
 /** Whether an address is this computer. */
-const isHere = (url: URL): boolean => isLoopbackName(url.host) || isLoopback(url.hostname);
+export const isHere = (url: URL): boolean => isLoopbackName(url.host) || isLoopback(url.hostname);
 
 /** What is sent out must not be readable on the way, nor the answer replaced: https, except on this computer. */
 export function checkedAddress(raw: string): URL {
@@ -109,6 +109,12 @@ export interface OutboundDeps {
 }
 
 const MAX_ANSWER_BYTES = 256 * 1024;
+
+/** RFC 6749 §2.3.1: both parts are form-encoded before they are joined. */
+function basic(id: string, secret: string): string {
+  const enc = (s: string) => new URLSearchParams({ s }).toString().slice(2);
+  return `Basic ${Buffer.from(`${enc(id)}:${enc(secret)}`).toString('base64')}`;
+}
 /** A token is renewed this long before it ends. */
 const RENEW_BEFORE_MS = 60_000;
 
@@ -142,6 +148,8 @@ export class Outbound {
         return signatureHeaders([this.secret(auth.secret), ...(auth.previous_secret ? [this.secret(auth.previous_secret)] : [])], { ...message, now: this.deps.now() });
       case 'header':
         return { [(auth.name as string).toLowerCase()]: this.secret(auth.value) };
+      case 'basic':
+        return { authorization: basic(auth.client_id as string, this.secret(auth.client_secret)) };
       case 'oauth_client':
         return { authorization: `Bearer ${await this.clientToken(auth, renew)}` };
       case 'identity': {
@@ -172,10 +180,8 @@ export class Outbound {
       grant_type: 'client_credentials', ...(auth.scope ? { scope: auth.scope } : {}), ...(auth.audience ? { audience: auth.audience } : {}),
       ...(auth.client_auth === 'post' ? { client_id: id, client_secret: secret } : {}),
     });
-    // RFC 6749 §2.3.1: both parts are form-encoded before they are joined.
-    const enc = (s: string) => new URLSearchParams({ s }).toString().slice(2);
-    const basic: Record<string, string> = auth.client_auth === 'post' ? {} : { authorization: `Basic ${Buffer.from(`${enc(id)}:${enc(secret)}`).toString('base64')}` };
-    const answer = await this.send(checkedAddress(this.secret(auth.token_url)), { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json', ...basic }, form.toString(), 10_000);
+    const proof: Record<string, string> = auth.client_auth === 'post' ? {} : { authorization: basic(id, secret) };
+    const answer = await this.send(checkedAddress(this.secret(auth.token_url)), { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json', ...proof }, form.toString(), 10_000);
     const json = parseObject(answer.text);
     if (!answer.ok || typeof json?.access_token !== 'string' || !json.access_token) {
       const why = typeof json?.error === 'string' ? ` (${json.error.slice(0, 100)})` : '';
@@ -185,6 +191,12 @@ export class Outbound {
     const lives = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 300_000;
     // One that lives shorter than the margin is still used for half its life, instead of being asked for each time.
     return { token: json.access_token, until: this.deps.now() + Math.max(lives - RENEW_BEFORE_MS, lives / 2) };
+  }
+
+  /** GETs an address. Without `auth` nothing says who is calling, for addresses where the headers given are proof enough. */
+  async get(req: Pick<OutboundRequest, 'url' | 'headers' | 'timeoutMs'> & { auth?: OutboundAuth; id: string }): Promise<OutboundAnswer> {
+    const url = checkedAddress(req.url);
+    return this.send(url, { ...req.headers, ...(req.auth ? await this.headers(req.auth, { url, id: req.id, body: '' }) : {}) }, undefined, req.timeoutMs);
   }
 
   /** POSTs a body and returns the answer, whatever its status. Throws `OutboundError` when there is none. */
@@ -197,11 +209,11 @@ export class Outbound {
     return answer.status === 401 && req.auth.mode === 'oauth_client' ? once(true) : answer;
   }
 
-  private async send(url: URL, headers: Record<string, string>, body: string, timeoutMs: number): Promise<OutboundAnswer> {
+  private async send(url: URL, headers: Record<string, string>, body: string | undefined, timeoutMs: number): Promise<OutboundAnswer> {
     const signal = AbortSignal.timeout(timeoutMs);
     try {
       // Not followed: a redirect would carry the proof of who we are to another place.
-      const res = await (this.deps.fetch ?? fetch)(url, { method: 'POST', headers, body, signal, redirect: 'manual' });
+      const res = await (this.deps.fetch ?? fetch)(url, { method: body === undefined ? 'GET' : 'POST', headers, body, signal, redirect: 'manual' });
       if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) {
         await res.body?.cancel().catch(() => undefined);
         throw new OutboundError('redirect', `'${url.host}' answered with a redirect, which is not followed; use the final address`);
@@ -215,7 +227,7 @@ export class Outbound {
   }
 }
 
-function parseObject(text: string): Record<string, unknown> | undefined {
+export function parseObject(text: string): Record<string, unknown> | undefined {
   try {
     const v: unknown = JSON.parse(text);
     return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;

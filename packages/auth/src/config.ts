@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isValidTimezone, meta, secretRef } from '@oneagento/config';
 import type { ConfigService, SchemaRegistry } from '@oneagento/config';
+import { AskUrlOptions } from './ask-url.ts';
 
 /**
  * Scope names. A held scope grants itself and anything under it (`config:write` grants
@@ -40,8 +41,12 @@ export const BUILTIN_ROLES: Record<string, RoleConfig> = {
 };
 
 const Entry = z.looseObject({
-  type: z.string().min(1).meta(meta({ description: 'How the caller is recognised: operator_token, local, device_token, api_key, visitor, jwt or channel_allowlist, or a type a plugin adds. Each takes settings of its own.' })),
+  type: z.string().min(1).meta(meta({ description: 'How the caller is recognised: operator_token, local, device_token, api_key, visitor, jwt, ask_url or channel_allowlist, or a type a plugin adds. Each takes settings of its own.' })),
   role: z.string().default('').meta(meta({ description: 'Role a recognised caller gets.' })),
+}).superRefine(({ type, role: _role, ...options }, ctx) => {
+  if (type !== 'ask_url') return;
+  const parsed = AskUrlOptions.safeParse(options);
+  for (const i of parsed.error?.issues ?? []) ctx.addIssue({ code: 'custom', path: i.path, message: i.message });
 });
 export type AuthenticatorEntry = z.infer<typeof Entry>;
 
@@ -51,9 +56,9 @@ export function registerAuthSchema(registry: SchemaRegistry): void {
     z
       .object({
         authenticators: z
-          .array(Entry)
+          .array(Entry.meta(meta({ atomic: true })))
           .default([{ type: 'operator_token', role: 'operator' }, { type: 'device_token', role: 'device', admin_role: 'operator' }])
-          .meta(meta({ description: 'Tried in order; the first that recognises the caller decides who they are.' })),
+          .meta(meta({ description: 'Tried in order; the first that recognises the caller decides who they are. `local` is asked last, and only about callers who send no credential.' })),
         roles: z.record(z.string(), Role).default({}).meta(meta({ description: 'Added to the built-in roles `operator`, `device`, `a2a_agent` and `p2p_peer`.' })),
       })
       .prefault({})

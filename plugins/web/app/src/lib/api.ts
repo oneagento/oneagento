@@ -12,8 +12,15 @@ export function apiFetch(
   if (init?.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  return fetch(`${apiBaseUrl}${path}`, { ...init, headers });
+  return fetch(`${apiBaseUrl}${path}`, { ...init, headers }).then((r) => {
+    // The token may have been taken back, or have ended, while the page was open.
+    if (r.status === 401 && adminToken && path !== "/api/v2/me") window.dispatchEvent(new Event(TOKEN_REFUSED));
+    return r;
+  });
 }
+
+/** Fired on `window` when the agent refuses the token of this browser. */
+export const TOKEN_REFUSED = "agento:token-refused";
 
 // Which kind of credential a token is, by its prefix — the server's auth
 // chain reads WebSocket credentials as "agento.<kind>.<token>".

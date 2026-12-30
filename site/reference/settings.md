@@ -371,8 +371,8 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 
 | Setting | Default | Applies | What it does |
 |---|---|---|---|
-| `auth.authenticators` | `[{"type":"operator_token","role":"operator"},{"type":"device_token","role":"device","admin_role":"operator"}]` | at once | Tried in order; the first that recognises the caller decides who they are. |
-| `auth.authenticators[].type` | *string* | at once | How the caller is recognised: operator_token, local, device_token, api_key, visitor, jwt or channel_allowlist, or a type a plugin adds. Each takes settings of its own. |
+| `auth.authenticators` | `[{"type":"operator_token","role":"operator"},{"type":"device_token","role":"device","admin_role":"operator"}]` | at once | Tried in order; the first that recognises the caller decides who they are. `local` is asked last, and only about callers who send no credential. |
+| `auth.authenticators[].type` | *string* | at once | How the caller is recognised: operator_token, local, device_token, api_key, visitor, jwt, ask_url or channel_allowlist, or a type a plugin adds. Each takes settings of its own. |
 | `auth.authenticators[].role` | *empty* | at once | Role a recognised caller gets. |
 | `auth.roles` | `{}` | at once | Added to the built-in roles `operator`, `device`, `a2a_agent` and `p2p_peer`. |
 | `auth.roles.<name>.scopes` | `[]` | at once | What callers may do: chat:send, sessions:own, sessions:all, sessions:tools, agents:choose, approvals:resolve, notifications:read, scheduler:read, scheduler:write, config:read, config:write, secrets:manage, logs:read, diagnostics:read, network:manage, pairing:manage, auth:manage, knowledge:manage, plugins:manage, or `*` for everything. |
@@ -547,14 +547,14 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 | `notify_router.sinks` | `[]` | at once | More places alerts can go: {name, type, …settings}. `desktop` (a notification on this computer) needs no entry. Type webhook: url, format (json\|text), headers and secret (may use ${secret:NAME}); a secret signs the body (HMAC-SHA256). Type redis comes with the plugin @oneagento/bus-redis. |
 | `notify_router.sinks[].name` | *string* | at once | Name the routes use. |
 | `notify_router.sinks[].type` | *string* | at once | `desktop`, `webhook`, `telegram`, `discord`, or a type a plugin adds. |
-| `notify_router.sinks[].auth.mode` | *choice* | at once | `signature`: signs each request (Standard Webhooks). `header`: a fixed key. `oauth_client`: a short-lived token from a login server. `identity`: a token signed with this agent's own key, checked with its public key. `none`: only for this computer. |
+| `notify_router.sinks[].auth.mode` | *choice* | at once | `signature`: signs each request (Standard Webhooks). `header`: a fixed key. `basic`: an id and a secret (HTTP Basic). `oauth_client`: a short-lived token from a login server. `identity`: a token signed with this agent's own key, checked with its public key. `none`: only for this computer. |
 | `notify_router.sinks[].auth.secret` | *string* | at once | signature: the shared secret; make one with `agento auth new-secret`. |
 | `notify_router.sinks[].auth.previous_secret` | *string* | at once | signature: the secret before, while the receiver changes to the new one. Requests carry both signatures. |
 | `notify_router.sinks[].auth.name` | *string* | at once | header: its name, e.g. X-Api-Key. |
 | `notify_router.sinks[].auth.value` | *string* | at once | header: its value. |
 | `notify_router.sinks[].auth.token_url` | *string* | at once | oauth_client: where the login server gives out tokens. |
-| `notify_router.sinks[].auth.client_id` | *string* | at once | oauth_client: the id this agent has there. |
-| `notify_router.sinks[].auth.client_secret` | *string* | at once | oauth_client: its secret. |
+| `notify_router.sinks[].auth.client_id` | *string* | at once | basic, oauth_client: the id this agent has there. |
+| `notify_router.sinks[].auth.client_secret` | *string* | at once | basic, oauth_client: its secret. |
 | `notify_router.sinks[].auth.client_auth` | `basic` | at once | oauth_client: send id and secret in the Authorization header (`basic`) or in the form (`post`). |
 | `notify_router.sinks[].auth.scope` | *string* | at once | oauth_client: the scope to ask for. |
 | `notify_router.sinks[].auth.audience` | *string* | at once | identity: who the token is for (default: the address called). oauth_client: sent along when the login server wants one. |

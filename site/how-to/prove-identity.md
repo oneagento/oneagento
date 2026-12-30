@@ -1,12 +1,13 @@
 # Prove to other systems that it is your agent
 
 When your agent calls another program, that program needs to know that the call really comes from your agent. Every such address
-in the settings takes the same `auth` block. Today that is the alert `webhook`.
+in the settings takes the same `auth` block. Today that is the alert `webhook` and the [user service](sign-in.md#ask-your-user-service) that knows your users.
 
 | `mode` | What the other side gets | Good for |
 |---|---|---|
 | `signature` | A signature over each message, made with a shared secret | Most receivers: the secret is never sent, and a changed message is noticed |
 | `header` | A fixed key in a header you choose | A receiver that already works with API keys |
+| `basic` | An id and a secret (HTTP Basic): `client_id`, `client_secret` | Login servers and older systems |
 | `oauth_client` | A short-lived token from a login server | Companies with a login server of their own |
 | `identity` | A short-lived token that your agent signs itself | Receivers that should hold no secret at all |
 | `none` | Nothing | Programs on the same computer only |

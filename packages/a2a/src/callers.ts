@@ -24,7 +24,7 @@ export function a2aPrincipal(services: ServiceContainer, client: { id: string; u
  * already signed in (an operator token, for testing). OAuth tokens from `/oauth/token` come
  * first; the client must still be approved when the token is used.
  */
-export async function a2aCaller(services: ServiceContainer, authorization: string | undefined, chainCaller: Principal | undefined): Promise<Principal | undefined> {
+export async function a2aCaller(services: ServiceContainer, authorization: string | undefined, chain: () => Promise<Principal | undefined>): Promise<Principal | undefined> {
   const token = /^bearer /i.test(authorization ?? '') ? (authorization ?? '').slice(7).trim() : '';
   if (token.includes('.') && !token.startsWith('ak_') && services.has(A2A_OAUTH)) {
     const found = await services.get(A2A_OAUTH).clientOf(token);
@@ -37,7 +37,7 @@ export async function a2aCaller(services: ServiceContainer, authorization: strin
       return a2aPrincipal(services, { id: `a2a-key:${key.keyId}`, user: name, name });
     }
   }
-  return chainCaller;
+  return chain();
 }
 
 const isA2aKey = (services: ServiceContainer, key: ApiKey) => key.name.startsWith(TOKEN_PREFIX) && key.role === serverSettings(services.get(CONFIG)).role && key.revokedAt === null;

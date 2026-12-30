@@ -3,7 +3,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
 import type { WebSocket } from 'ws';
 import { z } from 'zod';
-import { httpContext } from '@oneagento/auth';
+import { httpContext, isSignInUnavailable } from '@oneagento/auth';
 import type { AuthContext, AuthService } from '@oneagento/auth';
 import { ContentPartInput, hasScope, newId } from '@oneagento/contracts';
 import type { EngineEvent, Principal, Problem } from '@oneagento/contracts';
@@ -11,7 +11,7 @@ import { APPROVALS, ENGINE, EVENT_BUS, HUB } from '@oneagento/engine';
 import { describeError, registryKind } from '@oneagento/kernel';
 import type { Logger, ServiceContainer } from '@oneagento/kernel';
 import { CONVERSATIONS } from '@oneagento/store';
-import { HttpProblem, notFound } from './http.ts';
+import { HttpProblem, notFound, signInProblem } from './http.ts';
 import type { HttpServer } from './http.ts';
 import { translate } from './routes/sessions.ts';
 import type { LiveConnections } from './live.ts';
@@ -21,7 +21,9 @@ export const WS_PATH = '/api/v2/ws';
 export const WS_PROTOCOL = 'agento.v2';
 
 /** Close codes in the application range. */
-export const WS_CLOSE = { unauthorized: 4401, tooSlow: 4408, goingAway: 1001 } as const;
+export const WS_CLOSE = { unauthorized: 4401, tooSlow: 4408, goingAway: 1001, tryAgainLater: 1013 } as const;
+/** Said when nobody can tell now whether the credential is good. Not 4401: the client should keep it. */
+export const SIGN_IN_UNAVAILABLE = 'sign-in could not be checked; try again';
 
 const id = z.union([z.string().max(100), z.number()]).optional();
 
@@ -219,6 +221,7 @@ class Connection {
       if (!(err instanceof HttpProblem)) this.opts.logger.error('websocket frame failed', { error: describeError(err) });
       this.send({ type: 'error', ...(frameId !== undefined ? { id: frameId } : {}), problem: problem.toJSON() });
       if (problem.status === 401) this.ws.close(WS_CLOSE.unauthorized, 'unauthorized');
+      else if (!this.principal && (problem.status === 503 || problem.status === 429)) this.ws.close(WS_CLOSE.tryAgainLater, SIGN_IN_UNAVAILABLE);
     }
   }
 
@@ -240,7 +243,7 @@ class Connection {
     if (frame.type === 'auth') {
       if (this.principal) throw new HttpProblem(409, 'Conflict', 'this connection is already signed in', { code: 'already_signed_in' });
       const context = httpContext({ ...this.req.headers, authorization: `Bearer ${frame.token}` }, this.opts.http.clientAddress(this.req), 'ws');
-      const principal = await this.opts.auth.authenticate(context);
+      const principal = await this.opts.auth.authenticate(context).catch((err: unknown) => Promise.reject(signInProblem(err)));
       if (!principal) throw new HttpProblem(401, 'Unauthorized', 'that credential was not accepted', { code: 'unauthenticated' });
       return this.signedIn(principal, context);
     }
@@ -393,9 +396,12 @@ export function attachWebSocket(server: Server, opts: WsOptions & { extra?: Upgr
     const context = httpContext(req.headers, opts.http.clientAddress(req), 'ws');
     opts.auth
       .authenticate(context)
-      .catch(() => undefined)
+      .catch((err: unknown) => (isSignInUnavailable(err) ? 'unavailable' as const : undefined))
       .then((principal) => {
-        wss.handleUpgrade(req, socket, head, (ws) => new Connection(ws, req, opts, principal, context));
+        wss.handleUpgrade(req, socket, head, (ws) => {
+          if (principal === 'unavailable') ws.close(WS_CLOSE.tryAgainLater, SIGN_IN_UNAVAILABLE);
+          else new Connection(ws, req, opts, principal, context);
+        });
       })
       .catch(() => socket.destroy());
   };

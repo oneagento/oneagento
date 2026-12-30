@@ -49,7 +49,7 @@ const ERROR_TEXT: Record<number, string> = {
   413: 'Too large.',
   422: 'Understood, but cannot be done.',
   429: 'Too many requests.',
-  503: 'A part of the system this needs is not running.',
+  503: 'A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.',
 };
 
 function jsonSchema(schema: z.ZodType, io: 'input' | 'output'): Record<string, unknown> {
@@ -167,6 +167,7 @@ export function openApiDocument(routes: readonly RouteDef[], info: OpenApiInfo):
     if (def.scope) {
       errors.add(401);
       errors.add(403);
+      errors.add(503);
     }
     if (def.session) errors.add(404);
     for (const code of [...errors].sort()) responses[String(code)] = { ...PROBLEM, description: ERROR_TEXT[code] ?? 'Error.' };

@@ -16,9 +16,9 @@ export const API_VERSION = '2.0';
 export const openApiRoutes: RouteModule = (router, services) => {
   router.add({
     method: 'GET', path: '/api/v2/openapi.json', public: 'describes the API, not any data', summary: 'This API document (OpenAPI 3.1)', hidden: true,
-    handler: ({ caller }) => {
+    handler: async ({ identify }) => {
       // Off: only signed-in callers can read it.
-      if (!caller && services.get(CONFIG).get<boolean>('server.docs_enabled') === false) throw notFound('no such route');
+      if (services.get(CONFIG).get<boolean>('server.docs_enabled') === false && !(await identify())) throw notFound('no such route');
       return openApiDocument(services.get(HTTP_SERVER).routes, { version: API_VERSION, description: API_DESCRIPTION, shared: SHARED_SCHEMAS });
     },
   });

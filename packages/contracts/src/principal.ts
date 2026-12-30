@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { TrustLevel } from './message.ts';
 
 export const PrincipalKind = z.enum([
-  'operator', 'device', 'api_key', 'jwt', 'visitor', 'channel_user', 'peer_agent', 'a2a_client', 'system', 'local',
+  'operator', 'device', 'api_key', 'jwt', 'login', 'visitor', 'channel_user', 'peer_agent', 'a2a_client', 'system', 'local',
 ]);
 export type PrincipalKind = z.infer<typeof PrincipalKind>;
 
@@ -12,7 +12,7 @@ export type MemoryMode = z.infer<typeof MemoryMode>;
 export const minMemoryMode = (...modes: MemoryMode[]): MemoryMode => (modes.includes('none') ? 'none' : modes.includes('read_only') ? 'read_only' : 'private');
 
 /** Kinds that are untrusted unless their role explicitly says otherwise. */
-export const UNTRUSTED_BY_DEFAULT: ReadonlySet<PrincipalKind> = new Set(['visitor', 'api_key', 'jwt', 'peer_agent', 'a2a_client']);
+export const UNTRUSTED_BY_DEFAULT: ReadonlySet<PrincipalKind> = new Set(['visitor', 'api_key', 'jwt', 'login', 'peer_agent', 'a2a_client']);
 
 export const Principal = z.object({
   id: z.string().min(1),

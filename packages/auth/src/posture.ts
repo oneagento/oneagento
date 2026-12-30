@@ -3,7 +3,7 @@ import { meta } from '@oneagento/config';
 import type { ConfigService, SchemaRegistry } from '@oneagento/config';
 import { registryKind } from '@oneagento/kernel';
 import type { Diagnostics, Logger, Registry } from '@oneagento/kernel';
-import { isLoopback, isLoopbackName } from './builtin.ts';
+import { isLoopback, isLoopbackName } from './loopback.ts';
 import { mixedAlgorithms } from './jwt-algorithms.ts';
 import { chainOf, normaliseScopes, rolesOf } from './config.ts';
 
@@ -79,24 +79,25 @@ export function callerRoles(config: ConfigService): string[] {
   return [...out];
 }
 
-/** RFC 8725 checks for each `jwt` authenticator (spec 12 SEC-V24). */
+/** RFC 8725 checks for each `jwt` authenticator (spec 12 SEC-V24), and one user id for one person across all outside sign-ins. */
 function jwtRules(config: ConfigService): PostureFinding[] {
   const findings: PostureFinding[] = [];
   const prefixes = new Map<string, number>();
   chainOf(config).forEach((e, i) => {
-    if (e.type !== 'jwt') return;
+    if (e.type !== 'jwt' && e.type !== 'ask_url') return;
     const where = `auth.authenticators[${i}]`;
+    const prefix = typeof e.user_prefix === 'string' ? e.user_prefix : e.type === 'jwt' ? 'jwt-' : 'ext-';
+    const earlier = prefixes.get(prefix);
+    if (earlier !== undefined) {
+      findings.push({ code: `jwt_shared_user_prefix:${i}`, level: 'error', message: `${where} and auth.authenticators[${earlier}] both name users '${prefix}<subject>', so the same subject at two identity providers would be one user, with one set of conversations`, fix: `give each of them its own user_prefix (for example 'idp-a-')` });
+    } else prefixes.set(prefix, i);
+    if (e.type !== 'jwt') return;
     const algorithms = Array.isArray(e.algorithms) ? e.algorithms.map(String) : [];
     if (mixedAlgorithms(algorithms)) {
       findings.push({ code: `jwt_mixed_algorithms:${i}`, level: 'error', message: `${where} accepts both shared-secret (HS*) and public-key algorithms, so a public key could be used as a shared secret; it accepts no tokens until this is fixed`, fix: `list algorithms of one family in ${where}.algorithms, or remove it to use the default` });
     }
     if (typeof e.issuer !== 'string' || !e.issuer) findings.push({ code: `jwt_no_issuer:${i}`, level: 'warning', message: `${where} does not check who issued a token (no issuer), so a token from any issuer that shares its keys is accepted`, fix: `set ${where}.issuer` });
     if (typeof e.audience !== 'string' || !e.audience) findings.push({ code: `jwt_no_audience:${i}`, level: 'warning', message: `${where} does not check who a token is for (no audience), so tokens the identity provider issued for other applications are accepted`, fix: `set ${where}.audience` });
-    const prefix = typeof e.user_prefix === 'string' ? e.user_prefix : 'jwt-';
-    const earlier = prefixes.get(prefix);
-    if (earlier !== undefined) {
-      findings.push({ code: `jwt_shared_user_prefix:${i}`, level: 'error', message: `${where} and auth.authenticators[${earlier}] both name users '${prefix}<subject>', so the same subject at two identity providers would be one user, with one set of conversations`, fix: `give each jwt authenticator its own user_prefix (for example 'idp-a-')` });
-    } else prefixes.set(prefix, i);
   });
   return findings;
 }

@@ -1,11 +1,13 @@
 import { createPublicKey, timingSafeEqual } from 'node:crypto';
-import { isIP } from 'node:net';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import type { JWTPayload } from 'jose';
-import { bearer } from './types.ts';
+import type { JWTPayload, JWTVerifyGetKey } from 'jose';
+import { SignInUnavailable, bearer, isSignInUnavailable } from './types.ts';
 import type { AuthContext, AuthenticatorFactory } from './types.ts';
 import { verifyVisitorToken } from './visitor.ts';
+import { describeError } from '@oneagento/kernel';
 import { mixedAlgorithms } from './jwt-algorithms.ts';
+import { isLoopback, isLoopbackName } from './loopback.ts';
+import { askUrl } from './ask-url.ts';
 
 function sameSecret(a: string, b: string): boolean {
   const x = Buffer.from(a);
@@ -26,28 +28,6 @@ export const operatorToken: AuthenticatorFactory = (_options, services) => ({
 });
 
 const FORWARDING_HEADERS = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded', 'x-real-ip', 'ngrok-agent-ips', 'x-original-forwarded-for'];
-
-export function isLoopback(host: string | undefined): boolean {
-  if (!host) return false;
-  const h = host.startsWith('::ffff:') ? host.slice(7) : host;
-  if (isIP(h) === 4) return h.startsWith('127.');
-  return h === '::1';
-}
-
-const LOOPBACK_NAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
-
-/** The name in a Host header, lower case and without the port. */
-export function hostName(header: string | undefined): string {
-  if (!header) return '';
-  const h = header.trim().toLowerCase();
-  if (h.startsWith('[')) return h.slice(0, h.indexOf(']') + 1);
-  return h.split(':')[0] ?? '';
-}
-
-/** A Host header that names this computer itself, which no website can have as its own name. */
-export function isLoopbackName(header: string | undefined): boolean {
-  return LOOPBACK_NAMES.has(hostName(header));
-}
 
 /** True when the request came from a page this server served itself: its Origin names the Host it was sent to. */
 function sameOrigin(origin: string, host: string | undefined): boolean {
@@ -169,6 +149,17 @@ const JWT_SHAPE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/;
 const ASYMMETRIC = ['RS256', 'RS384', 'RS512', 'ES256', 'ES384', 'PS256'];
 const jwks = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 
+/** An identity provider that gives no keys says nothing about the token; a key it does not have does. */
+const reachable = (keys: JWTVerifyGetKey, url: string): JWTVerifyGetKey => async (header, token) => {
+  try {
+    return await keys(header, token);
+  } catch (err) {
+    const code = (err as { code?: string }).code;
+    if (code !== undefined && code !== 'ERR_JOSE_GENERIC' && code !== 'ERR_JWKS_TIMEOUT') throw err;
+    throw new SignInUnavailable(`the keys at ${URL.parse(url)?.host ?? 'jwks_url'} could not be read: ${describeError(err)}`);
+  }
+};
+
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 /**
@@ -200,11 +191,12 @@ export const jwt: AuthenticatorFactory = (options, services) => ({
         let set = jwks.get(url);
         // A slow identity provider costs a sign-in at most 5 s.
         if (!set) jwks.set(url, (set = createRemoteJWKSet(new URL(url), { cacheMaxAge: 3_600_000, timeoutDuration: 5000 })));
-        claims = (await jwtVerify(token, set, verifyOptions)).payload;
+        claims = (await jwtVerify(token, reachable(set, url), verifyOptions)).payload;
       } else if (str(options.public_key)) claims = (await jwtVerify(token, createPublicKey(str(options.public_key)), verifyOptions)).payload;
       else if (secret) claims = (await jwtVerify(token, new TextEncoder().encode(secret), verifyOptions)).payload;
       else return undefined;
-    } catch {
+    } catch (err) {
+      if (isSignInUnavailable(err)) throw err;
       return undefined;
     }
 
@@ -233,4 +225,5 @@ export const BUILTIN_AUTHENTICATORS: Record<string, AuthenticatorFactory> = {
   anonymous: visitor, // the Python name
   channel_allowlist: channelAllowlist,
   jwt,
+  ask_url: askUrl,
 };

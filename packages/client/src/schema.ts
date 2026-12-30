@@ -3282,6 +3282,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postV1NetworkAccept: {
@@ -3318,7 +3320,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             /** @description Conflicts with something that exists. */
             409: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -3364,7 +3366,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Error. */
             502: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -3396,7 +3398,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -3433,7 +3435,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -3465,7 +3467,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -3511,7 +3513,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Conflicts with something that exists. */
             409: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -3549,7 +3551,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -3581,7 +3583,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -3622,7 +3624,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -3660,7 +3662,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Error. */
             502: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -3694,7 +3696,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -3734,7 +3736,7 @@ export interface operations {
             409: components["responses"]["Problem"];
             /** @description Too many requests. */
             429: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -3803,7 +3805,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Error. */
             502: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -3847,7 +3849,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Error. */
             502: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
             /** @description Error. */
             504: components["responses"]["Problem"];
@@ -3883,7 +3885,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Error. */
             502: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -3921,7 +3923,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -3964,6 +3966,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     deleteA2aConnectionsByClientId: {
@@ -3996,6 +4000,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postA2aConnectionsByClientIdApprove: {
@@ -4041,6 +4047,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postA2aConnectionsByClientIdReject: {
@@ -4076,6 +4084,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getA2aPeers: {
@@ -4102,6 +4112,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postA2aPeers: {
@@ -4141,6 +4153,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Error. */
             502: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     deleteA2aPeers: {
@@ -4175,6 +4189,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getA2aTokens: {
@@ -4209,6 +4225,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postA2aTokens: {
@@ -4251,6 +4269,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     deleteA2aTokensByKeyId: {
@@ -4283,6 +4303,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getApprovals: {
@@ -4313,6 +4335,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postApprovalsByApprovalId: {
@@ -4358,6 +4382,8 @@ export interface operations {
             404: components["responses"]["Problem"];
             /** @description Conflicts with something that exists. */
             409: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getAuthApiKeys: {
@@ -4384,6 +4410,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postAuthApiKeys: {
@@ -4435,6 +4463,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     deleteAuthApiKeysByKeyId: {
@@ -4461,6 +4491,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postAuthLinkCodes: {
@@ -4492,6 +4524,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postAuthVisitor: {
@@ -4523,7 +4557,7 @@ export interface operations {
             404: components["responses"]["Problem"];
             /** @description Too many requests. */
             429: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -4588,6 +4622,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     patchConfig: {
@@ -4625,6 +4661,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getConfigExplain: {
@@ -4667,6 +4705,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postConfigReload: {
@@ -4697,6 +4737,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postConfigReset: {
@@ -4730,6 +4772,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getDevices: {
@@ -4756,7 +4800,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -4784,7 +4828,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -4810,7 +4854,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -4851,7 +4895,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -4893,7 +4937,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -4926,7 +4970,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Conflicts with something that exists. */
             409: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -4958,7 +5002,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -4994,7 +5038,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -5032,6 +5076,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getKnowledge: {
@@ -5068,7 +5114,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -5103,7 +5149,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -5148,7 +5194,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -5182,6 +5228,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getLogsSessions: {
@@ -5208,6 +5256,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getLogsSessionsById: {
@@ -5246,6 +5296,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getMcpClients: {
@@ -5293,6 +5345,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postMcpClientsByIdReconnect: {
@@ -5326,6 +5380,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postMcpClientsByIdSignIn: {
@@ -5370,7 +5426,7 @@ export interface operations {
             404: components["responses"]["Problem"];
             /** @description Understood, but cannot be done. */
             422: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -5403,6 +5459,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getMe: {
@@ -5423,7 +5481,7 @@ export interface operations {
                     "application/json": {
                         id: string;
                         /** @enum {string} */
-                        kind: "operator" | "device" | "api_key" | "jwt" | "visitor" | "channel_user" | "peer_agent" | "a2a_client" | "system" | "local";
+                        kind: "operator" | "device" | "api_key" | "jwt" | "login" | "visitor" | "channel_user" | "peer_agent" | "a2a_client" | "system" | "local";
                         userId: string;
                         role: string;
                         scopes: string[];
@@ -5439,6 +5497,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     deleteMeData: {
@@ -5473,6 +5533,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postMessages: {
@@ -5540,6 +5602,8 @@ export interface operations {
             409: components["responses"]["Problem"];
             /** @description Too many requests. */
             429: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     deleteModelsByIdWindow: {
@@ -5568,6 +5632,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getModelsCatalog: {
@@ -5636,6 +5702,8 @@ export interface operations {
             422: components["responses"]["Problem"];
             /** @description Error. */
             502: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getModelsCatalogProviders: {
@@ -5670,6 +5738,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getModelsWindows: {
@@ -5696,6 +5766,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postNetworkConnect: {
@@ -5740,7 +5812,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Error. */
             502: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -5772,7 +5844,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -5809,7 +5881,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -5841,7 +5913,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -5887,7 +5959,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Conflicts with something that exists. */
             409: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -5925,7 +5997,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -5957,7 +6029,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -5998,7 +6070,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -6036,7 +6108,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Error. */
             502: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -6070,7 +6142,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -6112,7 +6184,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Error. */
             502: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -6156,7 +6228,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Error. */
             502: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
             /** @description Error. */
             504: components["responses"]["Problem"];
@@ -6192,7 +6264,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Error. */
             502: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -6230,7 +6302,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -6285,7 +6357,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -6336,7 +6408,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -6375,7 +6447,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -6404,7 +6476,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -6438,7 +6510,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -6486,7 +6558,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Understood, but cannot be done. */
             422: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -6512,7 +6584,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -6548,7 +6620,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -6574,6 +6646,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getOperations: {
@@ -6600,6 +6674,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getOperationsById: {
@@ -6628,6 +6704,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postPairingCodes: {
@@ -6670,7 +6748,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -6716,7 +6794,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             /** @description Too many requests. */
             429: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -6748,6 +6826,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getRegistriesByKindById: {
@@ -6777,6 +6857,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     putRegistriesByKindById: {
@@ -6819,6 +6901,8 @@ export interface operations {
             404: components["responses"]["Problem"];
             /** @description Understood, but cannot be done. */
             422: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     deleteRegistriesByKindById: {
@@ -6852,6 +6936,8 @@ export interface operations {
             404: components["responses"]["Problem"];
             /** @description Understood, but cannot be done. */
             422: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getRegistriesPositions: {
@@ -6880,6 +6966,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     putRegistriesPositionsByName: {
@@ -6921,6 +7009,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Understood, but cannot be done. */
             422: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getSchedules: {
@@ -6955,7 +7045,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -7011,7 +7101,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Understood, but cannot be done. */
             422: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -7039,7 +7129,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -7067,7 +7157,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Conflicts with something that exists. */
             409: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -7112,7 +7202,7 @@ export interface operations {
             409: components["responses"]["Problem"];
             /** @description Understood, but cannot be done. */
             422: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -7145,7 +7235,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Conflicts with something that exists. */
             409: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -7178,7 +7268,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Conflicts with something that exists. */
             409: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -7213,6 +7303,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     putSecretsByName: {
@@ -7251,6 +7343,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     deleteSecretsByName: {
@@ -7277,6 +7371,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getSecurityEvents: {
@@ -7312,6 +7408,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getSessions: {
@@ -7347,6 +7445,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getSessionsBySessionId: {
@@ -7375,6 +7475,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     deleteSessionsBySessionId: {
@@ -7401,6 +7503,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     patchSessionsBySessionId: {
@@ -7437,6 +7541,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postSessionsBySessionIdCancel: {
@@ -7470,6 +7576,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postSessionsBySessionIdCompact: {
@@ -7518,6 +7626,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getSessionsBySessionIdContext: {
@@ -7555,6 +7665,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getSessionsBySessionIdEvents: {
@@ -7592,6 +7704,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getSessionsBySessionIdMedia: {
@@ -7622,6 +7736,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postSessionsBySessionIdMedia: {
@@ -7666,6 +7782,8 @@ export interface operations {
             413: components["responses"]["Problem"];
             /** @description Error. */
             415: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getSessionsBySessionIdMessages: {
@@ -7701,6 +7819,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postSessionsBySessionIdMessages: {
@@ -7772,6 +7892,8 @@ export interface operations {
             409: components["responses"]["Problem"];
             /** @description Too many requests. */
             429: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     putSessionsBySessionIdModel: {
@@ -7813,6 +7935,8 @@ export interface operations {
             404: components["responses"]["Problem"];
             /** @description Understood, but cannot be done. */
             422: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getSessionsBySessionIdStream: {
@@ -7845,6 +7969,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getSessionsBySessionIdTools: {
@@ -7892,6 +8018,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     patchSessionsBySessionIdTools: {
@@ -7965,6 +8093,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     postSystemRestart: {
@@ -7997,6 +8127,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Conflicts with something that exists. */
             409: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getTools: {
@@ -8034,6 +8166,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     deleteUsersByUserIdData: {
@@ -8070,6 +8204,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getHealth: {
@@ -8158,7 +8294,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };
@@ -8189,6 +8325,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     getMediaById: {
@@ -8241,6 +8379,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
+            503: components["responses"]["Problem"];
         };
     };
     "getOauth-.wellKnownOpenidConfiguration": {
@@ -8294,7 +8434,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             /** @description Not found (or not yours). */
             404: components["responses"]["Problem"];
-            /** @description A part of the system this needs is not running. */
+            /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };
     };

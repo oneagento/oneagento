@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 import Fastify from 'fastify';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
-import { hostName, httpContext, isLoopback, isLoopbackName } from '@oneagento/auth';
+import { hostName, httpContext, isLoopback, isLoopbackName, isSignInUnavailable } from '@oneagento/auth';
 import type { AuthService } from '@oneagento/auth';
 import { addressList, plainAddress } from '@oneagento/config';
 import type { ConfigService } from '@oneagento/config';
@@ -43,10 +43,13 @@ export class HttpProblem extends Error {
 export const notFound = (what = 'Not found') => new HttpProblem(404, 'Not Found', what, { code: 'not_found' });
 
 export interface RouteContext<B = unknown, Q = unknown> {
-  /** The caller. Reading it on a public route with no credentials answers 401. */
+  /** The caller, on routes with a scope. */
   readonly principal: Principal;
-  /** The caller if they signed in; for public routes that show more to known callers. */
-  readonly caller: Principal | undefined;
+  /**
+   * For public routes that show more to known callers: who is calling, or undefined. Asked only here, because
+   * a credential on a public route may be meant for the route alone, and looking it up may ask another system.
+   */
+  identify(): Promise<Principal | undefined>;
   body: B;
   query: Q;
   params: Record<string, string>;
@@ -121,6 +124,15 @@ export class Router {
 }
 
 export type RouteModule = (router: Router, services: ServiceContainer) => void;
+
+/** "Cannot tell who you are now" as an answer: 503, or 429 for an address that sent too many wrong credentials. */
+export function signInProblem(err: unknown): unknown {
+  if (!isSignInUnavailable(err)) return err;
+  const { retryAfter, reason } = err;
+  return reason === 'too_many'
+    ? new HttpProblem(429, 'Too Many Requests', 'too many wrong credentials from this address; try again in a minute', { code: 'rate_limited', retryAfter })
+    : new HttpProblem(503, 'Service Unavailable', 'your sign-in could not be checked just now; it may still be good, so keep it and try again in a moment', { code: 'sign_in_unavailable', retryAfter });
+}
 
 /** Extension point: any plugin can add HTTP routes. */
 export const HTTP_ROUTES = registryKind<RouteModule>('http-routes');
@@ -295,7 +307,7 @@ export class HttpServer implements ManagedService {
     const principals = new WeakMap<FastifyRequest, Promise<Principal | undefined>>();
     const callerOf = (req: FastifyRequest) => {
       let p = principals.get(req);
-      if (!p) principals.set(req, (p = auth.authenticate(httpContext(req.headers, this.clientAddress(req)))));
+      if (!p) principals.set(req, (p = auth.authenticate(httpContext(req.headers, this.clientAddress(req))).catch((err: unknown) => Promise.reject(signInProblem(err)))));
       return p;
     };
 
@@ -403,7 +415,7 @@ export class HttpServer implements ManagedService {
             }
           : {}),
         handler: async (req, reply) => {
-          const caller = await callerOf(req);
+          const caller = def.scope ? await callerOf(req) : undefined;
           if (def.scope) {
             if (!caller) throw new HttpProblem(401, 'Unauthorized', 'missing or invalid credential; send the admin token (state/admin-token in the instance folder), an API key or a device token as `Authorization: Bearer …`', { code: 'unauthenticated' });
             // A session route also admits `sessions:all` holders; ownership is checked below either way.
@@ -430,7 +442,7 @@ export class HttpServer implements ManagedService {
               if (!caller) throw new HttpProblem(401, 'Unauthorized', 'sign in to use this', { code: 'unauthenticated' });
               return caller;
             },
-            caller,
+            identify: () => callerOf(req),
             body: parse(def.body, req.body, 'request body'),
             query: parse(def.query, req.query, 'query'),
             params,

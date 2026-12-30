@@ -4124,3 +4124,64 @@ describe('MCP server progress notifications (ISS-057)', () => {
     await client.close();
   });
 });
+
+describe('signing in through a user service of the company', () => {
+  const entries = (url: string) => `auth:\n  authenticators:\n    - {type: local, role: operator}\n    - {type: ask_url, role: member, url: "${url}", header: x-shop-token, user_prefix: shop-}\n    - {type: operator_token, role: operator}\n  roles:\n    member: {scopes: [chat, "sessions:own"]}\n`;
+  const closed = (ws: WebSocket) => new Promise<number>((resolve) => ws.addEventListener('close', (e) => resolve(e.code)));
+  const open = (path = '/api/v2/ws', protocol = 'agento.v2', token?: string) => new WebSocket(`${base.replace('http', 'ws')}${path}`, [protocol, ...(token ? [`agento.jwt.${token}`] : [])]);
+
+  it('answers 401 to a wrong token, 503 while nobody can tell, and shows the token of a public route to nobody', async () => {
+    const seen: string[] = [];
+    let down = false;
+    const { createServer } = await import('node:http');
+    const users = createServer((req, res) => {
+      const token = (req.headers.authorization ?? '').replace('Bearer ', '');
+      seen.push(token);
+      if (down) res.writeHead(502).end();
+      else if (token === 'tok-mara') res.end('{"id":"mara"}');
+      else res.writeHead(401).end();
+    });
+    await new Promise<void>((r) => users.listen(0, '127.0.0.1', r));
+    try {
+      await boot(entries(`http://127.0.0.1:${(users.address() as { port: number }).port}/me`));
+      const me = (token: string) => call('GET', '/api/v2/me', { token: null, headers: token ? { 'x-shop-token': token } : {} });
+      expect(await me('')).toMatchObject({ status: 200, json: { kind: 'local' } });
+      expect(await me('tok-mara')).toMatchObject({ status: 200, json: { kind: 'login', userId: 'shop-mara', role: 'member' } });
+      // Called from this very computer, which `local` trusts: a refused token is still nobody.
+      expect(await me('expired')).toMatchObject({ status: 401, json: { code: 'unauthenticated' } });
+
+      seen.length = 0;
+      for (const path of ['/health/live', '/.well-known/jwks.json', '/.well-known/agent-card.json']) await call('GET', path, { token: null, headers: { 'x-shop-token': 'for-the-route' } });
+      expect(seen).toEqual([]);
+
+      down = true;
+      const unsure = await me('tok-ben');
+      expect(unsure).toMatchObject({ status: 503, json: { code: 'sign_in_unavailable' } });
+      expect(Number(unsure.headers.get('retry-after'))).toBeGreaterThan(0);
+      expect(await me('tok-mara')).toMatchObject({ status: 200 }); // known from a moment ago
+      expect(await call('GET', '/health', { token: null, headers: { 'x-shop-token': 'tok-ben' } })).toMatchObject({ status: 200, json: { status: 'ok' } });
+
+      // 1013 "try again later", not 4401: the page keeps its token.
+      expect(await closed(open('/api/v2/ws', 'agento.v2', 'tok-ben'))).toBe(1013);
+      expect(await closed(open('/engine/ws/web-1', 'agento.v1', 'tok-ben'))).toBe(1013);
+      down = false;
+      const ws = open('/api/v2/ws', 'agento.v2', 'tok-mara');
+      const ready = await new Promise<string>((resolve) => ws.addEventListener('message', (e) => resolve(String(e.data)), { once: true }));
+      expect(JSON.parse(ready)).toMatchObject({ type: 'ready', principal: { userId: 'shop-mara' } });
+      ws.close();
+    } finally {
+      users.closeAllConnections();
+      users.close();
+    }
+  });
+
+  it('closes with 1013 when the first message of a socket cannot be checked', async () => {
+    await boot(entries('http://127.0.0.1:9/me').replace('    - {type: local, role: operator}\n', ''));
+    const ws = open();
+    const frames: string[] = [];
+    ws.addEventListener('message', (e) => frames.push(String(e.data)));
+    ws.addEventListener('open', () => ws.send(JSON.stringify({ type: 'auth', token: 'tok-mara' })));
+    expect(await closed(ws)).toBe(1013);
+    expect(JSON.parse(frames[0] ?? '{}')).toMatchObject({ type: 'error', problem: { status: 503, code: 'sign_in_unavailable' } });
+  });
+});

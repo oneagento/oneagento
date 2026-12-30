@@ -22,11 +22,13 @@ export const healthRoutes: RouteModule = (router, services) => {
   });
   router.add({
     method: 'GET', path: '/health', public: 'overall status; component detail only for callers with diagnostics:read', summary: 'Overall status, and with `diagnostics:read` each component', response: Health,
-    handler: ({ caller }) => {
+    handler: async ({ identify }) => {
       const s = diagnostics();
       // `status: ok` means the process answers (what the existing web and mobile apps check);
       // how well it is doing is `health`.
       const base = { status: 'ok', health: s.status, ready: s.ready, engine: services.has(HUB) ? 'active' : 'standalone' };
+      // Health is there for the moments when something is down.
+      const caller = await identify().catch(() => undefined);
       if (!caller || !hasScope(caller, 'diagnostics:read')) return base;
       // The release only to operators: to anyone else it would only help match known flaws.
       const version = services.tryGet(RELEASE_VERSION);

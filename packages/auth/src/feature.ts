@@ -111,6 +111,8 @@ export function authFeature(options: AuthFeatureOptions = {}): Feature {
               return r?.ok ? r.value : undefined;
             },
             platformUser: async (channelType, platformRef) => (c.has(USERS) ? await c.get(USERS).resolveIdentity(channelType, platformRef) : undefined),
+            outbound: () => c.get(OUTBOUND),
+            limiter: sharedLimiter(c),
           };
         });
         s.provide(AUTH, (c) =>

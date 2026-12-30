@@ -57,9 +57,9 @@ export function a2aRoutes(handler: () => A2ARequestHandler, version: string): Ro
       public: 'A2A callers sign in here with an A2A token, an OAuth token from /oauth/token, or any credential the instance accepts; checked by the handler',
       errors: [401, 403, 404], summary: 'A2A JSON-RPC 2.0 (SendMessage, SendStreamingMessage, GetTask, ListTasks, CancelTask, SubscribeToTask)', produces: 'application/json',
       description: 'Streaming methods answer with an event stream (text/event-stream). Each A2A context is a conversation of its own for the caller; tasks are visible to the caller who started them only.',
-      handler: async ({ caller, req, reply, signedInAs }) => {
+      handler: async ({ identify, req, reply, signedInAs }) => {
         if (!enabled()) throw off();
-        const principal = await a2aCaller(services, req.headers.authorization, caller);
+        const principal = await a2aCaller(services, req.headers.authorization, identify);
         if (!principal) throw new HttpProblem(401, 'Unauthorized', 'sign in with an A2A token (Authorization: Bearer …)', { code: 'unauthorized' });
         signedInAs(principal);
         if (!hasScope(principal, 'chat:send')) throw new HttpProblem(403, 'Forbidden', 'Forbidden: chat scope required', { code: 'forbidden' });

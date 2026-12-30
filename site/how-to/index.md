@@ -9,10 +9,12 @@ Each guide solves one task and assumes you have an agent that answers. If not, s
 - [Add tools with MCP](mcp.md)
 - [Answer from your documents](knowledge.md)
 - [Test your agent](evals.md)
+- [Write a plugin](plugins.md)
 
 **Reach it**
 - [Use the web app](web-app.md)
 - [Put a chatbot on a website](public-chatbot.md)
+- [Let people sign in with their own account](sign-in.md)
 - [Talk on Telegram or Discord](chat-channels.md)
 - [Write a client](clients.md)
 - [Connect agents to each other](other-agents.md)

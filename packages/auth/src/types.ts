@@ -1,6 +1,8 @@
 import type { Clock, PrincipalKind, TrustLevel } from '@oneagento/contracts';
 import { registryKind } from '@oneagento/kernel';
+import type { RateLimiter } from '@oneagento/kernel';
 import type { ApiKeyStore } from './api-keys.ts';
+import type { Outbound } from './outbound.ts';
 import type { PairingService } from './pairing.ts';
 
 /** What a caller presented, in a form every surface (HTTP, WebSocket, chat channel) can fill in. */
@@ -29,8 +31,39 @@ export interface Identity {
   attributes?: Record<string, string>;
 }
 
+/**
+ * "There was a credential for me, and it is not good." The next types are still asked, but the caller
+ * never falls back to `local`. Returning nothing says "there was nothing for me to look at".
+ */
+export interface Refused {
+  refused: true;
+  /** For the operator's log, when the settings rather than the caller may be wrong. Never holds the credential. */
+  hint?: string;
+}
+export const isRefused = (answer: Identity | Refused | undefined): answer is Refused => answer !== undefined && 'refused' in answer;
+
+/**
+ * "I cannot tell now." Thrown when the service that knows the answer does not give one. The caller hears
+ * 503 instead of 401, so that nobody throws away a credential that is still good.
+ */
+export class SignInUnavailable extends Error {
+  readonly code = 'sign_in_unavailable';
+  readonly retryAfter: number;
+  /** `too_many`: this address sent too many wrong credentials; it hears 429. */
+  readonly reason: 'unavailable' | 'too_many';
+  constructor(message: string, options: { retryAfter?: number; reason?: 'unavailable' | 'too_many' } = {}) {
+    super(message);
+    this.name = 'SignInUnavailable';
+    this.retryAfter = options.retryAfter ?? 5;
+    this.reason = options.reason ?? 'unavailable';
+  }
+}
+
+/** By its code, not its class: a plugin may bring a copy of this package of its own. */
+export const isSignInUnavailable = (err: unknown): err is SignInUnavailable => (err as { code?: unknown } | undefined)?.code === 'sign_in_unavailable';
+
 export interface Authenticator {
-  authenticate(ctx: AuthContext): Identity | undefined | Promise<Identity | undefined>;
+  authenticate(ctx: AuthContext): Identity | Refused | undefined | Promise<Identity | Refused | undefined>;
 }
 
 /** Live providers: each is read at the moment of use, so rotation applies on the next request. */
@@ -45,6 +78,10 @@ export interface AuthServices {
   resolveSecret(value: string | undefined): string | undefined;
   /** The user a chat-platform account is linked to, if any. */
   platformUser(channelType: string, platformRef: string): Promise<string | undefined>;
+  /** Calls an address from the settings and proves who is calling. */
+  outbound(): Outbound;
+  /** Per-minute counts, shared between servers where that is set up. */
+  limiter: RateLimiter;
   clock: Clock;
 }
 
@@ -56,6 +93,12 @@ export const AUTHENTICATORS = registryKind<AuthenticatorFactory>('authenticator'
 export function bearer(ctx: AuthContext): string {
   const h = ctx.headers.authorization ?? '';
   return /^bearer /i.test(h) ? h.slice(7).trim() : '';
+}
+
+/** Whether the caller presented a credential at all, in one of the places every surface knows. */
+export function presentsCredential(ctx: AuthContext): boolean {
+  const authorization = (ctx.headers.authorization ?? '').trim();
+  return (authorization !== '' && !/^bearer$/i.test(authorization)) || Boolean(ctx.headers['x-api-key'] || ctx.headers['x-admin-token']) || Object.keys(ctx.credentials).length > 0;
 }
 
 export function httpContext(headers: Record<string, string | string[] | undefined>, clientHost?: string, transport: 'http' | 'ws' = 'http'): AuthContext {

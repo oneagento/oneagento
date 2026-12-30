@@ -10,7 +10,7 @@ import { SettingsPage, SettingsSection } from "./components/settings/SettingsPag
 import { ApplyChangesBar } from "./components/ApplyChangesBar";
 import { Icon, LogoMark } from "./components/ui/Icon";
 import { useIsMobile } from "./lib/useIsMobile";
-import { apiFetch } from "./lib/api";
+import { apiFetch, TOKEN_REFUSED } from "./lib/api";
 import { readStored, startingServer } from "./lib/server";
 import { SignIn, takePairCode, whoAmI } from "./lib/signIn";
 import { AlertCards } from "./components/AlertCards";
@@ -68,12 +68,27 @@ export default function App() {
   // computer knows this browser without a token, and then there is nothing to do.
   useEffect(() => {
     let cancelled = false;
-    void whoAmI(apiBaseUrl, adminToken).then(s => {
-      if (cancelled) return;
-      setSignIn(s);
-      if (s.state === "out" || (s.state === "unreachable" && !adminToken)) navigate("settings", "connection");
-    });
-    return () => { cancelled = true; };
+    let asking = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const ask = () => {
+      if (asking) return;
+      asking = true;
+      clearTimeout(retry);
+      void whoAmI(apiBaseUrl, adminToken).then(s => {
+        asking = false;
+        if (cancelled) return;
+        if (s.state === "in" && s.dropped) {
+          localStorage.removeItem("adminToken");
+          setAdminToken("");
+        }
+        setSignIn(s);
+        if (s.state === "unsure") retry = setTimeout(ask, 10_000);
+        if (s.state === "out" || (s.state === "unreachable" && !adminToken)) navigate("settings", "connection");
+      });
+    };
+    ask();
+    window.addEventListener(TOKEN_REFUSED, ask);
+    return () => { cancelled = true; clearTimeout(retry); window.removeEventListener(TOKEN_REFUSED, ask); };
   }, [apiBaseUrl, adminToken, navigate]);
 
   // ── alerts ──

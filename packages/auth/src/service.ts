@@ -3,7 +3,8 @@ import type { ConfigService } from '@oneagento/config';
 import { MemoryRateLimiter, describeError } from '@oneagento/kernel';
 import type { Logger, RateLimiter, Registry } from '@oneagento/kernel';
 import { chainOf, normaliseScopes, rolesOf } from './config.ts';
-import type { AuthContext, AuthenticatorFactory, AuthServices, Identity } from './types.ts';
+import { SignInUnavailable, isRefused, isSignInUnavailable, presentsCredential } from './types.ts';
+import type { AuthContext, AuthenticatorFactory, AuthServices, Identity, Refused } from './types.ts';
 
 export interface AuthServiceDeps {
   config: ConfigService;
@@ -22,7 +23,7 @@ export interface AuthServiceDeps {
  */
 export class AuthService {
   private readonly deps: AuthServiceDeps;
-  private readonly warned = new Set<string>();
+  private readonly warned = new Map<string, number>();
   readonly limiter: RateLimiter;
 
   constructor(deps: AuthServiceDeps) {
@@ -30,30 +31,54 @@ export class AuthService {
     this.limiter = deps.limiter ?? new MemoryRateLimiter();
   }
 
+  /** Says the same thing at most once a minute: every request of every caller comes through here. */
+  private warn(message: string, fields?: Record<string, unknown>): void {
+    const now = this.deps.services.clock.now();
+    const key = message + JSON.stringify(fields ?? {});
+    if (now - (this.warned.get(key) ?? -Infinity) < 60_000) return;
+    if (this.warned.size >= 200) this.warned.clear();
+    this.warned.set(key, now);
+    this.deps.logger.warn(message, fields);
+  }
+
+  /**
+   * Who the caller is; undefined when nothing knows them. Throws `SignInUnavailable` when they presented
+   * a credential and a type that might know it could not tell.
+   */
   async authenticate(ctx: AuthContext): Promise<Principal | undefined> {
-    for (const entry of chainOf(this.deps.config)) {
+    const chain = chainOf(this.deps.config);
+    const presented = presentsCredential(ctx);
+    let refused = false;
+    let unsure: SignInUnavailable | undefined;
+    // Being on the right computer says nothing about a credential that was presented, so `local` is asked last,
+    // wherever it stands in the list, and only about callers who presented none.
+    for (const entry of [...chain.filter((e) => e.type !== 'local'), ...chain.filter((e) => e.type === 'local')]) {
+      if (entry.type === 'local' && (presented || refused || unsure)) break;
       const factory = this.deps.authenticators.get(entry.type);
       if (!factory) {
-        if (!this.warned.has(entry.type)) {
-          this.warned.add(entry.type);
-          this.deps.logger.warn(`auth.authenticators names an unknown type '${entry.type}'; it is skipped`);
-        }
+        this.warn(`auth.authenticators names an unknown type '${entry.type}'; it is skipped`);
         continue;
       }
-      let identity: Identity | undefined;
+      let identity: Identity | Refused | undefined;
       try {
         const { type: _type, role: _role, ...options } = entry;
         identity = await factory(options, this.deps.services).authenticate(ctx);
       } catch (err) {
-        // One faulty authenticator must never lock everyone out.
-        this.deps.logger.warn(`authenticator '${entry.type}' failed and was skipped`, { error: describeError(err) });
+        // One faulty authenticator must never lock everyone out: the others are still asked.
+        this.warn(`authenticator '${entry.type}' failed and was skipped`, { error: describeError(err) });
+        if (isSignInUnavailable(err)) unsure ??= err;
+        else if (presented) unsure ??= new SignInUnavailable('the sign-in could not be checked');
+        continue;
+      }
+      if (isRefused(identity)) {
+        refused = true;
+        if (identity.hint) this.warn(`authenticator '${entry.type}' refused a caller`, { why: identity.hint });
         continue;
       }
       if (identity) return this.principalFor(identity, entry.role);
     }
-    if (this.deps.onRejected && (ctx.headers.authorization || ctx.headers['x-api-key'] || ctx.headers['x-admin-token'] || Object.keys(ctx.credentials).length > 0)) {
-      this.deps.onRejected(ctx);
-    }
+    if (unsure) throw unsure;
+    if (presented || refused) this.deps.onRejected?.(ctx);
     return undefined;
   }
 

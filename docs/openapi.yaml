@@ -254,6 +254,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v1/network/accept:
     post:
       operationId: postV1NetworkAccept
@@ -300,7 +303,7 @@ paths:
           description: Conflicts with something that exists.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v1/network/connect:
     post:
       operationId: postV1NetworkConnect
@@ -372,7 +375,7 @@ paths:
           description: Error.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v1/network/contacts/{peerId}:
     delete:
       operationId: deleteV1NetworkContactsByPeerId
@@ -411,7 +414,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v1/network/held:
     get:
       operationId: getV1NetworkHeld
@@ -468,7 +471,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v1/network/held/{heldId}:
     delete:
       operationId: deleteV1NetworkHeldByHeldId
@@ -507,7 +510,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v1/network/held/{heldId}/send:
     post:
       operationId: postV1NetworkHeldByHeldIdSend
@@ -574,7 +577,7 @@ paths:
           description: Conflicts with something that exists.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v1/network/peers:
     get:
       operationId: getV1NetworkPeers
@@ -639,7 +642,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v1/network/peers/{peerId}:
     delete:
       operationId: deleteV1NetworkPeersByPeerId
@@ -678,7 +681,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v1/network/pending:
     get:
       operationId: getV1NetworkPending
@@ -743,7 +746,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v1/network/pending/{requestId}/accept:
     post:
       operationId: postV1NetworkPendingByRequestIdAccept
@@ -798,7 +801,7 @@ paths:
           description: Error.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v1/network/pending/{requestId}/reject:
     post:
       operationId: postV1NetworkPendingByRequestIdReject
@@ -841,7 +844,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v1/network/request:
     post:
       operationId: postV1NetworkRequest
@@ -893,7 +896,7 @@ paths:
           description: Too many requests.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v1/network/self:
     get:
       operationId: getV1NetworkSelf
@@ -991,7 +994,7 @@ paths:
           description: Error.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v1/network/webrtc/complete:
     post:
       operationId: postV1NetworkWebrtcComplete
@@ -1056,7 +1059,7 @@ paths:
           description: Error.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
         "504":
           $ref: "#/components/responses/Problem"
           description: Error.
@@ -1102,7 +1105,7 @@ paths:
           description: Error.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v1/network/webrtc/pending:
     get:
       operationId: getV1NetworkWebrtcPending
@@ -1156,7 +1159,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/a2a/connections:
     get:
       operationId: getA2aConnections
@@ -1234,6 +1237,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/a2a/connections/{clientId}:
     delete:
       operationId: deleteA2aConnectionsByClientId
@@ -1273,6 +1279,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/a2a/connections/{clientId}/approve:
     post:
       operationId: postA2aConnectionsByClientIdApprove
@@ -1357,6 +1366,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/a2a/connections/{clientId}/reject:
     post:
       operationId: postA2aConnectionsByClientIdReject
@@ -1403,6 +1415,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/a2a/peers:
     delete:
       operationId: deleteA2aPeers
@@ -1447,6 +1462,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     get:
       operationId: getA2aPeers
       summary: Agents this one registered with, and whether they approved
@@ -1474,6 +1492,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     post:
       operationId: postA2aPeers
       summary: Ask another agent to let this one call it (signed registration), or store credentials its operator gave you
@@ -1532,6 +1553,9 @@ paths:
         "502":
           $ref: "#/components/responses/Problem"
           description: Error.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/a2a/tokens:
     get:
       operationId: getA2aTokens
@@ -1582,6 +1606,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     post:
       operationId: postA2aTokens
       summary: Issue an A2A token for one remote agent (shown once)
@@ -1643,6 +1670,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/a2a/tokens/{keyId}:
     delete:
       operationId: deleteA2aTokensByKeyId
@@ -1682,6 +1712,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/approvals:
     get:
       operationId: getApprovals
@@ -1719,6 +1752,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/approvals/{approvalId}:
     post:
       operationId: postApprovalsByApprovalId
@@ -1785,6 +1821,9 @@ paths:
         "409":
           $ref: "#/components/responses/Problem"
           description: Conflicts with something that exists.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/auth/api-keys:
     get:
       operationId: getAuthApiKeys
@@ -1813,6 +1852,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     post:
       operationId: postAuthApiKeys
       summary: Create an API key; the token is shown once
@@ -1912,6 +1954,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/auth/api-keys/{keyId}:
     delete:
       operationId: deleteAuthApiKeysByKeyId
@@ -1938,6 +1983,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/auth/link-codes:
     post:
       operationId: postAuthLinkCodes
@@ -1980,6 +2028,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/auth/visitor:
     post:
       operationId: postAuthVisitor
@@ -2024,7 +2075,7 @@ paths:
           description: Too many requests.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/channels/telegram/webhook:
     post:
       operationId: postChannelsTelegramWebhook
@@ -2110,6 +2161,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     patch:
       operationId: patchConfig
       summary: Change settings at runtime
@@ -2164,6 +2218,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/config/explain:
     get:
       operationId: getConfigExplain
@@ -2228,6 +2285,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/config/reload:
     post:
       operationId: postConfigReload
@@ -2269,6 +2329,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/config/reset:
     post:
       operationId: postConfigReset
@@ -2310,6 +2373,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/devices:
     get:
       operationId: getDevices
@@ -2340,7 +2406,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/devices/{id}:
     delete:
       operationId: deleteDevicesById
@@ -2369,7 +2435,7 @@ paths:
           description: Not found (or not yours).
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/devices/current:
     delete:
       operationId: deleteDevicesCurrent
@@ -2392,7 +2458,7 @@ paths:
           description: Not found (or not yours).
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/heartbeat:
     get:
       operationId: getHeartbeat
@@ -2467,7 +2533,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/heartbeat/notes:
     post:
       operationId: postHeartbeatNotes
@@ -2530,7 +2596,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/heartbeat/run:
     post:
       operationId: postHeartbeatRun
@@ -2570,7 +2636,7 @@ paths:
           description: Conflicts with something that exists.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/heartbeat/state:
     put:
       operationId: putHeartbeatState
@@ -2605,7 +2671,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/hooks/{name}:
     post:
       operationId: postHooksByName
@@ -2653,7 +2719,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/housekeeping/sweep:
     post:
       operationId: postHousekeepingSweep
@@ -2719,6 +2785,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/knowledge:
     get:
       operationId: getKnowledge
@@ -2782,7 +2851,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/knowledge/{id}/sync:
     post:
       operationId: postKnowledgeByIdSync
@@ -2827,7 +2896,7 @@ paths:
           description: Not found (or not yours).
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/knowledge/search:
     get:
       operationId: getKnowledgeSearch
@@ -2914,7 +2983,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/logs:
     get:
       operationId: getLogs
@@ -2970,6 +3039,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/logs/sessions:
     get:
       operationId: getLogsSessions
@@ -2998,6 +3070,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/logs/sessions/{id}:
     get:
       operationId: getLogsSessionsById
@@ -3057,6 +3132,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/mcp/clients:
     get:
       operationId: getMcpClients
@@ -3149,6 +3227,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/mcp/clients/{id}/reconnect:
     post:
       operationId: postMcpClientsByIdReconnect
@@ -3191,6 +3272,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/mcp/clients/{id}/sign-in:
     delete:
       operationId: deleteMcpClientsByIdSignIn
@@ -3227,6 +3311,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     post:
       operationId: postMcpClientsByIdSignIn
       summary: Start a browser sign-in to an OAuth MCP server
@@ -3303,7 +3390,7 @@ paths:
           description: Understood, but cannot be done.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/me:
     get:
       operationId: getMe
@@ -3329,6 +3416,7 @@ paths:
                       - device
                       - api_key
                       - jwt
+                      - login
                       - visitor
                       - channel_user
                       - peer_agent
@@ -3373,6 +3461,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/me/data:
     delete:
       operationId: deleteMeData
@@ -3425,6 +3516,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/messages:
     post:
       operationId: postMessages
@@ -3557,6 +3651,9 @@ paths:
         "429":
           $ref: "#/components/responses/Problem"
           description: Too many requests.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/models/{id}/window:
     delete:
       operationId: deleteModelsByIdWindow
@@ -3587,6 +3684,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/models/catalog:
     get:
       operationId: getModelsCatalog
@@ -3771,6 +3871,9 @@ paths:
         "502":
           $ref: "#/components/responses/Problem"
           description: Error.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/models/catalog/providers:
     get:
       operationId: getModelsCatalogProviders
@@ -3822,6 +3925,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/models/windows:
     get:
       operationId: getModelsWindows
@@ -3853,6 +3959,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/network/connect:
     post:
       operationId: postNetworkConnect
@@ -3924,7 +4033,7 @@ paths:
           description: Error.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/network/contacts/{peerId}:
     delete:
       operationId: deleteNetworkContactsByPeerId
@@ -3963,7 +4072,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/network/held:
     get:
       operationId: getNetworkHeld
@@ -4020,7 +4129,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/network/held/{heldId}:
     delete:
       operationId: deleteNetworkHeldByHeldId
@@ -4059,7 +4168,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/network/held/{heldId}/send:
     post:
       operationId: postNetworkHeldByHeldIdSend
@@ -4126,7 +4235,7 @@ paths:
           description: Conflicts with something that exists.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/network/peers:
     get:
       operationId: getNetworkPeers
@@ -4191,7 +4300,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/network/peers/{peerId}:
     delete:
       operationId: deleteNetworkPeersByPeerId
@@ -4230,7 +4339,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/network/pending:
     get:
       operationId: getNetworkPending
@@ -4295,7 +4404,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/network/pending/{requestId}/accept:
     post:
       operationId: postNetworkPendingByRequestIdAccept
@@ -4350,7 +4459,7 @@ paths:
           description: Error.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/network/pending/{requestId}/reject:
     post:
       operationId: postNetworkPendingByRequestIdReject
@@ -4393,7 +4502,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/network/webrtc/accept:
     post:
       operationId: postNetworkWebrtcAccept
@@ -4452,7 +4561,7 @@ paths:
           description: Error.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/network/webrtc/complete:
     post:
       operationId: postNetworkWebrtcComplete
@@ -4517,7 +4626,7 @@ paths:
           description: Error.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
         "504":
           $ref: "#/components/responses/Problem"
           description: Error.
@@ -4563,7 +4672,7 @@ paths:
           description: Error.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/network/webrtc/pending:
     get:
       operationId: getNetworkWebrtcPending
@@ -4617,7 +4726,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/notifications:
     get:
       operationId: getNotifications
@@ -4746,7 +4855,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/notifications/{id}:
     get:
       operationId: getNotificationsById
@@ -4851,7 +4960,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/notifications/{id}/continue:
     post:
       operationId: postNotificationsByIdContinue
@@ -4913,7 +5022,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/notifications/{id}/read:
     post:
       operationId: postNotificationsByIdRead
@@ -4946,7 +5055,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/notifications/push:
     get:
       operationId: getNotificationsPush
@@ -5005,7 +5114,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     post:
       operationId: postNotificationsPush
       summary: Push your alerts to this browser, also while the page is closed
@@ -5092,7 +5201,7 @@ paths:
           description: Understood, but cannot be done.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/notifications/push/{id}:
     delete:
       operationId: deleteNotificationsPushById
@@ -5118,7 +5227,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/notifications/push/{id}/test:
     post:
       operationId: postNotificationsPushByIdTest
@@ -5168,7 +5277,7 @@ paths:
           description: Not found (or not yours).
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/notifications/stream:
     get:
       operationId: getNotificationsStream
@@ -5193,6 +5302,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/operations:
     get:
       operationId: getOperations
@@ -5221,6 +5333,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/operations/{id}:
     get:
       operationId: getOperationsById
@@ -5251,6 +5366,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/pairing/codes:
     post:
       operationId: postPairingCodes
@@ -5313,7 +5431,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/pairing/exchange:
     post:
       operationId: postPairingExchange
@@ -5400,7 +5518,7 @@ paths:
           description: Too many requests.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/registries/{kind}:
     get:
       operationId: getRegistriesByKind
@@ -5441,6 +5559,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/registries/{kind}/{id}:
     delete:
       operationId: deleteRegistriesByKindById
@@ -5487,6 +5608,9 @@ paths:
         "422":
           $ref: "#/components/responses/Problem"
           description: Understood, but cannot be done.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     get:
       operationId: getRegistriesByKindById
       summary: One registry entry
@@ -5524,6 +5648,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     put:
       operationId: putRegistriesByKindById
       summary: Add (201) or replace one entry
@@ -5584,6 +5711,9 @@ paths:
         "422":
           $ref: "#/components/responses/Problem"
           description: Understood, but cannot be done.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/registries/positions:
     get:
       operationId: getRegistriesPositions
@@ -5614,6 +5744,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/registries/positions/{name}:
     put:
       operationId: putRegistriesPositionsByName
@@ -5672,6 +5805,9 @@ paths:
         "422":
           $ref: "#/components/responses/Problem"
           description: Understood, but cannot be done.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/schedules:
     get:
       operationId: getSchedules
@@ -5737,7 +5873,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     post:
       operationId: postSchedules
       summary: Schedule a task; the run acts as you
@@ -5820,7 +5956,7 @@ paths:
           description: Understood, but cannot be done.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/schedules/{id}:
     delete:
       operationId: deleteSchedulesById
@@ -5849,7 +5985,7 @@ paths:
           description: Conflicts with something that exists.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     get:
       operationId: getSchedulesById
       summary: One scheduled task
@@ -5878,7 +6014,7 @@ paths:
           description: Signed in, but without the scope this needs.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     patch:
       operationId: patchSchedulesById
       summary: Change a pending scheduled task
@@ -5940,7 +6076,7 @@ paths:
           description: Understood, but cannot be done.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/schedules/{id}/pause:
     post:
       operationId: postSchedulesByIdPause
@@ -5980,7 +6116,7 @@ paths:
           description: Conflicts with something that exists.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/schedules/{id}/resume:
     post:
       operationId: postSchedulesByIdResume
@@ -6020,7 +6156,7 @@ paths:
           description: Conflicts with something that exists.
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/secrets:
     get:
       operationId: getSecrets
@@ -6070,6 +6206,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/secrets/{name}:
     delete:
       operationId: deleteSecretsByName
@@ -6096,6 +6235,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     put:
       operationId: putSecretsByName
       summary: Store a secret (write-only)
@@ -6147,6 +6289,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/security-events:
     get:
       operationId: getSecurityEvents
@@ -6205,6 +6350,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/sessions:
     get:
       operationId: getSessions
@@ -6267,6 +6415,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/sessions/{sessionId}:
     delete:
       operationId: deleteSessionsBySessionId
@@ -6293,6 +6444,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     get:
       operationId: getSessionsBySessionId
       summary: One conversation
@@ -6322,6 +6476,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     patch:
       operationId: patchSessionsBySessionId
       summary: Rename a conversation
@@ -6368,6 +6525,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/sessions/{sessionId}/cancel:
     post:
       operationId: postSessionsBySessionIdCancel
@@ -6410,6 +6570,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/sessions/{sessionId}/compact:
     post:
       operationId: postSessionsBySessionIdCompact
@@ -6490,6 +6653,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/sessions/{sessionId}/context:
     get:
       operationId: getSessionsBySessionIdContext
@@ -6563,6 +6729,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/sessions/{sessionId}/events:
     get:
       operationId: getSessionsBySessionIdEvents
@@ -6627,6 +6796,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/sessions/{sessionId}/media:
     get:
       operationId: getSessionsBySessionIdMedia
@@ -6664,6 +6836,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     post:
       operationId: postSessionsBySessionIdMedia
       summary: Upload a file to attach to a message (raw bytes in the body)
@@ -6732,6 +6907,9 @@ paths:
         "415":
           $ref: "#/components/responses/Problem"
           description: Error.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/sessions/{sessionId}/messages:
     get:
       operationId: getSessionsBySessionIdMessages
@@ -6787,6 +6965,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     post:
       operationId: postSessionsBySessionIdMessages
       summary: Send a message to a conversation
@@ -6923,6 +7104,9 @@ paths:
         "429":
           $ref: "#/components/responses/Problem"
           description: Too many requests.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/sessions/{sessionId}/model:
     put:
       operationId: putSessionsBySessionIdModel
@@ -6987,6 +7171,9 @@ paths:
         "422":
           $ref: "#/components/responses/Problem"
           description: Understood, but cannot be done.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/sessions/{sessionId}/stream:
     get:
       operationId: getSessionsBySessionIdStream
@@ -7030,6 +7217,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/sessions/{sessionId}/tools:
     get:
       operationId: getSessionsBySessionIdTools
@@ -7114,6 +7304,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
     patch:
       operationId: patchSessionsBySessionIdTools
       summary: Switch tools off or on for this conversation only (or replace its whole selector)
@@ -7264,6 +7457,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/system/restart:
     post:
       operationId: postSystemRestart
@@ -7302,6 +7498,9 @@ paths:
         "409":
           $ref: "#/components/responses/Problem"
           description: Conflicts with something that exists.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/tools:
     get:
       operationId: getTools
@@ -7357,6 +7556,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /api/v2/users/{userId}/data:
     delete:
       operationId: deleteUsersByUserIdData
@@ -7414,6 +7616,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /health:
     get:
       operationId: getHealth
@@ -7525,7 +7730,7 @@ paths:
                   - ready
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /mcp:
     post:
       operationId: postMcp
@@ -7562,6 +7767,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: Not found (or not yours).
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /media/{id}:
     get:
       operationId: getMediaById
@@ -7619,6 +7827,9 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /oauth/.well-known/openid-configuration:
     get:
       operationId: getOauth-.wellKnownOpenidConfiguration
@@ -7691,7 +7902,7 @@ paths:
           description: Not found (or not yours).
         "503":
           $ref: "#/components/responses/Problem"
-          description: A part of the system this needs is not running.
+          description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.
   /oauth/flows/{id}:
     get:
       operationId: getOauthFlowsById

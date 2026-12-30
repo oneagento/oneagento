@@ -8,14 +8,22 @@ export interface Me {
   scopes: string[];
 }
 
-/** `out`: the agent answered and does not know this browser. `unreachable`: no answer, so nobody knows. */
-export type SignIn = { state: "checking" | "out" | "unreachable" } | { state: "in"; me: Me };
+/**
+ * `out`: the agent answered and does not know this browser. `unreachable`: no answer, so nobody knows.
+ * `unsure`: the agent answers, but cannot check the sign-in just now; it may still be good.
+ */
+export type SignIn = { state: "checking" | "out" | "unreachable" | "unsure" } | { state: "in"; me: Me; /** Without the token that was sent: it no longer works. */ dropped?: true };
 
 export async function whoAmI(apiBaseUrl: string, token: string): Promise<SignIn> {
   try {
     const r = await apiFetch(apiBaseUrl, token, "/api/v2/me");
     if (r.ok) return { state: "in", me: await r.json() };
-    return { state: r.status === 401 ? "out" : "unreachable" };
+    if (r.status === 503 || r.status === 429) return { state: "unsure" };
+    if (r.status !== 401) return { state: "unreachable" };
+    if (!token) return { state: "out" };
+    // An agent that trusts its own computer does so only without a token: one that is refused is in the way.
+    const bare = await whoAmI(apiBaseUrl, "");
+    return bare.state === "in" ? { ...bare, dropped: true } : { state: "out" };
   } catch {
     return { state: "unreachable" };
   }

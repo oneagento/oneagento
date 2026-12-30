@@ -1,0 +1,122 @@
+# Write a plugin
+
+Most things are settings: models, tools over [MCP](mcp.md), sign-ins, alerts. Write a plugin when there is no setting for what you
+need. A plugin runs inside the agent and may do everything the agent may, so only use code you trust.
+
+## The smallest plugin
+
+A folder with two files, for example `plugins/hello` next to your instance folder `.agento`:
+
+```json
+{ "name": "hello", "version": "1.0.0", "type": "module", "exports": "./index.mjs" }
+```
+
+```js
+// index.mjs
+export function agentoFeature() {
+  return {
+    name: 'hello',
+    plugin: {
+      name: 'hello',
+      setup(ctx) {
+        ctx.logger.info('hello from a plugin');
+      },
+    },
+  };
+}
+```
+
+Name it in the settings. A path starts at the instance folder:
+
+```yaml
+plugins: ["../plugins/hello"]
+```
+
+Restart the agent. `agento plugin list` shows whether it was loaded. A plugin that fails is reported by `agento doctor`; the agent
+runs on without it.
+
+## A sign-in of your own
+
+First check whether [`jwt` or `ask_url`](sign-in.md) fits. If your tokens need something else, add a type to the list of sign-ins:
+
+```js
+// index.mjs
+export function agentoFeature() {
+  return {
+    name: 'ticket-sign-in',
+    plugin: {
+      name: 'ticket-sign-in',
+      setup(ctx) {
+        ctx.register({ kind: 'authenticator' }, 'ticket', (options, services) => ({
+          async authenticate(request) {
+            const ticket = request.headers['x-ticket'] ?? '';
+            if (!ticket) return undefined; // nothing for me to look at
+
+            let person;
+            try {
+              person = await lookUp(ticket, services.resolveSecret(options.secret));
+            } catch {
+              // I cannot tell now: the caller hears 503 and keeps the ticket.
+              throw Object.assign(new Error('the ticket system does not answer'), { code: 'sign_in_unavailable' });
+            }
+            if (!person) return { refused: true }; // there was a ticket, and it is not good
+
+            return { kind: 'login', id: `login:ticket-${person.id}`, userId: `ticket-${person.id}` };
+          },
+        }));
+      },
+    },
+  };
+}
+
+async function lookUp(ticket, secret) {
+  const answer = await fetch('https://tickets.example.com/check', {
+    method: 'POST', headers: { 'x-api-key': secret }, body: ticket, redirect: 'error', signal: AbortSignal.timeout(5000),
+  });
+  if (answer.status === 404) return undefined;
+  if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
+  return answer.json();
+}
+```
+
+```yaml
+plugins: ["../plugins/ticket-sign-in"]
+auth:
+  authenticators:
+    - { type: operator_token, role: operator }
+    - { type: ticket, role: member, secret: "${secret:TICKET_KEY}" }
+  roles:
+    member: { scopes: ["chat:send", "sessions:own"], rate_per_minute: 20 }
+```
+
+**The four answers**
+
+| You return | Meaning | The caller hears |
+|---|---|---|
+| an identity | I know this person | what they asked for |
+| `undefined` | There was nothing for me to look at | the next type is asked |
+| `{ refused: true }` | There was a credential for me, and it is wrong | 401, unless another type knows them |
+| throw with `code: 'sign_in_unavailable'` | I cannot tell now | 503, unless another type knows them |
+
+**The identity**
+
+- `kind: 'login'` marks a person from outside. Their messages are untrusted, like those of every outside caller.
+- `userId` decides whose conversations and memory these are. Build it from an id that never changes, with a prefix of your own, so that it
+  never meets the user of another sign-in.
+- `id` is `login:` and the `userId`. It counts for the message limit and in the logs.
+- `role` is optional and overrides the `role` in the settings. `attributes` (texts only) go along to tools of plugins.
+
+**Rules that keep it safe**
+
+- Check on every call. The agent asks each time, and again once a minute for open connections. If the check is slow, remember a good
+  answer for a minute, by a hash of the ticket.
+- Never log the credential, and never send it anywhere but to the system that gave it out.
+- Do not read cookies: browsers send them along with requests that other websites make.
+- `request.transport` is `http`, `ws` or `channel`. In a browser's WebSocket the credential comes as `Authorization: Bearer …`, made
+  from the first message, so read that too when your page uses the socket.
+
+## Other things a plugin can add
+
+`ctx.register({ kind }, name, value)` works the same way for every kind of extension. The plugins of OneAgento are the examples to read,
+in the folder `plugins` of the [repository](https://github.com/oneagento/oneagento/tree/main/plugins): tools (`tools-image`), an alert or
+message source (`triggers-social`), a shared store for limits (`bus-redis`). The interfaces may still change before 1.0.0.

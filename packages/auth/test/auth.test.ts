@@ -9,7 +9,7 @@ import { migrate, openDb } from '@oneagento/store';
 import type { Db } from '@oneagento/store';
 import { FakeClock, rateLimiterConformance, testDsn } from '@oneagento/testkit';
 import {
-  ApiKeyStore, AuthService, POSTURE_RULES, PostureService, coreRules, registerSecuritySchema, BUILTIN_AUTHENTICATORS, PairingError, PairingService, newPairingCode, channelConfigured, channelContext, httpContext, mintVisitorToken, registerAuthSchema, verifyVisitorToken,
+  ApiKeyStore, AuthService, POSTURE_RULES, PostureService, coreRules, registerSecuritySchema, BUILTIN_AUTHENTICATORS, PairingError, PairingService, Outbound, newPairingCode, channelConfigured, channelContext, httpContext, mintVisitorToken, registerAuthSchema, verifyVisitorToken,
 } from '../src/index.ts';
 import type { AuthContext, AuthenticatorFactory, PostureRule } from '../src/index.ts';
 
@@ -38,6 +38,8 @@ function make(yaml: string, opts: { adminToken?: string | undefined } = { adminT
       clock, adminToken: () => opts.adminToken, apiKeys: () => keys, visitorSecret: () => VISITOR_SECRET, pairing: () => (pairingOn ? pairing : undefined),
       resolveSecret: (v) => { const r = secrets.resolve(v); return r?.ok ? r.value : undefined; },
       platformUser: async (_c, ref) => (ref === '42' ? 'linked-user' : undefined),
+      outbound: () => new Outbound({ interpolate: (v) => ({ value: v, missing: [] }), identity: () => undefined, now: () => clock.now() }),
+      limiter: new MemoryRateLimiter(),
     },
   });
   return { auth, config, state, authenticators };
