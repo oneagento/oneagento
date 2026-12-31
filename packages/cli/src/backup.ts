@@ -20,7 +20,7 @@ const SKIP = ['logs', join('state', 'instance.lock'), join('state', 'instance.fl
  * The SQLite database goes through SQLite's online backup, so it is consistent even while the
  * agent runs. Keys and `secrets.env` are copied with owner-only modes: guard the backup.
  */
-export async function backupInstance(paths: InstancePaths, dsn: string, target: string): Promise<BackupResult> {
+export async function backupInstance(paths: InstancePaths, dsn: string, target: string, prefix = ''): Promise<BackupResult> {
   if (existsSync(target) && readdirSync(target).length) throw new Error(`${target} is not empty; choose a new folder`);
   if (`${resolve(target)}${sep}`.startsWith(`${paths.root}${sep}`)) throw new Error('the backup folder cannot be inside the instance folder');
   mkdirSync(target, { recursive: true, mode: 0o700 });
@@ -44,7 +44,7 @@ export async function backupInstance(paths: InstancePaths, dsn: string, target: 
   });
 
   let database: BackupResult['database'];
-  if (isPostgresDsn(dsn)) database = { copied: false, reason: 'the database is Postgres: back it up with pg_dump' };
+  if (isPostgresDsn(dsn)) database = { copied: false, reason: `the database is Postgres: back it up with pg_dump${prefix ? ` (only this agent: --schema=${prefix})` : ''}` };
   else if (!dbFile) database = { copied: false, reason: 'the database is in memory' };
   else if (!existsSync(dbFile)) database = { copied: false, reason: `${dbFile} does not exist yet` };
   else {

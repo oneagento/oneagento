@@ -70,7 +70,9 @@ export function registerCoreSchema(registry: SchemaRegistry): void {
     'storage',
     z
       .object({
-        dsn: z.string().default('sqlite:./data/agento.db').meta(meta({ description: 'sqlite:<path>, or postgres://user:${secret:PG_PASSWORD}@host:5432/db (add ?schema=name for a schema of its own).' })),
+        dsn: z.string().default('sqlite:./data/agento.db').meta(meta({ description: 'sqlite:<path>, or postgres://user:${secret:PG_PASSWORD}@host:5432/db.' })),
+        prefix: z.string().regex(/^(?!pg_|information_schema$)([a-z_][a-z0-9_]{0,62})?$/, 'lowercase letters, digits and _, starting with a letter, and not with pg_ (for example shop)').default('')
+          .meta(meta({ description: 'Name of this agent in a Postgres database it shares with other agents, e.g. shop: its tables are kept apart as shop.messages and so on (a Postgres schema). Copies of one agent use the same name, other agents another one. Also starts its names in Redis, unless redis.prefix is set. A new name starts with empty tables.' })),
         pool_max: z.number().int().min(1).max(200).default(10).meta(meta({ description: 'Postgres: connections in the pool.' })),
         media_dir: z.string().default('./data/media').meta(meta({ description: 'Folder for uploaded and sent files, relative to the instance folder.' })),
       })

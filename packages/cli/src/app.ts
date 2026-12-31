@@ -10,7 +10,7 @@ import { systemClock } from '@oneagento/contracts';
 import type { Clock } from '@oneagento/contracts';
 import { Kernel, LOCKS, LOGS, LOG_LEVELS, METRICS, MemoryLocks, MemoryRateLimiter, Metrics, RATE_LIMITER, colorWanted, createLogger, describeError, fileSink, jsonSink, mapSink, prettySink, ringSink, sweepLogs, teeSink, token } from '@oneagento/kernel';
 import type { AgentoPlugin, LogLevel, LogSink, Logger, Locks, StartResult } from '@oneagento/kernel';
-import { BLOBS, MEDIA, MediaStore, CONVERSATIONS, ConversationStore, DB, DbOverlayStore, JOBS, JobQueue, LocalBlobStore, PENDING_CALLS, PendingCalls, PgAdvisoryLocks, SECURITY_EVENTS, SecurityEventsRepo, USERS, UsersRepo, dialectOf, isPostgresDsn, migrate, openDb, pgvectorStatus } from '@oneagento/store';
+import { BLOBS, MEDIA, MediaStore, CONVERSATIONS, ConversationStore, DB, DbOverlayStore, JOBS, JobQueue, LocalBlobStore, PENDING_CALLS, PendingCalls, PgAdvisoryLocks, parsePostgresDsn, withTablePrefix, SECURITY_EVENTS, SecurityEventsRepo, USERS, UsersRepo, dialectOf, isPostgresDsn, migrate, openDb, pgvectorStatus } from '@oneagento/store';
 import type { PgvectorState } from '@oneagento/store';
 import type { Db } from '@oneagento/store';
 import { authFeature } from '@oneagento/auth';
@@ -183,7 +183,8 @@ export async function createApp(opts: AppOptions): Promise<App> {
   features.push(optionalPluginAbilities(plugins));
 
   // Boot keys (storage, logging, server) come from the file side only.
-  const bootConfig = buildConfig(registry, sources()).config;
+  const boot = buildConfig(registry, sources());
+  const bootConfig = boot.config;
   const secrets = new SecretResolver([new EnvSecretStore(env), new FileSecretStore(paths.secretsFile)]);
   const redactor = new Redactor();
 
@@ -225,11 +226,17 @@ export async function createApp(opts: AppOptions): Promise<App> {
   let db: Db | undefined;
   let overlay: OverlayStore = new MemoryOverlayStore();
   // A Postgres DSN carries a password: `postgres://agento:${secret:PG_PASSWORD}@host/db` keeps it in secrets.env.
-  const { value: dsn, missing: dsnMissing } = secrets.interpolate(String(getAt(bootConfig, 'storage.dsn')));
-  const dsnPassword = isPostgresDsn(dsn) ? passwordOf(dsn) : undefined;
+  const { value: address, missing: dsnMissing } = secrets.interpolate(String(getAt(bootConfig, 'storage.dsn')));
+  const prefix = String(getAt(bootConfig, 'storage.prefix') ?? '');
+  let dsn = address;
+  // A wrong name counts as none in the settings; here that would mean the tables of whoever else uses this database.
+  const wrongPrefix = isPostgresDsn(address) ? boot.issues.find((i) => i.path === 'storage.prefix' && i.severity !== 'info') : undefined;
+  const dsnPassword = isPostgresDsn(address) ? passwordOf(address) : undefined;
   if (dsnPassword) redactor.add(dsnPassword);
   try {
     if (dsnMissing.length) throw new Error(`storage.dsn refers to ${dsnMissing.join(', ')}, which is not set (agento secrets set ${dsnMissing[0] ?? 'NAME'} <value>)`);
+    if (wrongPrefix) throw new Error('storage.prefix is not a valid name, and without it this agent could use the tables of another');
+    dsn = withTablePrefix(address, prefix);
     const poolMax = Number(getAt(bootConfig, 'storage.pool_max'));
     db = openDb({ dsn, baseDir: paths.root, ...(Number.isFinite(poolMax) && poolMax > 0 ? { poolMax } : {}) });
     const report = await migrate(db);
@@ -237,14 +244,14 @@ export async function createApp(opts: AppOptions): Promise<App> {
     const dbOverlay = new DbOverlayStore(db, (err) => logger.warn('could not save a runtime config change', { error: describeError(err) }));
     await dbOverlay.init();
     overlay = dbOverlay;
-    const kind = dialectOf(db) === 'postgres' ? 'Postgres' : 'SQLite';
+    const kind = dialectOf(db) === 'postgres' ? `Postgres, tables in '${parsePostgresDsn(dsn).schema ?? 'public'}'` : 'SQLite';
     diag.for('store', { critical: true }).ok(report.applied.length ? `${kind}; migrated (${report.applied.length} applied)` : `${kind}; ready`);
     if (report.pgvectorError) logger.warn('could not set up pgvector; vector search stays exact', { error: report.pgvectorError });
     if (report.pgvector) await reportPgvector(db, report.pgvector, diag.for('vectors'));
   } catch (err) {
     db = undefined;
     diag.for('store', { critical: true }).failed(`database unavailable: ${describeError(err)}`, {
-      fix: { kind: 'config', path: 'storage.dsn', hint: isPostgresDsn(dsn) ? 'check that the Postgres server is reachable and the user, password and database are right' : 'check that the path is writable, or set storage.dsn' },
+      fix: wrongPrefix ? { kind: 'config', path: 'storage.prefix', hint: wrongPrefix.message.split(';')[0] ?? '' } : { kind: 'config', path: 'storage.dsn', hint: isPostgresDsn(dsn) ? 'check that the Postgres server is reachable and the user, password and database are right' : 'check that the path is writable, or set storage.dsn' },
     });
   }
 

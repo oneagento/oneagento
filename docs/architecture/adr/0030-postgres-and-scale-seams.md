@@ -373,6 +373,12 @@ The other runs:
 
     #72 still covers MCP OAuth flows, A2A tasks, operations and presence.
 
+13. **Several agents in one database (2026-12-31):** `storage.prefix` names the schema of an agent's tables, and is the default of
+    `redis.prefix`. It is a schema rather than a prefix in each table name: every statement, index and lock follows the
+    `search_path`, a role can be limited to it, and `pg_dump --schema` takes one agent. `?schema=` in the address goes on working. A
+    prefix that is not valid stops the database from opening; falling back to none would mix two agents. Two
+    agents without a prefix cannot be told from two copies of one, so `doctor` only says where the tables are.
+
 ## Consequences
 
 - One codebase and one schema run on SQLite or Postgres. Every change to SQL must keep both

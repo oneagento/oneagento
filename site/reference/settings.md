@@ -672,7 +672,8 @@ Which agents may start sub-agents is each agent's subAgents (allowed, maxDepth, 
 
 | Setting | Default | Applies | What it does |
 |---|---|---|---|
-| `storage.dsn` | `sqlite:./data/agento.db` | file only | sqlite:&lt;path&gt;, or postgres://user:${secret:PG_PASSWORD}@host:5432/db (add ?schema=name for a schema of its own). |
+| `storage.dsn` | `sqlite:./data/agento.db` | file only | sqlite:&lt;path&gt;, or postgres://user:${secret:PG_PASSWORD}@host:5432/db. |
+| `storage.prefix` | *empty* | file only | Name of this agent in a Postgres database it shares with other agents, e.g. shop: its tables are kept apart as shop.messages and so on (a Postgres schema). Copies of one agent use the same name, other agents another one. Also starts its names in Redis, unless redis.prefix is set. A new name starts with empty tables. |
 | `storage.pool_max` | `10` | file only | Postgres: connections in the pool. |
 | `storage.media_dir` | `./data/media` | file only | Folder for uploaded and sent files, relative to the instance folder. |
 
@@ -814,7 +815,7 @@ Plugin `@oneagento/bus-redis`: replicas of one instance share events, rate limit
 | Setting | Default | Applies | What it does |
 |---|---|---|---|
 | `redis.url` | *empty* | restart | The Redis server, e.g. redis://redis:6379/0 or rediss://user:${secret:REDIS_PASSWORD}@host:6380 (TLS). Every replica of this instance points at the same one. Empty: the plugin does nothing. |
-| `redis.prefix` | `agento` | restart | Starts every key and channel name. Replicas of one instance share it; give other instances on the same Redis their own. |
+| `redis.prefix` | *empty* | restart | Starts every key and channel name. Replicas of one instance share it; give other instances on the same Redis their own. Empty: storage.prefix, or `agento` when that is empty too. |
 | `redis.events` | `true` | restart | Send events to the other replicas, so a client connected to any of them sees every conversation live. |
 | `redis.rate_limits` | `true` | restart | Count rate limits (messages, requests, pairing attempts) across replicas. While Redis is unreachable each replica counts on its own. |
 | `redis.locks` | `true` | restart | Keep named locks in Redis. Off: they stay in Postgres (advisory locks) or in the process. |

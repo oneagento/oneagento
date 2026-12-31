@@ -16,6 +16,9 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 - **Models behind a gateway:** `providers[].auth` signs in with a short-lived token (`oauth_client`), a key in a header of its own, or a token
   the agent signs itself, for every provider type and every kind of model. See "Choose models".
 
+- **Several agents in one Postgres database:** `storage.prefix: shop` keeps an agent's tables apart from those of other agents, and its names in Redis
+  too. `agento doctor` says which tables are in use. A database user that may not create schemas can use one an administrator made. See "Run it on
+  a server".
 - **Change settings while the agent runs, also in a container:** `agento config set`, `get`, `show` and the others ask the running agent instead of
   refusing. The new `agento config reload` makes it read `agento.yaml` again and says what is different now and what needs a restart. For a
   service, the signal `SIGHUP` does the same; it used to stop the agent. See "Run it on a server".

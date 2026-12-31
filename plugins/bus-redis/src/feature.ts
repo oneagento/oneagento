@@ -43,8 +43,8 @@ export function busRedisFeature(): Feature {
         z
           .object({
             url: z.string().default('').meta(meta({ description: 'The Redis server, e.g. redis://redis:6379/0 or rediss://user:${secret:REDIS_PASSWORD}@host:6380 (TLS). Every replica of this instance points at the same one. Empty: the plugin does nothing.' })),
-            prefix: z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/, 'letters, digits, _ . - (at most 64)').default('agento')
-              .meta(meta({ description: 'Starts every key and channel name. Replicas of one instance share it; give other instances on the same Redis their own.' })),
+            prefix: z.string().regex(/^[A-Za-z0-9_.-]{0,64}$/, 'letters, digits, _ . - (at most 64)').default('')
+              .meta(meta({ description: 'Starts every key and channel name. Replicas of one instance share it; give other instances on the same Redis their own. Empty: storage.prefix, or `agento` when that is empty too.' })),
             events: z.boolean().default(true).meta(meta({ description: 'Send events to the other replicas, so a client connected to any of them sees every conversation live.' })),
             rate_limits: z.boolean().default(true).meta(meta({ description: 'Count rate limits (messages, requests, pairing attempts) across replicas. While Redis is unreachable each replica counts on its own.' })),
             locks: z.boolean().default(true).meta(meta({ description: 'Keep named locks in Redis. Off: they stay in Postgres (advisory locks) or in the process.' })),
@@ -59,7 +59,9 @@ export function busRedisFeature(): Feature {
       requires: ['engine'],
       setup(ctx) {
         const s = ctx.services;
-        const c = s.get(CONFIG).get<RedisSection>(REDIS_SECTION);
+        const own = s.get(CONFIG).get<RedisSection>(REDIS_SECTION);
+        // One name for the agent in Postgres and Redis, so that setting the first is enough.
+        const c = { ...own, prefix: own.prefix || (s.get(CONFIG).get<string>('storage.prefix') ?? '') || 'agento' };
         const noAlerts = (why: string) => ctx.register(NOTIFY_SINK_TYPES, 'redis', () => ({ unavailable: () => why, deliver: async () => ({ ok: false, permanent: true, error: why }) }));
         if (!c.url) {
           noAlerts('redis.url is not set');

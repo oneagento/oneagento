@@ -175,9 +175,30 @@ storage:
 
 Tables are made at the first start. With the extension pgvector, search by meaning happens inside the database.
 
+### Several agents in one database
+
+Give each agent a name of its own with `prefix`:
+
+```yaml [agento.yaml]
+storage:
+  dsn: "postgres://agento:${secret:PG_PASSWORD}@db.internal:5432/agento"
+  prefix: shop
+```
+
+Its tables are then `shop.messages`, `shop.sessions` and so on, in a Postgres schema called `shop`. The next agent takes `prefix: salon`, and
+neither sees anything of the other. The same name also separates them in Redis.
+
+- **Without a prefix, two agents on one database mix.** They count as copies of one agent, and share conversations, users and changed
+  settings. `agento doctor` shows where the tables are: `Postgres, tables in 'shop'`.
+- **A new prefix starts empty.** The tables from before stay where they were. To take them along, stop the agent and rename the schema
+  before the first start with the new name: `ALTER SCHEMA shop RENAME TO store`.
+- **The database user may not create schemas?** An administrator makes it once: `CREATE SCHEMA shop AUTHORIZATION agento`. With a user of its
+  own for each agent, Postgres itself keeps them apart.
+- **Back up one agent:** `pg_dump --schema=shop agento`.
+
 ## Run several copies
 
-Copies share the work when they use the same Postgres database, the same Redis, and the same media folder. In Docker, use
+Copies share the work when they use the same Postgres database, the same `storage.prefix` if there is one, the same Redis, and the same media folder. In Docker, use
 the full image, and give each copy a `/data` of its own:
 
 ```yaml [agento.yaml]

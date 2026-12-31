@@ -1,12 +1,13 @@
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sql } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FakeClock, testDsn } from '@oneagento/testkit';
+import { FakeClock, testDsn, testingPostgres } from '@oneagento/testkit';
 import { newId } from '@oneagento/contracts';
 import {
-  BlobKeyError, DbOverlayStore, JobQueue, LocalBlobStore, ModelLimitsRepo, SecurityEventsRepo, UnsupportedDsnError, UsersRepo, dialectOf, migrate, openDb,
+  BlobKeyError, DbOverlayStore, JobQueue, LocalBlobStore, ModelLimitsRepo, SecurityEventsRepo, UnsupportedDsnError, UsersRepo, dialectOf, migrate, openDb, withTablePrefix,
 } from '../src/index.ts';
 import type { Db } from '../src/index.ts';
 
@@ -51,6 +52,34 @@ describe('database', () => {
     expect(() => openDb({ dsn: 'mysql://user:pw@host/db' })).toThrow(UnsupportedDsnError);
     expect(() => openDb({ dsn: 'mysql://user:pw@host/db' })).not.toThrow(/pw/);
     expect(() => openDb({ dsn: 'postgres://user@host/db?schema=Bad-Name' })).toThrow(/schema 'Bad-Name'/);
+  });
+
+  it('storage.prefix gives an agent tables of its own in a shared Postgres', async () => {
+    expect(withTablePrefix('postgres://u:p%40w@host/db?sslmode=require', 'shop')).toBe('postgres://u:p%40w@host/db?sslmode=require&schema=shop');
+    expect(withTablePrefix('postgres://u@host/db', '')).toBe('postgres://u@host/db');
+    expect(withTablePrefix('sqlite:./a.db', 'shop')).toBe('sqlite:./a.db');
+    expect(() => withTablePrefix('postgres://u:pw@host/db?schema=salon', 'shop')).toThrow(/'shop'.*'salon'/);
+  });
+
+  it.skipIf(!testingPostgres())('uses a schema an administrator made, and says so when it may not make one', async () => {
+    const name = `t_${process.env.AGENTO_TEST_RUN ?? 'x'}_${randomBytes(4).toString('hex')}`;
+    const as = new URL(process.env.AGENTO_TEST_PG as string);
+    Object.assign(as, { username: name, password: 'pw' });
+    await sql.raw(`CREATE ROLE ${name} LOGIN PASSWORD 'pw'`).execute(db);
+    const guest = async () => {
+      const own = openDb({ dsn: withTablePrefix(as.toString(), name) });
+      const { error } = await migrate(own).catch((err: unknown) => ({ error: String(err) }));
+      await own.destroy();
+      return error;
+    };
+    try {
+      expect(await guest()).toContain(`CREATE SCHEMA ${name} AUTHORIZATION`);
+      await sql.raw(`CREATE SCHEMA ${name} AUTHORIZATION ${name}`).execute(db);
+      expect(await guest()).toBeUndefined();
+    } finally {
+      await sql.raw(`DROP SCHEMA IF EXISTS ${name} CASCADE`).execute(db);
+      await sql.raw(`DROP ROLE ${name}`).execute(db);
+    }
   });
 
   it('opens Postgres lazily, so a bad postgres:// DSN fails at the first query, not at open', async () => {

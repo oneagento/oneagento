@@ -420,7 +420,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
       const target = resolve(io.cwd, sub);
       return withApp(root, mode, io, async (app) => {
         try {
-          const r = await backupInstance(app.paths, String(app.config.get('storage.dsn')), target);
+          const r = await backupInstance(app.paths, String(app.config.get('storage.dsn')), target, String(app.config.get('storage.prefix')));
           io.out(`✓ Backed up ${app.paths.root} to ${r.target} (${r.files} files${r.database.copied ? ' and the database' : ''}).`);
           if (!r.database.copied) io.out(`! Database not copied: ${r.database.reason}.`);
           io.out('It holds keys and secrets (owner-only). Check it with `agento doctor --home <dir>`; restore by copying it back while the agent is stopped.');

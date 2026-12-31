@@ -7,7 +7,7 @@ import { discordFeature } from '@oneagento/channel-discord';
 import { channelsFeature } from '@oneagento/channels';
 import { CLOCK, SECRETS } from '@oneagento/config';
 import type { Feature } from '@oneagento/config';
-import { ENGINE, HUB, engineFeature } from '@oneagento/engine';
+import { ENGINE, EVENT_BUS, HUB, engineFeature } from '@oneagento/engine';
 import { LLM, MODEL_CATALOG, ModelCatalog, registerLlmSchema } from '@oneagento/llm';
 import type { Gateway } from '@oneagento/llm';
 import { serverFeature } from '@oneagento/server';
@@ -113,5 +113,35 @@ describe.skipIf(!testingPostgres())('replicas on one Postgres (P8-03 step 4)', (
     } finally {
       await dc.close();
     }
+  }, 30_000);
+
+  it('two agents share one database and one Redis, each under its own storage.prefix', async () => {
+    const dc = new FakeDiscord();
+    const names = ['shop', 'salon'].map((n) => `t_${process.env.AGENTO_TEST_RUN ?? 'x'}_${n}_${Math.random().toString(36).slice(2, 8)}`);
+    const yaml = (prefix: string) => [
+      `storage:\n  dsn: "${process.env.AGENTO_TEST_PG ?? ''}"\n  prefix: ${prefix}`,
+      'heartbeat:\n  enabled: true\n  quiet_hours: ["00:00-23:59"]',
+      ...(REDIS ? [`plugins: ["@oneagento/bus-redis"]\nredis:\n  url: "${REDIS}"`] : []),
+    ].join('\n');
+    const [shop, salon] = await Promise.all([replica(yaml(names[0] ?? ''), dc, new FakeLlm([{ text: 'from the shop' }])), replica(yaml(names[1] ?? ''), dc, new FakeLlm([{ text: 'from the salon' }]))]);
+    expect(summary(shop, 'store')).toContain(`Postgres, tables in '${names[0] ?? ''}'`);
+    if (REDIS) expect(summary(salon, 'plugin:bus-redis')).toContain(`(prefix ${names[1] ?? ''})`);
+    // Copies of one agent would share this; two agents each run their own.
+    for (const r of [shop, salon]) await until(() => summary(r, 'plugin:heartbeat').startsWith('on: every'), 5_000);
+
+    const seen: string[] = [];
+    salon.app.kernel.services.get(EVENT_BUS).subscribeAll((e) => void seen.push(e.type), { remote: true });
+    const ask = (r: Replica) => r.app.kernel.services.get(ENGINE).ask({ surface: 'api', principal: operator(), content: [{ type: 'text', text: 'hello' }] });
+    const reply = await ask(shop);
+    expect(reply.text).toBe('from the shop');
+    const store = (r: Replica) => r.app.kernel.services.get(CONVERSATIONS);
+    expect(await store(shop).listSessions({})).toHaveLength(1);
+    expect(await store(salon).listSessions({})).toEqual([]);
+    expect(await store(salon).getSession(reply.sessionId)).toBeUndefined();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(seen).toEqual([]);
+    expect((await ask(salon)).text).toBe('from the salon');
+    expect(await store(salon).listSessions({})).toHaveLength(1);
+    expect(seen.length).toBeGreaterThan(0);
   }, 30_000);
 });

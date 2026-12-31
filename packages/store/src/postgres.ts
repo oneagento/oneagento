@@ -107,6 +107,19 @@ export function parsePostgresDsn(dsn: string): PostgresTarget {
   return { connectionString: url.toString(), ...(schema ? { schema } : {}) };
 }
 
+/**
+ * `storage.prefix` on a Postgres address: the agent's tables live in the schema of that name, so
+ * several agents can share one database. Everything that takes the address (tables, locks) follows it.
+ */
+export function withTablePrefix(dsn: string, prefix: string): string {
+  if (!prefix || !/^postgres(ql)?:\/\//.test(dsn)) return dsn;
+  const { schema } = parsePostgresDsn(dsn);
+  if (schema !== undefined && schema !== prefix) throw new Error(`storage.prefix is '${prefix}', but storage.dsn names the schema '${schema}': keep one of them`);
+  const url = new URL(dsn);
+  url.searchParams.set('schema', prefix);
+  return url.toString();
+}
+
 /** A pool whose clients bind values like the SQLite adapter, behind Kysely's Postgres dialect. */
 export function postgresDialect(dsn: string, opts: { max?: number } = {}): { dialect: PostgresDialect; pool: pg.Pool } {
   const target = parsePostgresDsn(dsn);
@@ -120,7 +133,15 @@ export function postgresDialect(dsn: string, opts: { max?: number } = {}): { dia
   pool.on('error', () => undefined);
   // The schema must exist before the first statement runs in it (once per pool).
   let ready: Promise<unknown> | undefined;
-  const ensureSchema = (client: pg.PoolClient) => (ready ??= client.query(`CREATE SCHEMA IF NOT EXISTS ${target.schema ?? 'public'}`).catch((err: unknown) => {
+  const createSchema = async (client: pg.PoolClient, schema: string) => {
+    // Asked first: `IF NOT EXISTS` needs the right to create schemas even when it is there, made by an administrator.
+    if ((await client.query('SELECT 1 FROM pg_namespace WHERE nspname = $1', [schema])).rows.length) return;
+    await client.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`).catch((err: unknown) => {
+      if ((err as { code?: string }).code !== '42501') throw err;
+      throw new Error(`the database user may not create the schema '${schema}'. An administrator can: CREATE SCHEMA ${schema} AUTHORIZATION <user>`, { cause: err });
+    });
+  };
+  const ensureSchema = (client: pg.PoolClient) => (ready ??= createSchema(client, target.schema ?? 'public').catch((err: unknown) => {
     ready = undefined;
     throw err;
   }));

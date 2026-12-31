@@ -21,3 +21,4 @@ export * from './housekeeping.ts';
 export * from './inbound-state.ts';
 export * from './locks.ts';
 export * from './leases.ts';
+export { parsePostgresDsn, withTablePrefix } from './postgres.ts';

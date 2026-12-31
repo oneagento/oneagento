@@ -443,6 +443,20 @@ describe('running instance (gate G1)', () => {
   });
 });
 
+it('a wrong storage.prefix keeps the database closed instead of using the tables of another agent', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agento-prefix-'));
+  mkdirSync(join(dir, '.agento'));
+  writeFileSync(join(dir, '.agento', 'agento.yaml'), 'storage:\n  dsn: postgres://u:pw@127.0.0.1:1/db\n  prefix: my-shop\n');
+  const app = await createApp({ root: join(dir, '.agento'), mode: 'server', env: {}, listen: false, logSink: () => undefined });
+  try {
+    expect(app.kernel.diagnostics.snapshot().components.find((c) => c.component === 'store')).toMatchObject({
+      status: 'failed', summary: expect.stringContaining('storage.prefix is not a valid name'), fix: { path: 'storage.prefix', hint: expect.stringContaining('lowercase letters') },
+    });
+  } finally {
+    await app.stop();
+  }
+});
+
 describe('settings of a running agent', () => {
   const yaml = (port: number, more = '') => `profile: server_bot\nserver: {host: 127.0.0.1, port: ${port}}\nidentity: {admin_token: "\${secret:MY_ADMIN}"}\n${more}`;
   const env = { MY_ADMIN: 'a-token-of-the-operator' };
