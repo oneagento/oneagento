@@ -16,6 +16,13 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 - **Models behind a gateway:** `providers[].auth` signs in with a short-lived token (`oauth_client`), a key in a header of its own, or a token
   the agent signs itself, for every provider type and every kind of model. See "Choose models".
 
+- **Change settings while the agent runs, also in a container:** `agento config set`, `get`, `show` and the others ask the running agent instead of
+  refusing. The new `agento config reload` makes it read `agento.yaml` again and says what is different now and what needs a restart. For a
+  service, the signal `SIGHUP` does the same; it used to stop the agent. See "Run it on a server".
+- **Fixed: a mistake in `agento.yaml` could take the settings of a running agent away.** After a reload, or a change in the web app while the file was
+  half written, it went on with the defaults, without your roles, sign-ins and locks. Now the settings from before stay in use, and
+  `agento doctor` names the mistake. Changes made while it ran are no longer deleted either when it starts with such a file.
+
 ### New in 1.0.0-rc.5
 
 - **Prove to other systems that it is your agent:** alert webhooks take an `auth` block. It signs each message (Standard Webhooks),

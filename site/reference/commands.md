@@ -115,6 +115,7 @@ What `agento` can do in a terminal. `agento --help` prints the same list.
 | `agento config set <path> <v>` | Change a setting at runtime |
 | `agento config unset <path>` | Remove a runtime change |
 | `agento config reset` | Remove all runtime changes |
+| `agento config reload` | Make the running agent read agento.yaml again; a file with a mistake in the YAML changes nothing |
 
 ## agento secrets
 

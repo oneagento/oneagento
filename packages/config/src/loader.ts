@@ -7,7 +7,7 @@ import type { Dict } from './paths.ts';
 import type { SchemaRegistry } from './schema.ts';
 import { secretNameForPath, secretNamesIn } from './secrets.ts';
 import { envLayer, envProfile, parseYaml } from './sources.ts';
-import type { ConfigIssue } from './sources.ts';
+import type { ConfigIssue, ParsedYaml } from './sources.ts';
 
 export type LayerName = 'default' | `profile:${string}` | 'file' | 'env' | 'runtime';
 
@@ -35,6 +35,8 @@ export interface BuildResult {
   /** Leaf path → the layer that set it. Paths not listed come from schema defaults. */
   provenance: Map<string, LayerName>;
   issues: ConfigIssue[];
+  /** Files and profiles nothing could be read from; their settings are missing in `config`. */
+  unreadable: { what: string; issue: ConfigIssue }[];
   overlay: OverlayResult;
   profiles: string[];
   /** Files read through `include:`, as written. */
@@ -181,13 +183,23 @@ export function validateLenient(registry: SchemaRegistry, input: Dict): { value:
  */
 export function buildConfig(registry: SchemaRegistry, input: LoadInput): BuildResult {
   const issues: ConfigIssue[] = [];
+  const unreadable: BuildResult['unreadable'] = [];
+  const read = (text: string, source: string): ParsedYaml => {
+    const parsed = parseYaml(text, source);
+    issues.push(...parsed.issues);
+    if (parsed.broken) unreadable.push({ what: source, issue: parsed.issues.find((i) => i.severity === 'error') as ConfigIssue });
+    return parsed;
+  };
+  const missing = (what: string, issue: ConfigIssue) => {
+    issues.push(issue);
+    unreadable.push({ what, issue });
+  };
   const provenance = new Map<string, LayerName>();
   const stamp = (data: unknown, layer: LayerName) => {
     for (const path of flatten(data).keys()) provenance.set(path, layer);
   };
 
-  const instance = input.instance ? parseYaml(input.instance.text, input.instance.source) : undefined;
-  if (instance) issues.push(...instance.issues);
+  const instance = input.instance ? read(input.instance.text, input.instance.source) : undefined;
   let instanceData = instance?.data ?? {};
 
   // Format version: older formats are migrated; a format this release does not know is reported.
@@ -212,11 +224,10 @@ export function buildConfig(registry: SchemaRegistry, input: LoadInput): BuildRe
     const path = isAbsolute(rel) ? rel : resolvePath(base, rel);
     const text = input.readFile?.(path);
     if (text === undefined) {
-      issues.push({ severity: 'error', path: 'include', message: `included file '${rel}' could not be read`, source: input.instance?.source, line: instance?.lineOf('include'), fix: `check the path (relative to ${input.instance?.source ?? 'agento.yaml'}) and that the file is readable` });
+      missing(path, { severity: 'error', path: 'include', message: `included file '${rel}' could not be read`, source: input.instance?.source, line: instance?.lineOf('include'), fix: `check the path (relative to ${input.instance?.source ?? 'agento.yaml'}) and that the file is readable` });
       continue;
     }
-    const parsed = parseYaml(text, path);
-    issues.push(...parsed.issues);
+    const parsed = read(text, path);
     if (parsed.data.include !== undefined) issues.push({ severity: 'warning', path: 'include', message: `'${rel}' includes further files; only the instance file's include list is read`, source: path });
     const { include: _nested, ...data } = parsed.data;
     fragments = deepMerge(fragments, data) as Dict;
@@ -232,11 +243,10 @@ export function buildConfig(registry: SchemaRegistry, input: LoadInput): BuildRe
   for (const name of profiles) {
     const found = input.profile?.(name);
     if (!found) {
-      issues.push({ severity: 'warning', path: 'profile', message: `unknown profile '${name}'; ignored`, ...(fromEnv === undefined ? { source: input.instance?.source, line: instance?.lineOf('profile') } : { source: 'env:AGENTO__PROFILE' }), fix: 'name a built-in profile (personal, public_chatbot, server_bot, sandbox, team_node) or a file in profiles/' });
+      missing(`profile ${name}`, { severity: 'warning', path: 'profile', message: `unknown profile '${name}'; ignored`, ...(fromEnv === undefined ? { source: input.instance?.source, line: instance?.lineOf('profile') } : { source: 'env:AGENTO__PROFILE' }), fix: 'name a built-in profile (personal, public_chatbot, server_bot, sandbox, team_node) or a file in profiles/' });
       continue;
     }
-    const parsed = parseYaml(found.text, found.source);
-    issues.push(...parsed.issues);
+    const parsed = read(found.text, found.source);
     fileSide = deepMerge(fileSide, parsed.data) as Dict;
     stamp(parsed.data, `profile:${name}`);
   }
@@ -336,5 +346,5 @@ export function buildConfig(registry: SchemaRegistry, input: LoadInput): BuildRe
     }
   }
 
-  return { config: deepFreeze(validated.value), fileSide, provenance, issues, overlay, profiles, includes, envKeys };
+  return { config: deepFreeze(validated.value), fileSide, provenance, issues, unreadable, overlay, profiles, includes, envKeys };
 }

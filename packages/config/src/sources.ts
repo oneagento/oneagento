@@ -22,6 +22,8 @@ export interface ConfigIssue {
 export interface ParsedYaml {
   data: Dict;
   issues: ConfigIssue[];
+  /** Nothing of the text could be used. */
+  broken: boolean;
   /** 1-based line of the key (or list item) at a path, when it can be found. */
   lineOf(path: string): number | undefined;
   /** 1-based line and column of the key (or list item) at a path. */
@@ -56,22 +58,26 @@ export function parseYaml(text: string, source: string): ParsedYaml {
     fix: 'fix the YAML syntax here (indentation, a missing colon or closing bracket); nothing in this file is read until it parses',
   }));
   let data: unknown;
+  let broken = doc.errors.length > 0;
   try {
     data = doc.errors.length ? {} : doc.toJS();
   } catch (err) {
     issues.push({ severity: 'error', source, message: err instanceof Error ? err.message : String(err) });
     data = {};
+    broken = true;
   }
   if (data === null || data === undefined) data = {};
   if (isCyclic(data)) {
     // `a: &x {b: *x}` makes a value that contains itself; every walk over it would never end.
     issues.push({ severity: 'error', source, message: 'an alias (*name) refers to the value it is inside; the file is ignored' });
     data = {};
+    broken = true;
   }
   if (dropUnsafeKeys(data)) issues.push({ severity: 'error', source, message: `'${UNSAFE_KEY}' is not a setting name; it is ignored`, fix: 'remove it' });
   if (!isDict(data)) {
     issues.push({ severity: 'error', source, message: 'top level must be a mapping (key: value)' });
     data = {};
+    broken = true;
   }
 
   // Points at the key, not the value: a block value starts on the next line.
@@ -97,7 +103,7 @@ export function parseYaml(text: string, source: string): ParsedYaml {
     return { line, column: col };
   };
   const lineOf = (path: string): number | undefined => posOf(path)?.line;
-  return { data: data as Dict, issues, lineOf, posOf };
+  return { data: data as Dict, issues, broken, lineOf, posOf };
 }
 
 const ENV_PREFIX = 'AGENTO__';

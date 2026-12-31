@@ -61,6 +61,7 @@ export const COMMANDS: readonly (readonly [usage: string, description: string])[
   ['config set <path> <v>', 'Change a setting at runtime'],
   ['config unset <path>', 'Remove a runtime change'],
   ['config reset', 'Remove all runtime changes'],
+  ['config reload', 'Make the running agent read agento.yaml again; a file with a mistake in the YAML changes nothing'],
   ['secrets list', 'List secret names (never values)'],
   ['secrets set <NAME>', 'Store a secret: asks for the value without showing it, or reads it from a pipe'],
   ['secrets rm <NAME>', 'Remove a secret'],

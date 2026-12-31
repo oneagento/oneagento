@@ -170,6 +170,61 @@ describe('runtime overlay', () => {
     expect(restarted.explain('agent.name').layer).toBe('runtime');
   });
 
+  it('keeps the settings of a running agent when its file can no longer be read', () => {
+    const { svc, state, store } = service('agent:\n  name: base\nlocks: [server]\n');
+    svc.patch([{ path: 'channels.telegram.allowed_users', value: ['a'] }], operator);
+    for (const broken of ['agent: { name: x', '- a list', '', '  \n']) {
+      state.yaml = broken;
+      const done = svc.reload();
+      expect(done.refused, broken).toHaveLength(1);
+      expect(done.changed).toEqual([]);
+      expect([svc.get('agent.name'), svc.locks(), store.list().length]).toEqual(['base', ['server'], 1]);
+      expect(svc.issues()[0]).toMatchObject({ severity: 'error', message: expect.stringContaining('the settings from before stay in use') });
+    }
+    // A change made meanwhile, from the web app for example, goes on top of the good settings.
+    state.yaml = 'agent: { name: x';
+    expect(svc.patch([{ path: 'channels.telegram.allowed_users', value: ['b'] }], operator).applied).toHaveLength(1);
+    expect([svc.get('agent.name'), svc.get('channels.telegram.allowed_users'), svc.locks()]).toEqual(['base', ['b'], ['server']]);
+    state.yaml = 'agent:\n  name: fixed\n';
+    expect(svc.reload()).toEqual({ changed: expect.arrayContaining(['agent.name']), pendingRestart: [], refused: [] });
+    expect([svc.get('agent.name'), svc.issues()]).toEqual(['fixed', []]);
+  });
+
+  it('keeps them too when an included file or a profile is gone, but not for what was missing from the start', () => {
+    const files: Record<string, string | undefined> = { '/i/more.yaml': 'agent:\n  name: included\n' };
+    let text = 'include: [more.yaml]\n';
+    let profile: string | undefined = 'locks: [server]\n';
+    let built = 0;
+    const svc = new ConfigService({
+      registry: registry(), store: new MemoryOverlayStore(), onBuilt: () => built++,
+      sources: () => ({ instance: { text, source: '/i/agento.yaml' }, profile: (n) => (n === 'mine' && profile ? { text: profile, source: '/i/profiles/mine.yaml' } : undefined), readFile: (p) => files[p], env: {} }),
+    });
+    files['/i/more.yaml'] = undefined;
+    expect(svc.reload().refused[0]?.message).toContain("'more.yaml' could not be read");
+    expect(svc.get('agent.name')).toBe('included');
+    files['/i/more.yaml'] = 'agent:\n  name: again\n';
+    text = 'profile: mine\ninclude: [more.yaml]\n';
+    expect(svc.reload().refused).toEqual([]);
+    expect([svc.get('agent.name'), svc.locks()]).toEqual(['again', ['server']]);
+    profile = undefined;
+    expect(svc.reload().refused[0]?.message).toContain("unknown profile 'mine'");
+    expect(svc.locks()).toEqual(['server']);
+    expect(built).toBe(3);
+
+    // Started with a profile that does not exist: that is known, and other changes still come through.
+    const { svc: other, state } = service('profile: nope\nagent:\n  name: a\n');
+    state.yaml = 'profile: nope\nagent:\n  name: b\n';
+    expect(other.reload()).toMatchObject({ changed: ['agent.name'], refused: [] });
+  });
+
+  it('a file that cannot be read at the start takes no runtime change away', () => {
+    const store = new MemoryOverlayStore();
+    service('agent:\n  name: base\n', {}, store).svc.patch([{ path: 'agent.name', value: 'renamed' }], operator);
+    service('agent: { name', {}, store);
+    expect(store.list()).toHaveLength(1);
+    expect(service('agent:\n  name: base\n', {}, store).svc.get('agent.name')).toBe('renamed');
+  });
+
   it('reload after a file edit drops the stale runtime change', () => {
     const { svc, state } = service('agent:\n  name: base\n');
     svc.patch([{ path: 'agent.name', value: 'renamed' }], operator);

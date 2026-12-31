@@ -81,8 +81,8 @@ auth:
     visitor: { rate_per_minute: 10, tokens_per_day: 50000 }
 ```
 
-The rest of the role stays as the profile has it. Most settings of this profile are locked while it runs: edit the file and
-restart.
+The rest of the role stays as the profile has it. Most settings of this profile are locked while it runs: edit the file, then
+restart or run `agento config reload`.
 
 ## Let your own users sign in
 

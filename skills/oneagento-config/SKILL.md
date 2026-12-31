@@ -80,7 +80,7 @@ Make the smallest change that does it, and keep the user's comments and order. W
 - Put long instructions into `agents/<name>.md` and point to it with `instruction_file`.
 
 Edit the file rather than using `agento config set`. That command stores its change in the database, where the file does not
-show it, and it refuses while the agent runs.
+show it.
 
 ### Keys and tokens
 
@@ -126,19 +126,15 @@ Fix what you caused. If you cannot, put the old text back and say so.
 
 ## 5. Make it take effect
 
-**A running agent does not notice that the file changed.** `config explain` reads the file, so it shows the new value even
-while the agent still uses the old one.
+**A running agent does not notice that the file changed.** While it runs, `config explain` shows what the agent uses, so the
+new value appears only after one of these steps. (Up to 1.0.0-rc.5 it showed the file.)
 
 - **Not running:** nothing to do, the next start uses it.
 - **Restart (always works):** the user presses Ctrl+C where it runs and starts it again (`agento run`, or the project's
   `npm start`). Ask before you stop an agent that you did not start: someone may be waiting for an answer or a reminder.
-- **Without a restart:** with the `personal` profile, from the same computer:
-  ```bash
-  curl -s -X POST http://127.0.0.1:14014/api/v2/config/reload
-  ```
-  Use the port from `server.port`. Do this only after `validate --strict` passes, because a file that cannot be read puts the
-  running agent on defaults. `"issues":[]` means it was read. `agento config explain <path>` has `impact`: `live` and
-  `next_turn` settings now work, anything about a restart needs one.
+- **Without a restart:** `agento config reload`, after `validate --strict` passes. It says which settings are different now and
+  which need a restart. In a container: `docker exec <name> agento config reload`. Versions up to 1.0.0-rc.5 do not have this
+  command; restart those.
 
 A real try costs model tokens, and an agent with tools can act. Offer it, for example `agento task "Say hello"`.
 

@@ -5,10 +5,10 @@ import { parseArgs } from 'node:util';
 import { secretName } from '@oneagento/config';
 import { jsonSink } from '@oneagento/kernel';
 import { RESTART } from '@oneagento/server';
-import type { Actor } from '@oneagento/config';
 import { showIdentity, teamKeygen, teamSign } from './team.ts';
 import { DEFAULT_INIT_PROFILE, RUN_CHANNEL_FLAGS, builtinProfiles, createApp, formatIssue } from './app.ts';
 import type { RunChannel } from './app.ts';
+import { configCommand } from './config-command.ts';
 import { InstanceFolderError, InstanceLockedError, ensureLayout, lockHolder, pathsFor, readIfExists, resolveInstanceRoot, resolveMode } from './instance.ts';
 import { migrateCommand } from './migrate.ts';
 import { backupInstance } from './backup.ts';
@@ -69,14 +69,6 @@ async function runSetup(root: string, mode: RunMode, io: Io): Promise<{ code: nu
     },
     addPlugin: (name) => pluginCommand(root, mode, io, 'add', [name], false),
   }));
-}
-
-function parseValue(raw: string): unknown {
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return raw;
-  }
 }
 
 type ImportOutcome = { added: string[]; skipped: { name: string; reason: string }[]; secrets: string[]; packs: Record<string, string> };
@@ -318,7 +310,6 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
   }
 
   const mode = resolveMode(flags.mode, io.env);
-  const actor: Actor = { kind: 'operator', id: 'cli', via: 'cli' };
 
   if (command === 'init') {
     const root = flags.home ?? io.env.AGENTO_HOME ?? '.agento';
@@ -387,7 +378,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
           io.out(`Instance: ${app.paths.root}\nMode: ${mode}\n${formatReport(snapshot, { verbose: true })}`);
           // This process read the file just now; an agent that runs already may still use what was in it before.
           const pid = lockHolder(app.paths);
-          if (pid && existsSync(app.paths.configFile) && statSync(app.paths.configFile).mtimeMs > statSync(app.paths.lockFile).mtimeMs) io.out(`The agent is running (pid ${pid}), and agento.yaml changed after it started. Restart it to use the changes, unless you reloaded it since.`);
+          if (pid && existsSync(app.paths.configFile) && statSync(app.paths.configFile).mtimeMs > statSync(app.paths.lockFile).mtimeMs) io.out(`The agent is running (pid ${pid}), and agento.yaml changed after it started. Use the changes with \`agento config reload\`, unless you did since.`);
         }
         return snapshot.ready && !app.config.issues().some((i) => i.severity === 'error') ? EXIT.ok : EXIT.usage;
       });
@@ -487,58 +478,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
       return memoryCommand(root, mode, io, sub, { collections: flags.collection ?? [], all: flags.all === true, json: flags.json === true });
 
     case 'config':
-      return withApp(root, mode, io, (app) => {
-        const cfg = app.config;
-        const writing = sub === 'set' || sub === 'unset' || sub === 'reset';
-        const pid = writing ? lockHolder(app.paths) : undefined;
-        if (pid) {
-          io.err(`agento: this instance is running (pid ${pid}); change settings through its API so the running process sees them.`);
-          return EXIT.usage;
-        }
-        switch (sub) {
-          case 'show': {
-            const values = cfg.snapshot().values;
-            if (!flags.source) {
-              io.out(JSON.stringify(redactSecrets(values), null, 2));
-              return EXIT.ok;
-            }
-            for (const path of leafPaths(values)) {
-              const e = cfg.explain(path);
-              io.out(`${path} = ${JSON.stringify(e.value)}   [${e.layer}${e.locked ? ', locked' : ''}]`);
-            }
-            return EXIT.ok;
-          }
-          case 'get':
-          case 'explain': {
-            const path = rest[0];
-            if (!path) return usage(io, `config ${sub} <path>`);
-            const e = cfg.explain(path);
-            if (!e.known) {
-              io.err(`agento: unknown setting '${path}'`);
-              return EXIT.usage;
-            }
-            io.out(sub === 'get' ? JSON.stringify(e.value, null, 2) : JSON.stringify(e, null, 2));
-            return EXIT.ok;
-          }
-          case 'set':
-          case 'unset': {
-            const [path, raw] = rest;
-            if (!path || (sub === 'set' && raw === undefined)) return usage(io, sub === 'set' ? 'config set <path> <value>' : 'config unset <path>');
-            const result = cfg.patch([{ path, value: sub === 'set' ? parseValue(raw as string) : undefined }], actor);
-            for (const r of result.rejected) io.err(`✗ ${r.path}: ${r.reason}`);
-            for (const a of result.applied) {
-              io.out(a.impact === 'restart' ? `✓ ${a.path} saved; takes effect after a restart` : `✓ ${a.path} ${sub === 'set' ? 'set' : 'restored'} (${a.impact.replace('_', ' ')})`);
-            }
-            return result.rejected.length ? EXIT.usage : EXIT.ok;
-          }
-          case 'reset':
-            cfg.reset();
-            io.out('✓ All runtime changes removed; configuration is back to agento.yaml.');
-            return EXIT.ok;
-          default:
-            return usage(io, 'config show|get|explain|set|unset|reset');
-        }
-      });
+      return configCommand(root, mode, io, sub, rest, flags.source === true);
 
     case 'secrets': {
       const [name = '', given] = rest;
@@ -716,28 +656,14 @@ async function run(root: string, mode: RunMode, io: Io, channelsOff: RunChannel[
     io.out(`Instance: ${app.paths.root}   Mode: ${mode}${mode === 'desktop' ? '   Press Ctrl+C to stop.' : ''}`);
   }
 
+  const again = () => {
+    const { changed, pendingRestart, refused } = app.config.reload();
+    if (refused.length) app.logger.error('agento.yaml could not be read again; the settings from before stay in use', { why: refused.map((i) => formatIssue(i)) });
+    else app.logger.info('read agento.yaml again', { changed, ...(pendingRestart.length ? { after_restart: pendingRestart } : {}) });
+  };
   const restart = app.kernel.services.tryGet(RESTART);
-  const signal = await Promise.race([(io.untilSignal ?? untilProcessSignal)(), ...(restart ? [restart.wait().then(() => 'restart' as const)] : [])]);
+  const signal = await Promise.race([(io.untilSignal ?? (() => untilProcessSignal(again)))(), ...(restart ? [restart.wait().then(() => 'restart' as const)] : [])]);
   app.logger.info('shutting down', { signal });
   await app.stop();
   return signal === 'SIGINT' ? EXIT.interrupted : EXIT.ok;
-}
-
-function leafPaths(value: unknown, prefix = ''): string[] {
-  if (Array.isArray(value)) {
-    const identified = value.length > 0 && value.every((v) => typeof v === 'object' && v !== null && typeof (v as { id?: unknown }).id === 'string');
-    return identified ? value.flatMap((v) => leafPaths(v, `${prefix}[${(v as { id: string }).id}]`)) : [prefix];
-  }
-  if (typeof value === 'object' && value !== null) {
-    const entries = Object.entries(value);
-    return entries.length ? entries.flatMap(([k, v]) => leafPaths(v, prefix ? `${prefix}.${k}` : k)) : [prefix];
-  }
-  return [prefix];
-}
-
-function redactSecrets(value: unknown, key = ''): unknown {
-  if (Array.isArray(value)) return value.map((v) => redactSecrets(v));
-  if (typeof value === 'object' && value !== null) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redactSecrets(v, k)]));
-  if (typeof value === 'string' && /(api_?key|token|secret|password)$/i.test(key) && value !== '' && !secretName(value)) return '***';
-  return value;
 }

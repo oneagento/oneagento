@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { EVENT_DESCRIPTIONS } from '@oneagento/contracts';
 import { COMMANDS, OPTIONS } from '../src/help.ts';
 import { main } from '../src/index.ts';
@@ -55,6 +56,11 @@ describe.each(PAGES)('$path', ({ text }) => {
       writeFileSync(file, body);
       if (name?.startsWith('evals/')) {
         expect(loadDataset(file).length).toBeGreaterThan(0);
+        continue;
+      }
+      // Files of Docker and Kubernetes: only that they are YAML can be said here.
+      if (name === 'compose.yaml' || name === 'deployment.yaml') {
+        expect(parse(body)).toBeTypeOf('object');
         continue;
       }
       expect(name ?? 'agento.yaml', 'every YAML example says which file it belongs in').toBe('agento.yaml');

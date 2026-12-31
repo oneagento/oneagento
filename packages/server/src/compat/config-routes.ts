@@ -10,7 +10,7 @@ import { HttpProblem, notFound } from '../http.ts';
 import { CatalogError, MODEL_CATALOG } from '@oneagento/llm';
 import type { CatalogResult } from '@oneagento/llm';
 import type { RouteModule } from '../http.ts';
-import { hideSecrets } from '../routes/admin.ts';
+import { hideSecrets, reloadConfig } from '../routes/admin.ts';
 import { listLogFiles, sessionLog } from '../routes/logs.ts';
 import { applyOrRefuse, registryOf, removeItem, upsertItem } from '../routes/registries.ts';
 import { sessionTools, setSessionTools, toggled } from '../routes/tools.ts';
@@ -296,7 +296,8 @@ export function compatConfigRoutes(knownProviderTypes: () => string[]): RouteMod
     router.add({
       method: 'POST', path: '/config/reload', scope: 'config:write',
       handler: () => {
-        config().reload();
+        const { refused } = reloadConfig(config());
+        if (refused) throw refused;
         return { ok: true, config_source: 'yaml+runtime' };
       },
     });

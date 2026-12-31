@@ -1,5 +1,6 @@
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
+import { isatty } from 'node:tty';
 import { createApp } from './app.ts';
 import type { App } from './app.ts';
 import type { RunMode } from './instance.ts';
@@ -13,7 +14,7 @@ export interface Io {
   env: Record<string, string | undefined>;
   cwd: string;
   /** Resolves when the process should shut down; value is the signal name. Tests inject this. */
-  untilSignal?: () => Promise<'SIGINT' | 'SIGTERM'>;
+  untilSignal?: () => Promise<'SIGINT' | 'SIGTERM' | 'SIGHUP'>;
   /** Prints without a newline. Default: stdout. */
   write?(text: string): void;
   /** Typed input for `agento chat`. Default: stdin. */
@@ -129,10 +130,18 @@ export function letGoOfKeyboard(io: Io): void {
   if (!io.lines) process.stdin.destroy();
 }
 
-export function untilProcessSignal(): Promise<'SIGINT' | 'SIGTERM'> {
+/**
+ * Resolves when the process is asked to stop. SIGHUP has two meanings: a service gets it to read its
+ * settings again (`again`); a program that writes to a terminal gets it when the window is closed, and
+ * stops. (Whether the window is gone cannot be asked: macOS still calls it a terminal.)
+ */
+export function untilProcessSignal(again: () => void): Promise<'SIGINT' | 'SIGTERM' | 'SIGHUP'> {
+  // On Windows it only ever means that the window was closed.
+  const window = process.platform === 'win32' || isatty(1);
   return new Promise((resolve) => {
     process.once('SIGINT', () => resolve('SIGINT'));
     process.once('SIGTERM', () => resolve('SIGTERM'));
+    process.on('SIGHUP', () => (window ? resolve('SIGHUP') : again()));
   });
 }
 

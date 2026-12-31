@@ -2612,7 +2612,10 @@ paths:
     post:
       operationId: postConfigReload
       summary: Re-read agento.yaml and profiles
-      description: Requires `config:write`.
+      description: |-
+        A file that cannot be read (a typo in the YAML, or gone) changes nothing: 422 with `config_unreadable`, and the settings from before stay in use.
+
+        Requires `config:write`.
       tags:
         - Admin
       x-required-scope: config:write
@@ -2640,15 +2643,30 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/ConfigIssue"
+                  changed:
+                    type: array
+                    items:
+                      type: string
+                    description: Settings that are different now.
+                  pendingRestart:
+                    type: array
+                    items:
+                      type: string
+                    description: Settings that take effect after a restart.
                 required:
                   - version
                   - issues
+                  - changed
+                  - pendingRestart
         "401":
           $ref: "#/components/responses/Problem"
           description: Not signed in.
         "403":
           $ref: "#/components/responses/Problem"
           description: Signed in, but without the scope this needs.
+        "422":
+          $ref: "#/components/responses/Problem"
+          description: Understood, but cannot be done.
         "503":
           $ref: "#/components/responses/Problem"
           description: A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now.

@@ -923,7 +923,9 @@ export interface paths {
         put?: never;
         /**
          * Re-read agento.yaml and profiles
-         * @description Requires `config:write`.
+         * @description A file that cannot be read (a typo in the YAML, or gone) changes nothing: 422 with `config_unreadable`, and the settings from before stay in use.
+         *
+         *     Requires `config:write`.
          */
         post: operations["postConfigReload"];
         delete?: never;
@@ -5216,6 +5218,10 @@ export interface operations {
                     "application/json": {
                         version: number;
                         issues: components["schemas"]["ConfigIssue"][];
+                        /** @description Settings that are different now. */
+                        changed: string[];
+                        /** @description Settings that take effect after a restart. */
+                        pendingRestart: string[];
                     };
                 };
             };
@@ -5223,6 +5229,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Signed in, but without the scope this needs. */
             403: components["responses"]["Problem"];
+            /** @description Understood, but cannot be done. */
+            422: components["responses"]["Problem"];
             /** @description A part of the system this needs is not running, or (`sign_in_unavailable`) the sign-in could not be checked just now. */
             503: components["responses"]["Problem"];
         };

@@ -56,6 +56,56 @@ docker run -d --name agento --read-only --tmpfs /tmp --cap-drop ALL \
 - **One container per volume.** A second one on the same data refuses to start. To run several, see
   [Run several copies](#run-several-copies).
 
+## Change settings in a container
+
+Keep `agento.yaml` outside, for example in git, and mount it. The image stays the same everywhere, only the files differ:
+
+```yaml [compose.yaml]
+services:
+  agento:
+    image: agento:dev
+    environment:
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY}"
+    volumes:
+      - agento-data:/data                          # conversations, keys, changes made while it runs
+      - ./agento.yaml:/data/agento.yaml:ro
+      - ./agents:/data/agents:ro
+volumes:
+  agento-data:
+```
+
+| You want to change | Do this |
+|---|---|
+| The file | Edit it, then `docker compose restart agento`. This always works |
+| The file, without a stop | Edit it, then `docker exec agento agento config reload`. See below |
+| One setting, now | `docker exec agento agento config set logging.level debug`, or the web app. It is kept in the database, so it is still there after a restart |
+| What differs between test and production | Environment variables, as [below](#settings-and-secrets-from-outside) |
+
+`config reload` makes the running agent read its files again. It says what is different now and what needs a restart. A file with a
+mistake in the YAML, or a missing one, changes nothing: the settings from before stay in use, and `agento doctor` says so. The signal
+`SIGHUP` does the same for an agent that runs as a service (`docker kill -s HUP agento`, `systemctl reload` with
+`ExecReload=kill -HUP $MAINPID`).
+
+- **A single mounted file can stay the old one.** Many editors, and `git pull`, write a new file and put it in place of the old. The container goes
+  on seeing the old one, or none, until a restart. So if `config reload` sees no change or says that the file is missing, restart.
+- **Nobody should change settings while it runs?** `locks: ["**"]` in the file. A reload still works, because it only reads what you wrote.
+- **Check before you deploy:** `agento validate --strict` fails on any mistake.
+
+In Kubernetes, put the file in a ConfigMap and the keys in a Secret, and restart with `kubectl rollout restart` after a change:
+
+```yaml [deployment.yaml]
+containers:
+  - name: agento
+    image: agento:dev
+    envFrom: [{ secretRef: { name: agento-keys } }]
+    volumeMounts:
+      - { name: data, mountPath: /data }
+      - { name: settings, mountPath: /data/agento.yaml, subPath: agento.yaml }
+volumes:
+  - { name: data, persistentVolumeClaim: { claimName: agento-data } }
+  - { name: settings, configMap: { name: agento-settings } }
+```
+
 ## Without Docker
 
 ```bash

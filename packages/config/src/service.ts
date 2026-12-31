@@ -48,13 +48,42 @@ export interface ConfigServiceOptions {
   /** Re-reads the file side (instance file, profiles, env). Called on load and reload. */
   sources: () => Omit<LoadInput, 'overlay'>;
   now?: () => number;
+  /** Called whenever the settings were read or changed, also when nothing is different now. */
+  onBuilt?: () => void;
   /** When set, literal values written to secret keys are moved into a secret store. */
   secrets?: SecretResolver;
+}
+
+type Input = Omit<LoadInput, 'overlay'>;
+
+/** What a re-read of the files did. */
+export interface ReloadResult {
+  /** Settings that are different now. */
+  changed: string[];
+  /** Settings in the files that take effect after a restart. */
+  pendingRestart: string[];
+  /** Not empty: files that could not be read. Everything stays as it was. */
+  refused: ConfigIssue[];
+}
+
+/** The same input, which keeps every text it gave out: it can be built again after the files have changed. */
+function remembering(input: Input): Input {
+  const memo = <T>(get: ((name: string) => T) | undefined) => {
+    const seen = new Map<string, T>();
+    return get && ((name: string): T => {
+      if (!seen.has(name)) seen.set(name, get(name));
+      return seen.get(name) as T;
+    });
+  };
+  return { ...input, profile: memo(input.profile), readFile: memo(input.readFile) };
 }
 
 /**
  * The live configuration. Readers take an immutable snapshot; writers go through `patch`,
  * which checks locks, who may change the key, and validity before storing a runtime change.
+ *
+ * A file that cannot be read later on (a typo, saved half-way, gone) never takes the settings of a running
+ * agent away: without them its roles, sign-ins and locks would be the defaults. The last good ones stay.
  */
 export class ConfigService {
   private readonly registry: SchemaRegistry;
@@ -62,8 +91,12 @@ export class ConfigService {
   private readonly sources: () => Omit<LoadInput, 'overlay'>;
   private readonly now: () => number;
   private readonly secrets?: SecretResolver;
+  private readonly onBuilt?: () => void;
   private readonly subscribers = new Set<Subscriber>();
   private build!: BuildResult;
+  /** What the settings in effect were built from, and what was unreadable in it already. */
+  private good?: { input: Input; unreadable: ReadonlySet<string> };
+  private refused: ConfigIssue[] = [];
   private live!: Dict;
   private boot?: Dict;
   private version = 0;
@@ -75,6 +108,7 @@ export class ConfigService {
     this.sources = opts.sources;
     this.now = opts.now ?? Date.now;
     this.secrets = opts.secrets;
+    this.onBuilt = opts.onBuilt;
     this.rebuild(false);
   }
 
@@ -98,7 +132,12 @@ export class ConfigService {
   }
 
   issues(): ConfigIssue[] {
-    return [...this.build.issues];
+    return [...this.refused.map((i) => ({ ...i, message: `${i.message}; the settings from before stay in use` })), ...this.build.issues];
+  }
+
+  /** Files and profiles that could not be read when the settings in effect were built: what they say is missing. */
+  unreadable(): ConfigIssue[] {
+    return this.build.unreadable.map((u) => u.issue);
   }
 
   profiles(): string[] {
@@ -110,7 +149,7 @@ export class ConfigService {
    * `/srv/agento.yaml (+ profile personal, + 2 from environment, + 1 runtime change)`.
    */
   describeSources(): string {
-    const src = this.sources();
+    const src = this.input();
     const parts = [
       ...this.build.profiles.map((p) => `profile ${p}`),
       ...this.build.includes.map((f) => `include ${f}`),
@@ -231,8 +270,31 @@ export class ConfigService {
   }
 
   /** Re-reads files and env (after a hand edit or SIGHUP) and notifies subscribers of changes. */
-  reload(): void {
-    this.rebuild(true);
+  reload(): ReloadResult {
+    const changed = this.rebuild(true);
+    return { changed, pendingRestart: [...this.pending.keys()], refused: [...this.refused] };
+  }
+
+  private input(): Input {
+    return this.good?.input ?? this.sources();
+  }
+
+  /** Builds from the files as they are now, or from the last good ones if something can no longer be read. */
+  private read(): BuildResult {
+    const input = remembering(this.sources());
+    const overlay = this.store.list();
+    const built = buildConfig(this.registry, { ...input, overlay });
+    const unreadable = [...built.unreadable];
+    const before = this.good?.input.instance;
+    if (before?.text.trim() && !input.instance?.text.trim()) {
+      unreadable.push({ what: before.source, issue: { severity: 'error', source: before.source, message: 'the file is missing or empty', fix: 'put it back; to go back to the defaults, stop the agent first' } });
+    }
+    // What was unreadable from the start is known, and must not hold back the rest.
+    const fresh = this.good ? unreadable.filter((u) => !this.good?.unreadable.has(u.what)) : [];
+    this.refused = fresh.map((u) => u.issue);
+    if (this.good && fresh.length) return buildConfig(this.registry, { ...this.good.input, overlay });
+    this.good = { input, unreadable: new Set(unreadable.map((u) => u.what)) };
+    return built;
   }
 
   /** Calls `fn` with the changes whose path matches `pattern` (see matchGlob). */
@@ -245,7 +307,7 @@ export class ConfigService {
   /** The settings below `op.path` whose value the change would alter (a removal: what they go back to). */
   private changedLeaves(op: PatchOp): string[] {
     const now = flatten(getAt(this.build.config, op.path), op.path);
-    const without = () => buildConfig(this.registry, { ...this.sources(), overlay: this.store.list().filter((e) => e.path !== op.path) }).config;
+    const without = () => buildConfig(this.registry, { ...this.input(), overlay: this.store.list().filter((e) => e.path !== op.path) }).config;
     const next = flatten(op.value === undefined ? getAt(without(), op.path) : op.value, op.path);
     const out: string[] = [];
     for (const path of new Set([...now.keys(), ...next.keys()])) {
@@ -267,18 +329,20 @@ export class ConfigService {
 
   private validationError(candidate: OverlayEntry): string | undefined {
     const others = this.store.list().filter((e) => e.path !== candidate.path);
-    const trial = buildConfig(this.registry, { ...this.sources(), overlay: [...others, candidate] });
+    const trial = buildConfig(this.registry, { ...this.input(), overlay: [...others, candidate] });
     if (trial.overlay.orphaned.some((e) => e.path === candidate.path)) return 'the item this path refers to does not exist';
     // Cross-reference findings are not refusals: a change may be completed by the next one in the same patch.
     const problem = trial.issues.find((i) => i.severity !== 'info' && !i.rule && i.path && (i.path === candidate.path || i.path.startsWith(`${candidate.path}.`) || i.path.startsWith(`${candidate.path}[`)));
     return problem ? problem.message.replace(/; using the default.*$/, '') : undefined;
   }
 
-  private rebuild(notify: boolean): void {
+  /** Returns the paths of the settings that are different now. */
+  private rebuild(notify: boolean): string[] {
     const before = this.live;
-    this.build = buildConfig(this.registry, { ...this.sources(), overlay: this.store.list() });
+    this.build = this.read();
     // A runtime change the file has since overridden is deleted, not skipped on every load (spec 02 D-17).
-    for (const e of this.build.overlay.dropped) this.store.delete(e.path);
+    // A file that cannot be read has overridden nothing.
+    if (!this.build.unreadable.length) for (const e of this.build.overlay.dropped) this.store.delete(e.path);
     const effective = clone(this.build.config) as Dict;
 
     // Restart-only keys keep their boot value until the process restarts.
@@ -295,7 +359,7 @@ export class ConfigService {
     this.live = freeze(effective);
     this.boot ??= this.live;
     this.version++;
-    if (!notify || !before) return;
+    if (!notify || !before) return [];
 
     const old = flatten(before);
     const next = flatten(this.live);
@@ -303,7 +367,16 @@ export class ConfigService {
     for (const path of new Set([...old.keys(), ...next.keys()])) {
       if (!deepEqual(old.get(path), next.get(path))) changes.push({ path, before: old.get(path), after: next.get(path) });
     }
-    if (changes.length === 0) return;
+    if (changes.length) this.tell(changes);
+    try {
+      this.onBuilt?.();
+    } catch {
+      // as with a subscriber
+    }
+    return changes.map((c) => c.path);
+  }
+
+  private tell(changes: ConfigChange[]): void {
     const snapshot = this.snapshot();
     for (const sub of this.subscribers) {
       const relevant = changes.filter((c) => matchGlob(sub.pattern, c.path));

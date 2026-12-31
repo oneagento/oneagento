@@ -248,7 +248,7 @@ export async function createApp(opts: AppOptions): Promise<App> {
     });
   }
 
-  const config = new ConfigService({ registry, store: overlay, sources, secrets, now: () => clock.now() });
+  const config = new ConfigService({ registry, store: overlay, sources, secrets, now: () => clock.now(), onBuilt: () => reportConfig() });
   const reportConfig = () => {
     // Secrets from any store (environment included) are masked wherever text is stored or shown.
     redactor.add(...secrets.referenced(config.snapshot().values));
@@ -273,7 +273,6 @@ export async function createApp(opts: AppOptions): Promise<App> {
     }
   };
   reportConfig();
-  config.subscribe('**', reportConfig);
   for (const { name } of secrets.names()) redactor.add(secrets.lookup(name));
 
   config.subscribe('logging.level', () => {

@@ -2,6 +2,7 @@ import { LIVE_CONNECTIONS } from '../live.ts';
 import { z } from 'zod';
 import { API_KEYS, AUTH, AUTH_SERVICES, chainOf, mintVisitorToken, normaliseScopes, rolesOf } from '@oneagento/auth';
 import { CONFIG, REDACTOR, SECRETS, secretName } from '@oneagento/config';
+import type { ConfigService } from '@oneagento/config';
 import { hasScope } from '@oneagento/contracts';
 import type { ServiceContainer } from '@oneagento/kernel';
 import { SECURITY_EVENTS } from '@oneagento/store';
@@ -22,6 +23,14 @@ export function hideSecrets(value: unknown, key = ''): unknown {
 }
 
 const sectionOf = (path: string) => /^[^.[]+/.exec(path)?.[0] ?? path;
+
+/** Reads the files again; `refused` when they cannot be read and everything stays as it was. */
+export function reloadConfig(config: ConfigService): { changed: string[]; pendingRestart: string[]; refused?: HttpProblem } {
+  const { refused, ...done } = config.reload();
+  if (!refused.length) return done;
+  const why = refused.map((i) => `${i.message}${i.source ? ` (${i.source}${i.line ? `:${i.line}` : ''})` : ''}`).join('; ');
+  return { ...done, refused: new HttpProblem(422, 'Unprocessable Content', `${why}. Nothing was changed; the settings from before stay in use.`, { code: 'config_unreadable' }) };
+}
 
 export const adminRoutes: RouteModule = (router, services) => {
   const config = () => services.get(CONFIG);
@@ -84,10 +93,17 @@ export const adminRoutes: RouteModule = (router, services) => {
     },
   });
   router.add({
-    method: 'POST', path: '/api/v2/config/reload', scope: 'config:write', summary: 'Re-read agento.yaml and profiles', response: z.object({ version: z.number().int(), issues: z.array(ConfigIssue) }),
-    handler: () => {
-      config().reload();
-      return { version: config().snapshot().version, issues: config().issues() };
+    method: 'POST', path: '/api/v2/config/reload', scope: 'config:write', summary: 'Re-read agento.yaml and profiles', errors: [422],
+    description: 'A file that cannot be read (a typo in the YAML, or gone) changes nothing: 422 with `config_unreadable`, and the settings from before stay in use.',
+    response: z.object({
+      version: z.number().int(), issues: z.array(ConfigIssue),
+      changed: z.array(z.string()).describe('Settings that are different now.'), pendingRestart: z.array(z.string()).describe('Settings that take effect after a restart.'),
+    }),
+    handler: ({ principal }) => {
+      const { changed, pendingRestart, refused } = reloadConfig(config());
+      audit('config.reload', { changed, pendingRestart }, principal.id);
+      if (refused) throw refused;
+      return { version: config().snapshot().version, issues: config().issues(), changed, pendingRestart };
     },
   });
 

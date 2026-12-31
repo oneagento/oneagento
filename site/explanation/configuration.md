@@ -37,12 +37,25 @@ agento config unset logging.level
 agento config reset
 ```
 
+While the agent runs, these commands ask it, so a change is in effect at once and you see what it really uses.
+
 These changes are stored in the database with who made them, and `agento.yaml` stays as you wrote it. If you later change
 the same setting in the file, the file wins and the old change is dropped. Otherwise an experiment from last month would quietly
 hide your new value.
 
 Some settings work at once, others from the next message or after a restart. The
 [settings reference](../reference/settings.md) says which, and `config set` tells you.
+
+## Changing the file while it runs
+
+A running agent does not look at the file by itself: you may be in the middle of writing. When you are done:
+
+```bash
+agento config reload
+```
+
+It reads the files again and says what is different now and what needs a restart. If a file cannot be read, nothing changes and the
+settings from before stay in use.
 
 ## Fixing settings in place
 

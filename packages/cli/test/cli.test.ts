@@ -443,6 +443,86 @@ describe('running instance (gate G1)', () => {
   });
 });
 
+describe('settings of a running agent', () => {
+  const yaml = (port: number, more = '') => `profile: server_bot\nserver: {host: 127.0.0.1, port: ${port}}\nidentity: {admin_token: "\${secret:MY_ADMIN}"}\n${more}`;
+  const env = { MY_ADMIN: 'a-token-of-the-operator' };
+  const run = async (dir: string, ...argv: string[]) => {
+    const t = io(dir, env);
+    const code = await main(argv, t);
+    return { code, out: t.stdout.join('\n'), err: t.stderr.join('\n') };
+  };
+
+  it('`agento config` changes and shows what the running agent uses, and reload reads the file again', async () => {
+    const dir = tmp();
+    const root = join(dir, '.agento');
+    const port = await freePort();
+    ensureLayout(pathsFor(root));
+    const file = join(root, 'agento.yaml');
+    writeFileSync(file, yaml(port, 'logging: {level: info}\nlocks: ["auth.**"]\n'));
+    expect(await run(dir, 'config', 'reload')).toMatchObject({ code: EXIT.usage, err: expect.stringContaining('is not running') });
+    const problems: string[] = [];
+    const app = await createApp({ root, mode: 'server', env, logSink: () => undefined });
+    try {
+      expect((await app.start()).failed).toEqual([]);
+      expect(await run(dir, 'config', 'set', 'logging.level', 'warn')).toEqual({ code: EXIT.ok, out: '✓ logging.level set (live)', err: '' });
+      expect(app.config.get('logging.level')).toBe('warn');
+      expect((await run(dir, 'config', 'get', 'logging.level')).out).toBe('"warn"');
+      expect((await run(dir, 'config', 'show', '--source')).out).toMatch(/^logging\.level = "warn" {3}\[runtime\]$/m);
+      expect(await run(dir, 'config', 'set', 'auth.roles', '{}')).toMatchObject({ code: EXIT.usage, err: expect.stringContaining('config_locked') });
+      expect(await run(dir, 'config', 'get', 'nope.x')).toMatchObject({ code: EXIT.usage, err: expect.stringContaining("unknown setting 'nope.x'") });
+      expect((await run(dir, 'config', 'unset', 'logging.level')).out).toContain('restored');
+      expect(app.config.get('logging.level')).toBe('info');
+
+      // An edited file is used when the agent is told to; until then the command shows what is in effect.
+      writeFileSync(file, yaml(port + 1, 'logging: {level: error}\n'));
+      expect((await run(dir, 'config', 'get', 'logging.level')).out).toBe('"info"');
+      expect(await run(dir, 'config', 'reload')).toEqual({ code: EXIT.ok, out: '✓ Read again. In effect: locks, logging.level\n! After a restart: server.port', err: '' });
+      expect(app.config.get('logging.level')).toBe('error');
+
+      writeFileSync(file, 'logging: { level: debug');
+      expect(await run(dir, 'config', 'reload')).toMatchObject({ code: EXIT.usage, out: '', err: expect.stringMatching(/agento\.yaml:1:\d+\)\. Nothing was changed/) });
+      expect(app.config.get('logging.level')).toBe('error');
+      // Without a token of its own in the file, the agent itself answers.
+      writeFileSync(file, `${yaml(port)}logging: { level: debug`);
+      const generated = await main(['config', 'reload'], Object.assign(io(dir, { ...env, AGENTO__IDENTITY__ADMIN_TOKEN: '${secret:MY_ADMIN}' }), { err: (t: string) => void problems.push(t) }));
+      expect([generated, problems.join()]).toEqual([EXIT.usage, expect.stringMatching(/agento\.yaml:\d+\)\. Nothing was changed; the settings from before stay in use/)]);
+      expect(app.kernel.diagnostics.snapshot().components.find((c) => c.component === 'config')).toMatchObject({ status: 'degraded', detail: expect.stringContaining('the settings from before stay in use') });
+      writeFileSync(file, yaml(port, 'logging: {level: error}\n'));
+      expect((await run(dir, 'config', 'reload')).out).toContain('No setting that can change while it runs is different');
+      expect(app.kernel.diagnostics.snapshot().components.find((c) => c.component === 'config')?.status).toBe('ok');
+      expect((await run(dir, 'config', 'reset')).code).toBe(EXIT.ok);
+    } finally {
+      await app.stop();
+    }
+  });
+
+  it.skipIf(process.platform === 'win32')('a service reads its settings again on SIGHUP and goes on', async () => {
+    const dir = tmp();
+    const root = join(dir, '.agento');
+    const port = await freePort();
+    ensureLayout(pathsFor(root));
+    writeFileSync(join(root, 'agento.yaml'), yaml(port, 'logging: {level: info}\n'));
+    const child = spawn(process.execPath, [fileURLToPath(new URL('../bin/agento.mjs', import.meta.url)), 'run'], { cwd: dir, env: { PATH: process.env.PATH ?? '', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let said = '';
+    for (const s of [child.stdout, child.stderr]) s.on('data', (d: Buffer) => (said += d.toString()));
+    const until = async (part: string) => {
+      for (let i = 0; i < 300 && !said.includes(part); i++) await new Promise((r) => setTimeout(r, 50));
+      expect(said).toContain(part);
+    };
+    try {
+      await until('Instance: ');
+      writeFileSync(join(root, 'agento.yaml'), yaml(port, 'logging: {level: debug}\n'));
+      child.kill('SIGHUP');
+      await until('read agento.yaml again');
+      expect((await run(dir, 'config', 'get', 'logging.level')).out).toBe('"debug"');
+      child.kill('SIGTERM');
+      expect((await once(child, 'exit'))[0]).toBe(0);
+    } finally {
+      child.kill('SIGKILL');
+    }
+  }, 30_000);
+});
+
 it('doctor says when the settings changed after the agent started', async () => {
   const dir = tmp();
   await main(['init'], io(dir));
