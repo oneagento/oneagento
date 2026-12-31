@@ -143,7 +143,10 @@ describe('before_store', () => {
     expect([no.status, no.json.code, no.json.detail]).toEqual([422, 'refused', 'Please do not send names.']);
     expect(await store().listSessions({ limit: 10 })).toEqual([]);
     expect(llm.requests).toEqual([]);
-    const rows = await services().get(DB).selectFrom('security_events').selectAll().where('kind', '=', 'message.refused').execute();
+    // Written behind the answer, so a slow database has it a moment later.
+    const refusals = () => services().get(DB).selectFrom('security_events').selectAll().where('kind', '=', 'message.refused').execute();
+    await until(async () => (await refusals()).length > 0, 'the record of the refusal');
+    const rows = await refusals();
     expect(rows).toHaveLength(1);
     expect(JSON.parse(rows[0]?.detail as string)).toMatchObject({ hook: 'company', when: 'before_store', agent: 'assistant' });
     await app?.stop();
