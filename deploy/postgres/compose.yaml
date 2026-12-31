@@ -10,7 +10,8 @@
 # Back up both: `docker compose exec postgres pg_dump -U agento agento`, and the volume agento-data,
 # which holds the keys and the files.
 #
-# More agents in this database: give each its own AGENTO__STORAGE__PREFIX.
+# More agents in this database: give each its own AGENTO__STORAGE__PREFIX before its first start (an agent that gets a new
+# one later starts with empty tables).
 name: agento-postgres
 
 services:
@@ -25,7 +26,7 @@ services:
       MONITORING_HOOK: "${MONITORING_HOOK:?write it in .env}"
       PG_PASSWORD: "${PG_PASSWORD:?write it in .env}"
       AGENTO__STORAGE__DSN: "postgres://agento:$${secret:PG_PASSWORD}@postgres:5432/agento"
-      AGENTO__STORAGE__PREFIX: "server_bot"
+      # AGENTO__STORAGE__PREFIX: "shop"   # its own tables, for several agents in this database
     volumes:
       - agento-data:/data
       - ../../examples/server-bot/agento.yaml:/data/agento.yaml:ro
