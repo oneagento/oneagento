@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CLOCK, CONFIG, REDACTOR, SECRETS, meta } from '@oneagento/config';
 import type { Feature } from '@oneagento/config';
+import { OUTBOUND } from '@oneagento/auth';
 import { token } from '@oneagento/kernel';
 import { DB, HOUSEKEEPERS, MEDIA, ModelLimitsRepo } from '@oneagento/store';
 import { eraseCaptures, pruneCaptures, writeCapture } from './capture.ts';
@@ -81,7 +82,7 @@ export function llmFeature(options: LlmFeatureOptions = {}): Feature {
         for (const d of BUILTIN_PROVIDERS) ctx.register(LLM_PROVIDERS, d.type, d);
         ctx.services.provide(MODEL_INFO, (services) =>
           new ModelInfoService({
-            config: services.get(CONFIG), secrets: services.get(SECRETS), clock: services.get(CLOCK), logger: ctx.logger, fetch: options.fetch,
+            config: services.get(CONFIG), secrets: services.get(SECRETS), clock: services.get(CLOCK), logger: ctx.logger, fetch: options.fetch, outbound: () => services.tryGet(OUTBOUND),
             store: services.has(DB) ? new ModelLimitsRepo(services.get(DB)) : undefined,
           }),
         );
@@ -116,6 +117,7 @@ export function llmFeature(options: LlmFeatureOptions = {}): Feature {
               pruneCaptures(options.captureDir, captureLimits(services.get(CONFIG), services.get(CLOCK).now()));
             },
             fetch: options.fetch,
+            outbound: () => services.tryGet(OUTBOUND),
           }),
         );
         const check = () => {

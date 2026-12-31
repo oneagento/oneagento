@@ -30,8 +30,9 @@ const LAYERS = {
   testkit: 9,
 };
 // mcp adds HTTP routes (client status now, the /mcp endpoint next) through the server's extension point.
+// llm signs in at providers with the same `auth` block every configured address takes.
 // memory embeds through the LLM gateway (and later asks the summarizer model to reconcile facts).
-const SAME_LAYER_OK = new Set(['config>kernel', 'store>kernel', 'store>config', 'mcp>server', 'a2a>server', 'a2a>tools-core', 'p2p>server', 'p2p>tools-core', 'p2p>triggers', 'memory>llm', 'triggers>server', 'tools-core>server',
+const SAME_LAYER_OK = new Set(['config>kernel', 'store>kernel', 'store>config', 'mcp>server', 'a2a>server', 'a2a>tools-core', 'p2p>server', 'p2p>tools-core', 'p2p>triggers', 'memory>llm', 'llm>auth', 'triggers>server', 'tools-core>server',
   'channels>server', 'channels>triggers', 'channel-telegram>channels', 'channel-telegram>triggers', 'channel-telegram>server', 'channel-discord>channels', 'channel-discord>triggers']);
 
 const errors = [];

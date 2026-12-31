@@ -7,8 +7,10 @@ import { z } from 'zod';
 import { meta, secretRef } from '@oneagento/config';
 import type { SchemaRegistry } from '@oneagento/config';
 import { registryKind } from '@oneagento/kernel';
+import { OutboundAuth } from '@oneagento/auth';
 import type { AudioApi } from './audio.ts';
 import { SPEECH_FORMATS } from './audio.ts';
+import { PROVIDER_AUTH_MODES } from './connection.ts';
 import type { ImageApi } from './images.ts';
 import type { VideoApi } from './videos.ts';
 
@@ -17,6 +19,8 @@ export interface ProviderEntry {
   type: string;
   base_url?: string;
   api_key?: string;
+  /** Instead of `api_key`: how to sign in, e.g. with a short-lived token. */
+  auth?: OutboundAuth;
   headers: Record<string, string>;
   /** AWS region (Bedrock). */
   region?: string;
@@ -239,7 +243,12 @@ export function registerLlmSchema(registry: SchemaRegistry): void {
           region: z.string().optional().meta(meta({ description: 'AWS region (bedrock). Default: AWS_REGION, else us-east-1.' })),
           base_url: z.string().url().optional().meta(meta({ description: 'Address of the API. Unset: the provider\'s own. Needed for openai-compatible.' })),
           api_key: secretRef('API key, as a ${secret:NAME} reference.'),
-          headers: z.record(z.string(), z.string()).default({}).meta(meta({ description: 'Extra HTTP headers sent with every request.' })),
+          auth: OutboundAuth.optional().meta(meta({ description: 'Instead of api_key, for models behind a gateway of your company: `oauth_client` (a short-lived token from a login server), `header` (a key in a header of its own), `basic` or `identity`.' })),
+          headers: z.record(z.string(), z.string()).default({}).meta(meta({ description: 'Extra HTTP headers sent with every request. Secrets are not filled in here; for a key use auth.' })),
+        }).superRefine((p, ctx) => {
+          if (!p.auth) return;
+          if (p.api_key) ctx.addIssue({ code: 'custom', path: ['auth'], message: 'use api_key or auth, not both' });
+          if (!PROVIDER_AUTH_MODES.includes(p.auth.mode)) ctx.addIssue({ code: 'custom', path: ['auth', 'mode'], message: `mode '${p.auth.mode}' does not work for models; use ${PROVIDER_AUTH_MODES.join(', ')}` });
         }),
       )
       .default([])

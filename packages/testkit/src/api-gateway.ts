@@ -1,4 +1,4 @@
-import { createPrivateKey, createPublicKey, generateKeyPairSync, sign } from 'node:crypto';
+import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { createServer, request } from 'node:http';
 import type { IncomingHttpHeaders, IncomingMessage, Server } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
@@ -18,6 +18,8 @@ export class FakeApiGateway {
   header = 'x-jwt-assertion';
   /** Access token → what the signed token says about its owner. */
   readonly clients = new Map<string, Record<string, unknown>>();
+  /** Programs that get an access token for themselves at `/token`: id → secret. */
+  readonly programs = new Map<string, string>();
   /** Requests each client may make; more are answered with 429. */
   allowance = Infinity;
   /** Changes the signed token before it is sent; an empty one leaves the header out. */
@@ -34,6 +36,14 @@ export class FakeApiGateway {
   private readonly server: Server = createServer((req, res) => {
     const say = (status: number, value: unknown) => void res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(value));
     if (req.url === '/jwks') return say(200, { keys: [{ ...createPublicKey(this.key).export({ format: 'jwk' }), kid: 'gw', alg: 'RS256', use: 'sig' }] });
+    if (req.url === '/token') {
+      const [id = '', secret] = Buffer.from((req.headers.authorization ?? '').replace(/^Basic /, ''), 'base64').toString().split(':');
+      req.resume();
+      if (!secret || this.programs.get(id) !== secret) return say(401, { error: 'invalid_client' });
+      const token = randomBytes(12).toString('hex');
+      this.clients.set(token, { sub: id });
+      return say(200, { access_token: token, token_type: 'Bearer', expires_in: 3600 });
+    }
     const onward = this.admit(req);
     if (typeof onward === 'number') return say(onward, { code: 900_000 + onward, message: 'refused by the gateway' });
     const out = request(this.target, { method: req.method, path: onward.path, headers: onward.headers }, (answer) => {

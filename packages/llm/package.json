@@ -10,6 +10,7 @@
     "dist"
   ],
   "dependencies": {
+    "@oneagento/auth": "*",
     "@oneagento/config": "*",
     "@oneagento/contracts": "*",
     "@oneagento/kernel": "*",

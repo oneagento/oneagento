@@ -43,10 +43,13 @@ export type OutboundErrorCode = 'settings' | 'insecure' | 'sign_in' | 'timeout' 
 /** Why a request to a configured address did not get an answer. The text names no secret. */
 export class OutboundError extends Error {
   readonly code: OutboundErrorCode;
-  constructor(code: OutboundErrorCode, message: string) {
+  /** `sign_in`: what the login server answered with. */
+  readonly status?: number;
+  constructor(code: OutboundErrorCode, message: string, status?: number) {
     super(message);
     this.name = 'OutboundError';
     this.code = code;
+    this.status = status;
   }
 }
 
@@ -186,7 +189,7 @@ export class Outbound {
     const json = parseObject(answer.text);
     if (!answer.ok || typeof json?.access_token !== 'string' || !json.access_token) {
       const why = typeof json?.error === 'string' ? ` (${json.error.slice(0, 100)})` : '';
-      throw new OutboundError('sign_in', `the login server gave no token: HTTP ${answer.status}${why}`);
+      throw new OutboundError('sign_in', `the login server gave no token: HTTP ${answer.status}${why}`, answer.status);
     }
     const seconds = Number(json.expires_in);
     const lives = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 300_000;

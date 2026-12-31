@@ -34,7 +34,18 @@ For your own instance, `agento config show --source` prints the values in use an
 | `providers[].region` | *string* | next turn | AWS region (bedrock). Default: AWS_REGION, else us-east-1. |
 | `providers[].base_url` | *string* | next turn | Address of the API. Unset: the provider's own. Needed for openai-compatible. |
 | `providers[].api_key` | *string* | next turn | API key, as a ${secret:NAME} reference. |
-| `providers[].headers` | `{}` | next turn | Extra HTTP headers sent with every request. |
+| `providers[].auth.mode` | *choice* | next turn | `signature`: signs each request (Standard Webhooks). `header`: a fixed key. `basic`: an id and a secret (HTTP Basic). `oauth_client`: a short-lived token from a login server. `identity`: a token signed with this agent's own key, checked with its public key. `none`: only for this computer. |
+| `providers[].auth.secret` | *string* | next turn | signature: the shared secret; make one with `agento auth new-secret`. |
+| `providers[].auth.previous_secret` | *string* | next turn | signature: the secret before, while the receiver changes to the new one. Requests carry both signatures. |
+| `providers[].auth.name` | *string* | next turn | header: its name, e.g. X-Api-Key. |
+| `providers[].auth.value` | *string* | next turn | header: its value. |
+| `providers[].auth.token_url` | *string* | next turn | oauth_client: where the login server gives out tokens. |
+| `providers[].auth.client_id` | *string* | next turn | basic, oauth_client: the id this agent has there. |
+| `providers[].auth.client_secret` | *string* | next turn | basic, oauth_client: its secret. |
+| `providers[].auth.client_auth` | `basic` | next turn | oauth_client: send id and secret in the Authorization header (`basic`) or in the form (`post`). |
+| `providers[].auth.scope` | *string* | next turn | oauth_client: the scope to ask for. |
+| `providers[].auth.audience` | *string* | next turn | identity: who the token is for (default: the address called). oauth_client: sent along when the login server wants one. |
+| `providers[].headers` | `{}` | next turn | Extra HTTP headers sent with every request. Secrets are not filled in here; for a key use auth. |
 
 ### models
 

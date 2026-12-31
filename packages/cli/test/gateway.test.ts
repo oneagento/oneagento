@@ -1,4 +1,6 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -8,7 +10,7 @@ import { authFeature } from '@oneagento/auth';
 import { CLOCK, SECRETS } from '@oneagento/config';
 import { TOOLS, defineTool, engineFeature } from '@oneagento/engine';
 import type { AgentoPlugin } from '@oneagento/kernel';
-import { LLM, MODEL_CATALOG, ModelCatalog, registerLlmSchema } from '@oneagento/llm';
+import { LLM, MODEL_CATALOG, ModelCatalog, llmFeature, registerLlmSchema } from '@oneagento/llm';
 import type { Gateway } from '@oneagento/llm';
 import { serverFeature } from '@oneagento/server';
 import { FakeApiGateway, FakeLlm } from '@oneagento/testkit';
@@ -93,6 +95,49 @@ const until = async (ready: () => boolean) => {
   for (let i = 0; i < 400 && !ready(); i++) await new Promise((r) => setTimeout(r, 20));
   expect(ready()).toBe(true);
 };
+
+describe('with its models behind an API gateway', () => {
+  it('gets a short-lived token there and calls the model with it', async () => {
+    const seen: { path?: string; key?: unknown; user?: unknown }[] = [];
+    const part = (delta: object, finish: string | null = null) => `data: ${JSON.stringify({ id: 'x', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
+    const model = createServer((req, res) => {
+      seen.push({ path: req.url, key: req.headers.authorization, user: req.headers['x-jwt-assertion'] });
+      req.resume();
+      if (!req.url?.endsWith('/chat/completions')) return void res.writeHead(404).end('{}');
+      res.writeHead(200, { 'content-type': 'text/event-stream' }).end(`${part({ role: 'assistant', content: 'Hello from the company' })}${part({}, 'stop')}data: [DONE]\n\n`);
+    });
+    await new Promise<void>((r) => model.listen(0, '127.0.0.1', r));
+    gateway = await new FakeApiGateway().start(`http://127.0.0.1:${(model.address() as AddressInfo).port}`);
+    gateway.context = '/llm/1.0';
+    gateway.programs.set('support-agent', 'program-secret');
+    const root = join(mkdtempSync(join(tmpdir(), 'agento-gateway-')), '.agento');
+    mkdirSync(root, { recursive: true });
+    base = `http://127.0.0.1:${PORTS[nextPort++ % PORTS.length]}`;
+    writeFileSync(join(root, 'agento.yaml'), `
+server: { port: ${new URL(base).port} }
+providers:
+  - id: company
+    type: openai-compatible
+    base_url: "${gateway.url}/llm/1.0/v1"
+    auth: { mode: oauth_client, token_url: "${gateway.url}/token", client_id: support-agent, client_secret: "\${secret:GATEWAY_SECRET}" }
+models: [{ id: main, provider: company, model: any, context_window: 32000 }]
+`);
+    try {
+      app = await createApp({
+        root, mode: 'server', env: { GATEWAY_SECRET: 'program-secret' }, logSink: () => undefined,
+        features: [authFeature({ adminToken: () => admin }), llmFeature({}), engineFeature({ sessionLogDir: join(root, 'logs', 'sessions') }), serverFeature({ mode: 'server' })],
+      });
+      admin = app.adminToken.token;
+      expect((await app.start()).failed).toEqual([]);
+      const res = await fetch(`${base}/api/v2/messages`, { method: 'POST', headers: { connection: 'close', authorization: `Bearer ${admin}`, 'content-type': 'application/json' }, body: JSON.stringify({ text: 'hi', wait: true }) });
+      expect(await res.json()).toMatchObject({ status: 'ok', text: 'Hello from the company' });
+      expect(seen.find((s) => s.path?.endsWith('/chat/completions'))).toEqual({ path: '/v1/chat/completions', key: undefined, user: expect.any(String) });
+    } finally {
+      model.closeAllConnections();
+      model.close();
+    }
+  });
+});
 
 describe('behind an API gateway', () => {
   it('knows each person by the signed token of the gateway, and keeps them apart', async () => {

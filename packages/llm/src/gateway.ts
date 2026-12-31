@@ -1,10 +1,12 @@
 import { APICallError } from '@ai-sdk/provider';
 import type { EmbeddingModelV4, LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4Usage } from '@ai-sdk/provider';
+import type { Outbound } from '@oneagento/auth';
 import { secretName } from '@oneagento/config';
 import type { SecretResolver } from '@oneagento/config';
 import { LlmError } from '@oneagento/contracts';
 import type { ChatChunk, ChatRequest, ChatResult, ChatStream, Clock, EmbedRequest, EmbedResult, EmbeddingIdentity, LlmGateway, ModelRef, ToolCallPart } from '@oneagento/contracts';
 import type { Registry } from '@oneagento/kernel';
+import { STAND_IN, signedFetch } from './connection.ts';
 import { classifyError } from './errors.ts';
 import { didYouMean, keyEnvName } from './hints.ts';
 import { OPENAI_TRANSCRIBE_TYPES, normalAudioMime, speakOpenAi, transcribeOpenAi, transcribeWithChat } from './audio.ts';
@@ -57,6 +59,8 @@ export interface GatewayDeps {
   random?: () => number;
   /** Per-provider circuit breaker (`llm.circuit_breaker`), read live; no breaker when absent. */
   breaker?: () => BreakerSettings;
+  /** Signs in at providers that have `auth`. */
+  outbound?: () => Outbound | undefined;
   /** Called after every provider call, success or failure (debug capture, usage accounting). */
   onCall?: (record: CallRecord) => void;
   /** Reads stored files, so a vision model can be shown the images in the conversation. */
@@ -238,7 +242,7 @@ export class Gateway implements LlmGateway {
     let model = this.cache.get(key);
     if (!model) {
       try {
-        model = descriptor.createChatModel({ provider, model: entry.model, apiKey, fetch: this.deps.fetch });
+        model = descriptor.createChatModel({ provider, model: entry.model, apiKey, fetch: this.fetchFor(provider) });
       } catch (err) {
         throw new LlmError('bad_request', err instanceof Error ? err.message : String(err), { provider: provider.id });
       }
@@ -258,18 +262,24 @@ export class Gateway implements LlmGateway {
 
   /**
    * The provider's own key, or none. Only the entry's own `api_key` is read: a provider without one
-   * never borrows another provider's key. Errors name what to set.
+   * never borrows another provider's key. Errors name what to set. With `auth`: a stand-in, swapped by `fetchFor`.
    */
   private apiKeyOf(provider: ProviderEntry, descriptor: ProviderDescriptor): string | undefined {
-    const secret = this.deps.secrets.resolve(provider.api_key);
+    const { auth } = provider;
+    const secret = this.deps.secrets.resolve(auth ? (auth.client_secret ?? auth.value) : provider.api_key);
     if (secret && !secret.ok) {
       throw new LlmError('auth', `secret '${secret.name}' for provider '${provider.id}' (${provider.type}) is not set — run \`agento secrets set ${secret.name} <value>\` or set the ${secret.name} environment variable`, { provider: provider.id });
     }
+    if (auth) return STAND_IN;
     if (!secret && descriptor.requiresApiKey) {
       const env = keyEnvName(provider.type);
       throw new LlmError('auth', `provider '${provider.id}' (${provider.type}) needs an api_key — add api_key: \${secret:${env}} to it, then run \`agento secrets set ${env} <value>\` or set the ${env} environment variable`, { provider: provider.id });
     }
     return secret?.ok ? secret.value : undefined;
+  }
+
+  private fetchFor(provider: ProviderEntry): typeof fetch | undefined {
+    return provider.auth ? signedFetch(provider, () => this.deps.outbound?.(), this.deps.fetch) : this.deps.fetch;
   }
 
   /**
@@ -283,7 +293,8 @@ export class Gateway implements LlmGateway {
     const where = `model '${r.entry.id}' (${r.entry.model}) at provider '${r.provider.id}' (${r.provider.type}${base ? `, ${base}` : ''})`;
     const key = secretName(r.provider.api_key);
     const hint =
-      err.kind === 'auth' ? (key ? ` — check the key in secret ${key} (\`agento secrets set ${key} <value>\` or the ${key} environment variable)` : ` — give the provider an api_key (\${secret:${keyEnvName(r.provider.type)}})`)
+      err.kind === 'auth' && r.provider.auth ? ` — check auth of provider '${r.provider.id}'`
+      : err.kind === 'auth' ? (key ? ` — check the key in secret ${key} (\`agento secrets set ${key} <value>\` or the ${key} environment variable)` : ` — give the provider an api_key (\${secret:${keyEnvName(r.provider.type)}})`)
       : err.status === 404 ? ` — check that '${r.entry.model}' is a model this provider serves and that base_url is right`
       : err.kind === 'network' ? ' — check base_url and that the server is reachable'
       : '';
@@ -340,10 +351,10 @@ export class Gateway implements LlmGateway {
     if (!descriptor.createEmbeddingModel) throw new LlmError('bad_request', `provider type '${provider.type}' has no embeddings API`);
     const apiKey = this.apiKeyOf(provider, descriptor);
     const key = this.embedKey(entry, provider);
-    const cacheKey = JSON.stringify([key, provider.headers, apiKey ? apiKey.length + apiKey.slice(-4) : '']);
+    const cacheKey = JSON.stringify([key, provider.headers, provider.auth, apiKey ? apiKey.length + apiKey.slice(-4) : '']);
     let model = this.embedCache.get(cacheKey);
     if (!model) {
-      model = descriptor.createEmbeddingModel({ provider, model: entry.model, apiKey, fetch: this.deps.fetch });
+      model = descriptor.createEmbeddingModel({ provider, model: entry.model, apiKey, fetch: this.fetchFor(provider) });
       this.embedCache.set(cacheKey, model);
     }
 
@@ -420,7 +431,7 @@ export class Gateway implements LlmGateway {
       const started = this.deps.clock.now();
       let out: Awaited<ReturnType<typeof callImageApi>>;
       try {
-        out = await callImageApi({ api: target.api, entry: target.entry, provider: target.provider, baseUrl: target.baseUrl, apiKey: target.apiKey, fetch: this.deps.fetch }, request);
+        out = await callImageApi({ api: target.api, entry: target.entry, provider: target.provider, baseUrl: target.baseUrl, apiKey: target.apiKey, fetch: this.fetchFor(target.provider) }, request);
       } catch (raw) {
         const err = classifyError(request.signal?.aborted ? new LlmError('cancelled', 'the image call was cancelled') : raw, { provider: target.provider.id });
         this.recordImage(request, target, attempt, started, undefined, err);
@@ -490,7 +501,7 @@ export class Gateway implements LlmGateway {
    */
   async submitVideo(request: VideoSubmitRequest): Promise<VideoSubmitResult> {
     const target = this.videoTarget(request.model, request.position);
-    const args = { api: target.api, entry: target.entry, provider: target.provider, baseUrl: target.baseUrl, apiKey: target.apiKey, fetch: this.deps.fetch };
+    const args = { api: target.api, entry: target.entry, provider: target.provider, baseUrl: target.baseUrl, apiKey: target.apiKey, fetch: this.fetchFor(target.provider) };
     for (let attempt = 1; ; attempt++) {
       const started = this.deps.clock.now();
       try {
@@ -511,13 +522,13 @@ export class Gateway implements LlmGateway {
   /** Asks once how a job made by `modelId` is doing. */
   async pollVideo(modelId: string, job: VideoJob, signal?: AbortSignal): Promise<VideoPoll> {
     const t = this.videoTarget({ id: modelId });
-    return pollVideoJob({ api: t.api, entry: t.entry, provider: t.provider, baseUrl: t.baseUrl, apiKey: t.apiKey, fetch: this.deps.fetch }, job, signal);
+    return pollVideoJob({ api: t.api, entry: t.entry, provider: t.provider, baseUrl: t.baseUrl, apiKey: t.apiKey, fetch: this.fetchFor(t.provider) }, job, signal);
   }
 
   /** Downloads one finished video of a job made by `modelId`. */
   async downloadVideo(modelId: string, url: string, opts: { maxBytes: number; signal?: AbortSignal }): Promise<GeneratedVideo> {
     const t = this.videoTarget({ id: modelId });
-    const args = { api: t.api, entry: t.entry, provider: t.provider, baseUrl: t.baseUrl, apiKey: t.apiKey, fetch: this.deps.fetch };
+    const args = { api: t.api, entry: t.entry, provider: t.provider, baseUrl: t.baseUrl, apiKey: t.apiKey, fetch: this.fetchFor(t.provider) };
     const submitUrl = videoEndpoint(args);
     return downloadVideo(args, url, { ...opts, ...(submitUrl ? { submitUrl } : {}) });
   }
@@ -608,7 +619,7 @@ export class Gateway implements LlmGateway {
     if (!target.accepts.includes(mime)) throw new LlmError('bad_request', `transcription model '${target.entry.id}' cannot take ${mime} (it takes ${target.accepts.join(', ')}); convert the audio first`);
     const req: TranscribeRequest = { ...request, mime, ...(request.language || target.entry.params.language ? { language: request.language || target.entry.params.language } : {}) };
     const outcome = await this.audioCall('transcription', target, request, () => target.via === 'audio'
-      ? transcribeOpenAi({ entry: target.entry, provider: target.provider, baseUrl: target.baseUrl, apiKey: target.apiKey, fetch: this.deps.fetch }, req)
+      ? transcribeOpenAi({ entry: target.entry, provider: target.provider, baseUrl: target.baseUrl, apiKey: target.apiKey, fetch: this.fetchFor(target.provider) }, req)
       : transcribeWithChat(this.resolve({ id: target.entry.id }).model, target.entry, req));
     return { text: outcome.text, model: { id: target.entry.id, provider: target.provider.id, model: target.entry.model } };
   }
@@ -617,7 +628,7 @@ export class Gateway implements LlmGateway {
   async speak(request: SpeechGatewayRequest): Promise<{ data: Uint8Array; mime: string; model: { id: string; provider: string; model: string } }> {
     const target = this.speechTarget(request.model);
     const out = await this.audioCall('speech', target, request, () =>
-      speakOpenAi({ entry: target.entry, provider: target.provider, baseUrl: target.baseUrl, apiKey: target.apiKey, fetch: this.deps.fetch }, request));
+      speakOpenAi({ entry: target.entry, provider: target.provider, baseUrl: target.baseUrl, apiKey: target.apiKey, fetch: this.fetchFor(target.provider) }, request));
     return { data: out.data, mime: out.mime, model: { id: target.entry.id, provider: target.provider.id, model: target.entry.model } };
   }
 

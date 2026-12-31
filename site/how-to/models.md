@@ -31,6 +31,36 @@ positions:
 A change applies from the next message. The [settings reference](../reference/settings.md) lists every provider type. A
 service that speaks the OpenAI protocol works with `type: openai-compatible` and its `base_url`.
 
+## Use models behind a gateway of your company
+
+Many companies let programs reach models only through a gateway. It keeps the real keys, and wants a short-lived token from each program:
+
+```yaml [agento.yaml]
+providers:
+  - id: company
+    type: openai-compatible
+    base_url: "https://gateway.example.com/llm/v1"
+    auth:
+      mode: oauth_client
+      token_url: "https://login.example.com/oauth2/token"
+      client_id: support-agent
+      client_secret: "${secret:MODELS_CLIENT_SECRET}"
+models:
+  - { id: main, provider: company, model: gpt-large }
+positions:
+  agent: main
+```
+
+The agent asks for the token when it needs one, keeps it until shortly before it ends, and asks for another when the gateway refuses it.
+`auth` takes the place of `api_key`, and works for every provider type and every kind of model:
+
+| `mode` | What the agent sends |
+|---|---|
+| `oauth_client` | A short-lived token of your login server. `scope` and `audience` if it wants them |
+| `header` | A key in a header of its own: `name: Subscription-Key`, `value: "${secret:SUBSCRIPTION_KEY}"` |
+| `basic` | `client_id` and `client_secret` |
+| `identity` | A token the agent signs itself, see [Prove to other systems that it is your agent](prove-identity.md) |
+
 ## Use a model on your own computer
 
 Install [Ollama](https://ollama.com), pull a model that supports tools, and use `type: ollama` as above. No key is

@@ -1,7 +1,9 @@
+import type { Outbound } from '@oneagento/auth';
 import type { SecretResolver } from '@oneagento/config';
 import type { Clock } from '@oneagento/contracts';
 import { describeError } from '@oneagento/kernel';
 import type { Logger } from '@oneagento/kernel';
+import { STAND_IN, signedFetch } from './connection.ts';
 import type { ModelEntry, ProviderEntry } from './providers.ts';
 
 export type WindowSource = 'config' | 'learned' | 'discovered' | 'known' | 'default';
@@ -45,6 +47,8 @@ export interface ModelInfoDeps {
   logger: Logger;
   store?: LimitStore;
   fetch?: typeof fetch;
+  /** Signs in at providers that have `auth`. */
+  outbound?: () => Outbound | undefined;
 }
 
 /** Bundled snapshot of well-known model families (D-MODELINFO); a provider's own answer wins. */
@@ -221,9 +225,9 @@ export class ModelInfoService {
   private async discover(entry: ModelEntry): Promise<{ window: number; maxOutput?: number; detail: string } | undefined> {
     const provider = this.providerOf(entry);
     if (!provider) return undefined;
-    const doFetch = this.deps.fetch ?? fetch;
+    const doFetch = signedFetch(provider, () => this.deps.outbound?.(), this.deps.fetch);
     const timeout = this.setting<number>('discovery_timeout_seconds', 3) * 1000;
-    const key = provider.api_key ? this.deps.secrets.resolve(provider.api_key) : undefined;
+    const key = provider.auth ? { ok: true as const, value: STAND_IN } : provider.api_key ? this.deps.secrets.resolve(provider.api_key) : undefined;
     const auth: Record<string, string> = key?.ok ? { authorization: `Bearer ${key.value}` } : {};
     const base = (provider.base_url ?? DEFAULT_BASE[provider.type] ?? '').replace(/\/+$/, '');
     if (!base) return undefined;
