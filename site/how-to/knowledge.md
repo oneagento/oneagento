@@ -15,7 +15,25 @@ knowledge:
 - `description` matters: the agent decides by it when to look there.
 - `watch: true` picks up changed files within seconds.
 
-It reads text files, with Markdown split by headings. Convert PDF and Word files first.
+## Add documents
+
+Copy the files into one of the `sources` folders on the computer of the agent. There is no upload yet: neither the web app nor
+the API takes documents for a knowledge base.
+
+1. Make the folder before you start the agent, for example `.agento/knowledge/handbook`. If it was missing at
+   the start, the [check below](#check-what-it-finds) says "source not found": make it and restart the agent.
+2. Put the files in. It reads text, Markdown, HTML, CSV, JSON and code, up to 10 MB each (`max_file_mb`). Markdown is split by
+   headings. **Convert PDF and Word files to text first.**
+3. With `watch: true` they are read within seconds. Without it, restart the agent or call the sync address
+   [below](#check-what-it-finds). A file you delete is forgotten in the same way.
+
+With an [embedding model](#search-by-meaning) the embeddings are made as the files are read; there is no separate step.
+
+**On a server or in Docker** the folder is there, not on your own computer. Copy the files over, for example with `scp`, or
+`docker cp knowledge agento:/data/`.
+
+**From the web app** you can set up a base, but not send files: **Settings → Raw config → knowledge → Add entry**, fill in the
+name, the description and the folder, then **Save knowledge**. It works at once, if the folder is there.
 
 ## Search by meaning
 
@@ -40,9 +58,12 @@ knows that it may have missed something, `/health` names the problem, and the mi
 ```bash
 curl -s -H "Authorization: Bearer $TOKEN" $API/api/v2/knowledge
 curl -s -H "Authorization: Bearer $TOKEN" "$API/api/v2/knowledge/search?q=how%20many%20holidays&top_k=3"
+curl -s -X POST -H "Authorization: Bearer $TOKEN" $API/api/v2/knowledge/handbook/sync
 ```
 
-The first shows files, passages and problems for each base. The second is the search the agent does; its `notices` say when
+The first shows files, passages and problems for each base. The last reads new and changed files of one base now.
+
+The second is the search the agent does; its `notices` say when
 a base was searched by words only, is still being read, or could not be searched. If the right passage is
 not there, the agent cannot find it either: reword the document, or set `chunk_size`.
 

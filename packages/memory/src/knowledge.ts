@@ -369,7 +369,8 @@ export class KnowledgeService {
             if (!name) return;
             const full = join(root, name.toString());
             if (!isDir && full !== src) return;
-            if (full.split(sep).some((part) => SKIP_DIRS.has(part))) return;
+            // Only below the source: documents usually live in the instance folder, itself called `.agento`.
+            if (isDir && name.toString().split(sep).some((part) => SKIP_DIRS.has(part))) return;
             this.changed(base.id, full, debounceMs);
           });
           w.on('error', (err) => this.deps.report?.(`knowledge:${base.id}`, `stopped watching ${root}: ${describeError(err)}`));

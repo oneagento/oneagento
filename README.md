@@ -41,7 +41,7 @@ folder you are in. To write the file yourself, start with `agento init`.
 In Docker:
 
 ```bash
-docker run --rm -p 127.0.0.1:14014:14014 -v agento-data:/data ghcr.io/oneagento/agento:1.0.0-rc.4
+docker run --rm -p 127.0.0.1:14014:14014 -v agento-data:/data ghcr.io/oneagento/agento:1.0.0-rc.5
 ```
 
 Complete setups for Docker Compose: a private agent [with Ollama](deploy/ollama/compose.yaml), a website chatbot

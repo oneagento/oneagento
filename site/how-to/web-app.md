@@ -47,6 +47,12 @@ stopped. If it was waiting for your permission, the step is not run.
 You can write the next message meanwhile. It is answered once the current answer is over, or, with
 [`engine.mid_turn: inject`](../reference/settings.md), the agent takes it into account while it works.
 
+## Files and documents
+
+The app shows files the agent sends you, but it cannot upload any yet, neither into a chat nor for the agent to search. To let
+the agent answer from your documents, put them into a folder on its computer: see
+[Answer from your documents](knowledge.md#add-documents).
+
 ## Give access to others
 
 For a program or for somebody else, an [API key](clients.md) can allow exactly what they need. The app takes one under **Use a

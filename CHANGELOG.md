@@ -8,7 +8,7 @@ versions follow [Semantic Versioning](https://semver.org).
 The first release of OneAgento, the successor of the Python AgentO, rebuilt for Node.js. The command, `agento.yaml` and the
 `.agento` folder keep their names.
 
-### New since 1.0.0-rc.4
+### New in 1.0.0-rc.5
 
 - **Prove to other systems that it is your agent:** alert webhooks take an `auth` block. It signs each message (Standard Webhooks),
   sends a key, gets a token from a login server, or sends a token your agent signs itself. New commands: `agento auth new-secret`,
@@ -38,6 +38,10 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 - **For plugins:** a guide, "Write a plugin". A login provider of your own (`auth-provider`). Tools can read a token the page sent along (`ctx.pageSecret`). A sign-in can answer `{ refused: true }` or "cannot tell". Public routes use
   `await identify()` instead of `caller`.
 - **Web app:** your message is shown as it was stored, for example without a pasted key. A message that is not accepted goes back into the box, with the reason.
+- **Fixed:** `watch: true` of a knowledge base did nothing for folders inside the instance folder (`.agento/knowledge/…`): new and changed
+  documents were only read at the next start.
+- **Fixed:** web app, Settings → Raw config: a new entry in a list, for example a knowledge base, could not be saved, because fields left
+  empty were sent as empty texts.
 - **Fixed:** a plain text file (`text/plain`) could not be uploaded with its own type.
 - **Fixed:** a message that was refused (too many, or over the daily allowance) no longer leaves an empty conversation with its first words as the title.
 - **Fixed:** with two mistakes in one list of `agento.yaml` (agents, MCP servers, alert targets …), a correct entry next to them could be

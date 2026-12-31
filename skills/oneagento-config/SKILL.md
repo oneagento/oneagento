@@ -33,7 +33,7 @@ agento doctor                 # its first line names the instance folder it uses
 agento validate --strict
 ```
 
-Everything here is for version **1.0.0-rc.4 or newer**. With an older one, offer to update first: the agent must be stopped,
+Everything here is for version **1.0.0-rc.5 or newer**. With an older one, offer to update first: the agent must be stopped,
 then `agento backup <folder>`, `npm install oneagento@next` in its project folder (or the newer container image), and
 `agento plugin add <name>` for each plugin `agento doctor` calls outdated.
 
@@ -60,7 +60,7 @@ agento config explain scheduler.timezone
 ```
 
 [references/recipes.md](references/recipes.md) has tested YAML for the common wishes: models, Telegram, Discord, schedules,
-alerts, the web app, permissions, MCP, documents, sub-agents, website, server. Read the part you need before writing your own.
+alerts, the web app, permissions, MCP, documents, sub-agents, website, server, sign-in, message checks. Read the part you need before writing your own.
 
 An update of the package does not renew `config.reference.yaml`. After one, run `agento init` again: it leaves an existing
 `agento.yaml` alone and writes the list for the installed version.

@@ -6,38 +6,13 @@
 // tool-config sections, scheduler, media, heartbeat, notifications.sources,
 // ...) get a working editor without any new hand-written component.
 import React from "react";
+import { emptyValueFor, withoutUnset } from "../../lib/schemaValues";
+import type { SchemaNode } from "../../lib/schemaValues";
 
-export interface SchemaNode {
-  type: "string" | "integer" | "number" | "boolean" | "object" | "array";
-  properties?: Record<string, SchemaNode>;
-  items?: SchemaNode;
-  freeform?: boolean;
-  enum?: string[];
-  default?: any;
-  title?: string;
-  description?: string;
-  secret?: boolean;
-  readonly?: boolean;
-  protected?: boolean;
-  widget?: string;
-  required?: string[];
-}
+export type { SchemaNode };
 
 const labelStyle: React.CSSProperties = { fontSize: 12, color: "var(--text-secondary)", display: "flex", flexDirection: "column", gap: 4 };
 const rowStyle: React.CSSProperties = { display: "flex", alignItems: "center", gap: 6 };
-
-function emptyValueFor(node: SchemaNode): any {
-  if (node.type === "object" && node.properties) {
-    const obj: Record<string, any> = {};
-    for (const [k, sub] of Object.entries(node.properties)) obj[k] = emptyValueFor(sub);
-    return obj;
-  }
-  if (node.type === "array") return [];
-  if (node.default !== undefined) return node.default;
-  if (node.type === "boolean") return false;
-  if (node.type === "integer" || node.type === "number") return 0;
-  return "";
-}
 
 const FieldLabel: React.FC<{ node: SchemaNode; children?: React.ReactNode }> = ({ node, children }) => (
   <span style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -122,7 +97,7 @@ const KVObjectField: React.FC<{ node: SchemaNode; value: Record<string, string>;
 const ArrayOfObjectsField: React.FC<{ node: SchemaNode; value: any[]; onChange: (v: any[]) => void }> = ({ node, value, onChange }) => {
   const [openIdx, setOpenIdx] = React.useState<number | null>(null);
   const itemSchema = node.items!;
-  const cardTitle = (item: any, i: number) => item?.name ?? item?.id ?? `Entry ${i + 1}`;
+  const cardTitle = (item: any, i: number) => item?.name || item?.id || `Entry ${i + 1}`;
 
   return (
     <div style={labelStyle}>
@@ -149,7 +124,7 @@ const ArrayOfObjectsField: React.FC<{ node: SchemaNode; value: any[]; onChange: 
                 <SchemaObjectFields
                   schema={itemSchema}
                   value={item}
-                  onChange={next => onChange(value.map((v, j) => (j === i ? next : v)))}
+                  onChange={next => onChange(value.map((v, j) => (j === i ? withoutUnset(itemSchema, next) : v)))}
                 />
               </div>
             )}
@@ -184,6 +159,7 @@ const SchemaLeafField: React.FC<{ node: SchemaNode; value: any; onChange: (v: an
       <label style={labelStyle}>
         <FieldLabel node={node} />
         <select className="inp" value={value ?? ""} onChange={e => onChange(e.target.value)}>
+          {!value && <option value="">not set</option>}
           {node.enum.map(o => <option key={o} value={o}>{o}</option>)}
         </select>
         <FieldNote node={node} />
@@ -195,7 +171,7 @@ const SchemaLeafField: React.FC<{ node: SchemaNode; value: any; onChange: (v: an
       <label style={labelStyle}>
         <FieldLabel node={node} />
         <input
-          className="inp" type="number" value={value ?? 0}
+          className="inp" type="number" value={value ?? ""}
           onChange={e => onChange(node.type === "integer" ? parseInt(e.target.value || "0", 10) : parseFloat(e.target.value || "0"))}
         />
         <FieldNote node={node} />

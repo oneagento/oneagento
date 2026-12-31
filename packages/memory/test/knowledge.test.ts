@@ -184,6 +184,21 @@ describe('knowledge bases (spec 13 §4.12)', () => {
     expect((await kb.status())[0]).toMatchObject({ files: 0, watching: true });
   }, 40_000);
 
+  it('follows a folder inside the instance folder, which is itself called .agento, and still skips node_modules in it', async () => {
+    const docs = join(dir, '.agento', 'knowledge', 'handbook');
+    mkdirSync(join(docs, 'node_modules'), { recursive: true });
+    settings.bases = [base({ id: 'live', sources: [docs], watch: true })];
+    await kb.configure();
+    kb.stopWatching();
+    kb.startWatching(50);
+    await new Promise((r) => setTimeout(r, 300));
+    writeFileSync(join(docs, 'node_modules', 'readme.md'), '# Not ours\n\nSome package.');
+    writeFileSync(join(docs, 'new.md'), '# New\n\nThe billing portal moved.');
+    for (let i = 0; i < 300 && (await store.count('kb_live')) === 0; i++) await new Promise((r) => setTimeout(r, 50));
+    await kb.idle();
+    expect((await kb.status())[0]).toMatchObject({ files: 1, watching: true });
+  }, 40_000);
+
   // TST-0889
   it('stops following folders: an edit still settling is dropped, and later ones are not seen', async () => {
     mkdirSync(join(dir, 'w'));

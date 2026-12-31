@@ -1,6 +1,6 @@
 # Recipes
 
-Each block is a complete part of `agento.yaml` for version 1.0.0-rc.4 or newer. Merge it into the sections that are
+Each block is a complete part of `agento.yaml` for version 1.0.0-rc.5 or newer. Merge it into the sections that are
 already there: every top-level name may appear only once.
 
 - [Models](#models)
@@ -18,6 +18,8 @@ already there: every top-level name may appear only once.
 - [Helper agents](#helper-agents)
 - [Events from other systems](#events-from-other-systems)
 - [Server and website](#server-and-website)
+- [People sign in](#people-sign-in)
+- [Their system sees the messages](#their-system-sees-the-messages)
 - [When something does not work](#when-something-does-not-work)
 
 ## Models
@@ -244,6 +246,18 @@ Name an exact version of a server that npx starts, as above, so that a new relea
 `agento mcp import <file>` takes the servers over and moves their keys into the secret store. With dozens of tools, add
 `tools: { deferred: { enabled: true } }`, so that they are loaded when needed.
 
+When several people use the agent, a server can learn who is asking. Choose the `auth` by what that server understands:
+
+| `auth` of the server | What it gets |
+|---|---|
+| `{ mode: identity }` | A token the agent signs, naming the person. For a server the company can change. Needs `server.public_url` |
+| `{ mode: forward, from: x-user-token, header: x_token }` | The token the company's own page sent with the message |
+| `{ mode: oauth, per: user }` | Each person connects their own account, for example a calendar. Their role needs `connections:own` |
+| `{ mode: oauth_client, … }` | A token for the agent itself from a login server |
+
+Read `how-to/mcp.md` before you set one up. A signed-in customer may only use tools that `trust.untrusted_tools` of the agent
+names.
+
 ## Documents
 
 ```yaml
@@ -256,6 +270,10 @@ knowledge:
 ```
 
 The agent decides by `description` when to look there. It reads text files; convert PDF and Word first.
+
+Documents are added by copying them into that folder on the agent's computer. The web app and the API have no upload for them,
+so do not send the user there. Make the folder before the agent starts: a folder that is missing then is not watched until
+the next start. `watch: true` reads new files within seconds; without it, a restart does.
 
 ## Skills and plugins
 
@@ -317,11 +335,60 @@ the documentation of the installed version.
 
 Any setting can come from the environment instead: `AGENTO__LOGGING__LEVEL=debug`. It wins over the file.
 
+## People sign in
+
+With an account at Google, GitHub or the company's own login server. The user creates the "client" there and enters the
+callback address `<server.public_url>/login/callback/<provider>`, here with `google` at the end; the secret goes in with `agento secrets set`.
+
+```yaml
+server:
+  public_url: "https://agent.example.com"
+auth:
+  providers:
+    google:
+      kind: oidc
+      issuer: "https://accounts.google.com"
+      client_id: "1234-abc.apps.googleusercontent.com"
+      client_secret: "${secret:GOOGLE_CLIENT_SECRET}"
+  authenticators:
+    - { type: operator_token, role: operator }
+    - { type: login, role: staff, who: { domains: [example.com] } }
+  roles:
+    staff: { scopes: ["chat:send", "sessions:own"] }
+```
+
+`who` decides who gets in, so confirm it with the user. With `who: anyone`, the role must name a limited agent (`agent: …`), or
+the server refuses to start. For tokens a company already has (`jwt`, or `ask_url` for its own user service), read
+`how-to/sign-in.md`.
+
+## Their system sees the messages
+
+`before_store` checks what people write, `before_answer` what the agent says, `after_store` sends copies.
+
+```yaml
+message_hooks:
+  - name: privacy
+    when: before_store
+    url: "https://api.example.com/agent-messages"
+    auth: { mode: signature, secret: "${secret:HOOK_SECRET}" }
+    on_error: refuse
+  - name: records
+    when: after_store
+    url: "https://api.example.com/agent-messages"
+    auth: { mode: signature, secret: "${secret:HOOK_SECRET}" }
+```
+
+`on_error` is required for the two checks, and it is the user's choice: `refuse` means nobody can chat while their system is
+down, `allow` means messages pass unchecked. A mistake in an entry refuses every message. Everything people write goes to that
+address, so name it to the user first. `agento auth new-secret` makes the secret. Details: `how-to/message-hooks.md`.
+
 ## When something does not work
 
 | What happens | Look at |
 |---|---|
 | A change has no effect | Restart or reload. Then `agento config explain <path>`: does `layer` say something other than `file`? An environment variable or an earlier runtime change wins over the file |
+| New documents are not found | Is the folder one of the `sources`, and was it there at the start? `watch: true`? PDF or Word? |
+| Every message is refused | `agento doctor`: a mistake in `message_hooks`, or the checking system does not answer |
 | "unknown setting" | Misspelt, or not in this version: search `config.reference.yaml` |
 | All settings seem gone | The YAML cannot be read: `agento validate` names the line |
 | "secret … is not set" | The name in `${secret:…}` must match `agento secrets list` |
