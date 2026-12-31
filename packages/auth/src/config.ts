@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { isValidTimezone, meta, secretRef } from '@oneagento/config';
 import type { ConfigService, SchemaRegistry } from '@oneagento/config';
-import { AskUrlOptions, OWN_USER_PREFIXES } from './ask-url.ts';
+import { AskUrlOptions, OWN_USER_PREFIXES, TokenHeader } from './ask-url.ts';
 import { LoginOptions, LoginProviders } from './login-providers.ts';
 import { isLoopbackName } from './loopback.ts';
 
@@ -42,11 +42,14 @@ export const BUILTIN_ROLES: Record<string, RoleConfig> = {
   p2p_peer: { scopes: ['chat'], agent: '', memory: 'private', rate_per_minute: 30, tokens_per_day: 0, trust: 'untrusted' },
 };
 
+/** Only `header` is checked here: a wrong one would leave the sign-in without a word. */
+const JwtOptions = z.looseObject({ header: TokenHeader });
+
 const Entry = z.looseObject({
   type: z.string().min(1).meta(meta({ description: 'How the caller is recognised: operator_token, local, device_token, api_key, visitor, jwt, ask_url, login or channel_allowlist, or a type a plugin adds. Each takes settings of its own.' })),
   role: z.string().default('').meta(meta({ description: 'Role a recognised caller gets.' })),
 }).superRefine(({ type, role: _role, ...options }, ctx) => {
-  const schema = type === 'ask_url' ? AskUrlOptions : type === 'login' ? LoginOptions : undefined;
+  const schema = type === 'ask_url' ? AskUrlOptions : type === 'login' ? LoginOptions : type === 'jwt' ? JwtOptions : undefined;
   for (const i of schema?.safeParse(options).error?.issues ?? []) ctx.addIssue({ code: 'custom', path: i.path, message: i.message });
 });
 export type AuthenticatorEntry = z.infer<typeof Entry>;

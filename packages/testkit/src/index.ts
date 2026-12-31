@@ -8,3 +8,4 @@ export * from './login-server.ts';
 export * from './mcp-server.ts';
 export * from './calendar.ts';
 export * from './hook-receiver.ts';
+export * from './api-gateway.ts';

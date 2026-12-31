@@ -8,6 +8,12 @@ versions follow [Semantic Versioning](https://semver.org).
 The first release of OneAgento, the successor of the Python AgentO, rebuilt for Node.js. The command, `agento.yaml` and the
 `.agento` folder keep their names.
 
+### New since 1.0.0-rc.5
+
+- **Behind an API gateway:** the sign-in type `jwt` reads the token from the header you name with `header`, so the agent knows each person by the
+  signed token of the gateway. The log says why such a token was refused, and `roles_claim` also takes one text with commas or spaces. See
+  "Let people sign in with their own account".
+
 ### New in 1.0.0-rc.5
 
 - **Prove to other systems that it is your agent:** alert webhooks take an `auth` block. It signs each message (Standard Webhooks),

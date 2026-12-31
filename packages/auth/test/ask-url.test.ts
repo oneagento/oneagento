@@ -1,10 +1,10 @@
 import { createServer } from 'node:http';
 import type { IncomingHttpHeaders, Server, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ConfigService, MemoryOverlayStore, SchemaRegistry, registerCoreSchema } from '@oneagento/config';
 import { MemoryRateLimiter, Registry, memoryLogger } from '@oneagento/kernel';
-import { FakeClock } from '@oneagento/testkit';
+import { FakeApiGateway, FakeClock } from '@oneagento/testkit';
 import { AskUrlOptions, AuthService, BUILTIN_AUTHENTICATORS, Outbound, SignInUnavailable, coreRules, httpContext, registerAuthSchema, registerSecuritySchema } from '../src/index.ts';
 import type { AuthContext, AuthenticatorFactory, AuthServices } from '../src/index.ts';
 
@@ -208,6 +208,62 @@ describe('ask_url', () => {
     expect(codes([one, { ...one, url: 'https://b.example.com/me' }])).toEqual(['jwt_shared_user_prefix:1']);
     expect(codes([one, { ...one, url: 'https://b.example.com/me', user_prefix: 'b-' }])).toEqual([]);
     expect(codes([{ ...one, user_prefix: 'jwt-' }, { type: 'jwt', role: 'member', issuer: 'i', audience: 'a' }])).toEqual(['jwt_shared_user_prefix:1']);
+  });
+});
+
+describe('a signed token in a header of its own', () => {
+  const gateway = new FakeApiGateway();
+  const entry = { type: 'jwt', role: 'member', header: 'X-Gateway-User', issuer: gateway.issuer, user_claim: 'https://example.com/enduser' };
+  const here = (headers: Record<string, string>) => http({ host: '127.0.0.1:14014', ...headers }, '127.0.0.1');
+  const mara = { 'https://example.com/enduser': 'mara' };
+  beforeAll(() => gateway.start('http://127.0.0.1:9'));
+  afterAll(() => gateway.stop());
+
+  it('is read there and nowhere else, with or without "Bearer"', async () => {
+    const { auth } = make([{ ...entry, jwks_url: `${gateway.url}/jwks` }]);
+    const token = gateway.sign(mara);
+    for (const value of [token, `Bearer ${token}`]) expect(await auth.authenticate(http({ 'x-gateway-user': value }))).toMatchObject({ kind: 'jwt', userId: 'jwt-mara', role: 'member', trust: 'untrusted' });
+    expect(await auth.authenticate(as(token))).toBeUndefined();
+    // The gateway may leave its own token in the usual place.
+    expect(await auth.authenticate(http({ authorization: 'Bearer of-the-gateway', 'x-gateway-user': token }))).toMatchObject({ userId: 'jwt-mara' });
+    // Two of them: somebody added one, and nobody can say which is genuine.
+    expect(await auth.authenticate(http({ 'x-gateway-user': `${token}, ${token}` }))).toBeUndefined();
+  });
+
+  it('never makes the owner of a caller on this computer whose token is not good, and says why', async () => {
+    const { auth, log, rejected } = make([{ type: 'local', role: 'operator' }, { ...entry, jwks_url: `${gateway.url}/jwks`, audience: 'support' }]);
+    const why = async (token: string) => {
+      await clock.advance(61_000);
+      log.records.length = 0;
+      expect(await auth.authenticate(here({ 'x-gateway-user': token }))).toBeUndefined();
+      return JSON.stringify(log.records);
+    };
+    expect(await auth.authenticate(here({ 'x-gateway-user': gateway.sign({ ...mara, aud: 'support' }) }))).toMatchObject({ kind: 'jwt' });
+    expect(await why(gateway.sign({ ...mara, aud: 'other' }))).toContain('x-gateway-user: the token is not good: unexpected \\"aud\\"');
+    expect(await why(gateway.sign({ sub: 'mara', aud: 'support' }))).toContain("no user in 'https://example.com/enduser' (setting: user_claim); it has iss, exp, sub, aud");
+    expect(await why('mara')).toContain('not a signed token');
+    // Some gateways write standard base64 unless told otherwise.
+    const [head = '', body = '', sig = ''] = gateway.sign({ ...mara, aud: 'support' }).split('.');
+    expect(await why([head, body, Buffer.from(sig, 'base64url').toString('base64')].join('.'))).toContain('base64url');
+    // A token that ran out happens every day: no word in the log.
+    expect(await why(gateway.sign({ ...mara, aud: 'support' }, -60))).toBe('[]');
+    expect(rejected).toHaveLength(5);
+  });
+
+  it('finds the role in a list or in one text', async () => {
+    const { auth } = make([{ ...entry, jwks_url: `${gateway.url}/jwks`, roles_claim: 'groups', role_map: { vip: 'vip_member' } }]);
+    const role = async (groups: unknown) => (await auth.authenticate(http({ 'x-gateway-user': gateway.sign({ ...mara, groups }) })))?.role;
+    for (const groups of [['staff', 'vip'], 'vip', 'staff,vip', 'staff vip']) expect(await role(groups)).toBe('vip_member');
+    for (const groups of [undefined, [], 'vipers', 'toString', 7, { vip: true }]) expect(await role(groups)).toBe('member');
+  });
+
+  it('reports a header that cannot work, and trust in this computer next to a gateway', () => {
+    const issues = (header: unknown) => make([{ ...entry, header }]).config.issues().filter((i) => i.severity === 'error').length;
+    expect([issues('X-JWT-Assertion'), issues('cookie'), issues('two words'), issues(7)]).toEqual([0, 1, 1, 1]);
+    const codes = (entries: Record<string, unknown>[]) => coreRules({ config: make(entries).config, adminTokenSet: true, exposed: false }).map((f) => f.code);
+    expect(codes([entry, { type: 'local', role: 'operator' }])).toContain('local_trust_behind_gateway');
+    expect(codes([entry])).not.toContain('local_trust_behind_gateway');
+    expect(codes([{ ...entry, header: 'Authorization' }, { type: 'local', role: 'operator' }])).not.toContain('local_trust_behind_gateway');
   });
 });
 

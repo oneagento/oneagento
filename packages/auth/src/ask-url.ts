@@ -10,15 +10,21 @@ const field = z.string().regex(/^[^.\s]+(\.[^.\s]+)*$/, 'not the name of a field
 /** Prefixes of user ids the agent gives out itself: the same id must never mean two people. */
 export const OWN_USER_PREFIXES = ['key-', 'visitor-', 'telegram-', 'discord-'];
 
+/** Where the caller, or a gateway in front, puts the token. A cookie is no choice: a browser adds it to requests of other websites too. */
+export const TokenHeader = z.string().regex(HEADER_NAME, 'not a header name')
+  .refine((h) => h.toLowerCase() !== 'cookie', 'a cookie cannot be used: browsers send it along with requests that other websites make')
+  .default('authorization').transform((h) => h.toLowerCase());
+
+/** The token in a header of its own; `Bearer ` in front of it is allowed. */
+export const tokenIn = (ctx: AuthContext, header: string): string => (ctx.headers[header] ?? '').trim().replace(/^bearer /i, '').trim();
+
 /** Settings of `type: ask_url`, next to `type` and `role`. */
 export const AskUrlOptions = z
   .strictObject({
     url: z.string().min(1),
     /** `bearer`: the token itself opens the address, which answers with the user. `introspection`: RFC 7662. */
     style: z.enum(['bearer', 'introspection']).default('bearer'),
-    /** Where the caller puts the token. A cookie is no choice: a browser adds it to requests of other websites too. */
-    header: z.string().regex(HEADER_NAME, 'not a header name').refine((h) => h.toLowerCase() !== 'cookie', 'a cookie cannot be used: browsers send it along with requests that other websites make')
-      .default('authorization').transform((h) => h.toLowerCase()),
+    header: TokenHeader,
     /** `bearer`: where the user service expects it. */
     send_header: z.string().regex(HEADER_NAME, 'not a header name').default('authorization').transform((h) => h.toLowerCase()),
     user_id: field.optional(),
@@ -67,11 +73,14 @@ const states = new WeakMap<AuthServices, State>();
 
 function tokenOf(ctx: AuthContext, o: AskUrlOptions): string {
   if (ctx.transport === 'channel') return '';
-  const own = o.header === 'authorization' ? '' : (ctx.headers[o.header] ?? '').trim().replace(/^bearer /i, '').trim();
+  const own = o.header === 'authorization' ? '' : tokenIn(ctx, o.header);
   // A browser cannot set headers on a WebSocket: there the token comes in the first message or in a subprotocol.
   if (ctx.transport === 'ws') return own || ctx.credentials.token || ctx.credentials.jwt || bearer(ctx);
   return o.header === 'authorization' ? bearer(ctx) : own;
 }
+
+/** Role names as systems write them: a list, or one text ("read write", "staff,admin"). */
+export const roleNames = (given: unknown): string[] => (Array.isArray(given) ? given.map(String) : typeof given === 'string' ? [given, ...given.split(/[\s,]+/)] : typeof given === 'number' ? [String(given)] : []);
 
 function at(value: unknown, path: string): unknown {
   let v = value;
@@ -86,10 +95,7 @@ function identityOf(o: AskUrlOptions, json: Record<string, unknown>): Answer {
   if (!USER.test(user)) return refused(`the answer has no usable user id in the field '${path}' (setting: user_id)`);
   let role: string | undefined;
   if (o.roles_field) {
-    const given = at(json, o.roles_field);
-    // Introspection answers with one string of words ("read write").
-    const roles = Array.isArray(given) ? given.map(String) : typeof given === 'string' ? [given, ...given.split(/[\s,]+/)] : [];
-    const hit = roles.find((r) => Object.hasOwn(o.role_map, r));
+    const hit = roleNames(at(json, o.roles_field)).find((r) => Object.hasOwn(o.role_map, r));
     role = hit === undefined ? undefined : o.role_map[hit];
   }
   const attributes: Record<string, string> = {};

@@ -2,12 +2,12 @@ import { createPublicKey, timingSafeEqual } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import type { JWTPayload, JWTVerifyGetKey } from 'jose';
 import { SignInUnavailable, bearer, isSignInUnavailable } from './types.ts';
-import type { AuthContext, AuthenticatorFactory } from './types.ts';
+import type { AuthContext, AuthenticatorFactory, Refused } from './types.ts';
 import { verifyVisitorToken } from './visitor.ts';
 import { describeError } from '@oneagento/kernel';
 import { mixedAlgorithms } from './jwt-algorithms.ts';
 import { isLoopback, isLoopbackName } from './loopback.ts';
-import { askUrl } from './ask-url.ts';
+import { TokenHeader, askUrl, roleNames, tokenIn } from './ask-url.ts';
 import { login } from './logins.ts';
 
 function sameSecret(a: string, b: string): boolean {
@@ -163,23 +163,37 @@ const reachable = (keys: JWTVerifyGetKey, url: string): JWTVerifyGetKey => async
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
+/** Why a token of a gateway was refused, where its settings or ours may be the reason. A token that ran out is the everyday case. */
+function whyRefused(err: unknown): string | undefined {
+  return (err as { code?: string }).code === 'ERR_JWT_EXPIRED' ? undefined : `the token is not good: ${describeError(err)}`;
+}
+
 /**
  * Tokens from an external identity provider. Options: one of `jwks_url`, `public_key` (PEM),
- * `secret`; `issuer`, `audience`, `algorithms`, `user_claim` (default `sub`), `roles_claim`,
- * `role_map`, `user_prefix` (default `jwt-`). User ids keep Python's `<user_prefix><subject>`; two
- * jwt authenticators with one prefix are a posture error rather than silently sharing users
- * (spec 12 SEC-V24), so a single-IdP instance's ids do not change.
+ * `secret`; `header` (default `authorization`), `issuer`, `audience`, `algorithms`, `user_claim`
+ * (default `sub`), `roles_claim`, `role_map`, `user_prefix` (default `jwt-`). In a header of its own a
+ * token can only be meant for this entry, so a bad one is refused there: the chain does not know that
+ * header as a credential, and the caller could otherwise pass for the owner on this computer.
+ * User ids keep Python's `<user_prefix><subject>`; two jwt authenticators with one prefix are a posture
+ * error rather than silently sharing users (spec 12 SEC-V24), so a single-IdP instance's ids do not change.
  */
 export const jwt: AuthenticatorFactory = (options, services) => ({
   async authenticate(ctx: AuthContext) {
-    const b = bearer(ctx);
-    const token = ctx.credentials.jwt || (JWT_SHAPE.test(b) && !b.startsWith('ak_') && !b.startsWith('vt_') ? b : '');
-    if (!token || !JWT_SHAPE.test(token)) return undefined;
+    if (ctx.transport === 'channel') return undefined;
+    const header = TokenHeader.parse(options.header);
+    const own = header === 'authorization' ? '' : tokenIn(ctx, header);
+    const no = (hint?: string): Refused | undefined => (own ? { refused: true, ...(hint ? { hint: `${header}: ${hint}` } : {}) } : undefined);
+    const b = header === 'authorization' ? bearer(ctx) : '';
+    const token = own || ctx.credentials.jwt || (JWT_SHAPE.test(b) && !b.startsWith('ak_') && !b.startsWith('vt_') ? b : '');
+    if (!token) return undefined;
+    if (!JWT_SHAPE.test(token)) {
+      return no(/^[\w+/=-]+\.[\w+/=-]+\.[\w+/=-]*$/.test(token) ? 'the token is written in base64, and the standard (RFC 7515) wants base64url; the system that makes it usually has a setting for this' : 'this is not a signed token (JWT)');
+    }
 
     const secret = services.resolveSecret(str(options.secret) || undefined);
     const algorithms = Array.isArray(options.algorithms) && options.algorithms.length ? options.algorithms.map(String) : secret ? ['HS256'] : ASYMMETRIC;
     // One family only (RFC 8725 §2.1); posture reports the setting as an error.
-    if (mixedAlgorithms(algorithms)) return undefined;
+    if (mixedAlgorithms(algorithms)) return no();
     const verifyOptions = {
       algorithms, clockTolerance: 30, requiredClaims: ['exp'],
       ...(str(options.issuer) ? { issuer: str(options.issuer) } : {}),
@@ -195,20 +209,19 @@ export const jwt: AuthenticatorFactory = (options, services) => ({
         claims = (await jwtVerify(token, reachable(set, url), verifyOptions)).payload;
       } else if (str(options.public_key)) claims = (await jwtVerify(token, createPublicKey(str(options.public_key)), verifyOptions)).payload;
       else if (secret) claims = (await jwtVerify(token, new TextEncoder().encode(secret), verifyOptions)).payload;
-      else return undefined;
+      else return no('there is no key to check it with; set jwks_url, public_key or secret');
     } catch (err) {
       if (isSignInUnavailable(err)) throw err;
-      return undefined;
+      return no(whyRefused(err));
     }
 
-    const subject = claims[str(options.user_claim) || 'sub'];
-    if (typeof subject !== 'string' && typeof subject !== 'number') return undefined;
+    const claim = str(options.user_claim) || 'sub';
+    const subject = claims[claim];
+    if ((typeof subject !== 'string' && typeof subject !== 'number') || subject === '') return no(`the token has no user in '${claim}' (setting: user_claim); it has ${Object.keys(claims).slice(0, 30).join(', ')}`);
     let role: string | undefined;
     if (str(options.roles_claim)) {
-      const raw = claims[str(options.roles_claim)];
-      const given = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).map(String);
       const map = (options.role_map ?? {}) as Record<string, unknown>;
-      const hit = given.find((g) => typeof map[g] === 'string');
+      const hit = roleNames(claims[str(options.roles_claim)]).find((g) => Object.hasOwn(map, g) && typeof map[g] === 'string');
       role = hit ? (map[hit] as string) : undefined;
     }
     const attributes: Record<string, string> = {};

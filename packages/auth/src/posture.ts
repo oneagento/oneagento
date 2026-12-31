@@ -139,6 +139,14 @@ export const coreRules: PostureRule = ({ config, adminTokenSet, exposed }) => {
       fix: "remove the 'local' authenticator from auth.authenticators, or bind server.host to 127.0.0.1",
     });
   }
+  const gateway = chain.findIndex((e) => e.type === 'jwt' && typeof e.header === 'string' && e.header.toLowerCase() !== 'authorization');
+  if (gateway >= 0 && chain.some((e) => e.type === 'local')) {
+    findings.push({
+      code: 'local_trust_behind_gateway', level: 'warning',
+      message: `auth.authenticators[${gateway}] takes the user from a gateway in front, and requests from this machine without a token are trusted as the owner; a gateway on this machine that forgets the header would make its callers the owner`,
+      fix: "remove the 'local' authenticator from auth.authenticators",
+    });
+  }
   // Shown at start and in /health for as long as it is on (SEC-V05).
   if (config.get<boolean | undefined>('llm.debug_capture') === true) {
     findings.push({ code: 'debug_capture_on', level: 'warning', message: 'model request capture is on: every request, with conversation content, is written to logs/llm', fix: 'set llm.debug_capture to false when you are done debugging' });
