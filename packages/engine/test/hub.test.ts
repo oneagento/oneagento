@@ -84,7 +84,8 @@ const say = (text: string, principal: Principal = operator(), extra: Record<stri
 const script = (...steps: ScriptStep[]) => llm.push(...steps);
 const roles = async (sessionId: string) => (await store.loadMessages(sessionId)).map((m) => m.role);
 const states = () => events.flatMap((e) => (e.type === 'session.state' ? [e.payload.state] : []));
-const until = async (check: () => boolean) => { for (let i = 0; i < 200 && !check(); i++) await new Promise((r) => setTimeout(r, 2)); expect(check()).toBe(true); };
+// Up to 4 s: Postgres on a busy CI machine needed more than 0.4 s for two turns.
+const until = async (check: () => boolean) => { for (let i = 0; i < 2000 && !check(); i++) await new Promise((r) => setTimeout(r, 2)); expect(check()).toBe(true); };
 
 describe('ingress', () => {
   it('creates a session, runs the turn and reports state changes', async () => {
