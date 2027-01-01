@@ -12,7 +12,7 @@ import { Icon, LogoMark } from "./components/ui/Icon";
 import { useIsMobile } from "./lib/useIsMobile";
 import { apiFetch, LOGIN, loginAt, TOKEN_REFUSED } from "./lib/api";
 import { finishConnecting } from "./lib/connections";
-import { readStored, startingServer } from "./lib/server";
+import { readStored, startingServer, storeKey } from "./lib/server";
 import { LOGIN_PROBLEM, SignIn, takePairCode, whoAmI } from "./lib/signIn";
 import { AlertCards } from "./components/AlertCards";
 import { AgentAlert, continueAlert, currentMode, followAlerts, getAlert, keepOn, markRead, showHere, takeAlertId } from "./lib/alerts";
@@ -84,7 +84,7 @@ export default function App() {
       void STARTING_LOGIN.catch(() => "unavailable" as const).then(async result => {
         if (result === "signed_in" && !loginTaken.current) {
           loginTaken.current = true;
-          localStorage.setItem("adminToken", LOGIN);
+          localStorage.setItem(storeKey("adminToken"), LOGIN);
           if (adminToken !== LOGIN) {
             asking = false;
             if (!cancelled) setAdminToken(LOGIN);
@@ -100,7 +100,7 @@ export default function App() {
         asking = false;
         if (cancelled) return;
         if (s.state === "in" && s.dropped) {
-          localStorage.removeItem("adminToken");
+          localStorage.removeItem(storeKey("adminToken"));
           setAdminToken("");
         }
         setSignIn(s);

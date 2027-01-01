@@ -43,6 +43,7 @@ export default defineConfig({
           { text: 'Write a plugin', link: '/how-to/plugins' },
           { text: 'Test your agent', link: '/how-to/evals' },
           { text: 'Run it on a server', link: '/how-to/server' },
+          { text: 'Run it behind an API gateway', link: '/how-to/api-gateway' },
           { text: 'Back up and upgrade', link: '/how-to/backup' },
           { text: 'Move from the Python version', link: '/how-to/from-python' },
         ],

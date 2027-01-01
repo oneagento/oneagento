@@ -276,11 +276,15 @@ export class HttpServer implements ManagedService {
     return undefined;
   }
 
-  /** Same-origin, or listed in `server.cors_allow_origins`. Requests without an Origin are not from a browser page. */
+  /**
+   * Same-origin, the agent's own public address, or listed in `server.cors_allow_origins`. Requests without an Origin are not
+   * from a browser page. The public address counts by itself because a gateway may call the agent by another Host name.
+   */
   originAllowed(origin: string | undefined, host: string | undefined): boolean {
     if (!origin) return true;
     const allowed = this.opts.config.get<string[]>('server.cors_allow_origins');
     if (allowed.includes(origin) || allowed.includes('*')) return true;
+    if (origin === URL.parse(this.opts.config.get<string>('server.public_url'))?.origin) return true;
     try {
       return new URL(origin).host.toLowerCase() === (host ?? '').toLowerCase();
     } catch {

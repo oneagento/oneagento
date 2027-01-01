@@ -148,33 +148,8 @@ Set `issuer` and `audience`. Without them, tokens made for other programs would 
 
 ### Behind an API gateway
 
-Many gateways check the caller themselves and tell the system behind them who it is, in a signed token in a header of its own. Name
-that header, and the agent knows each person:
-
-```yaml [agento.yaml]
-server:
-  allowed_hosts: ["agent.internal"]      # the name the gateway calls the agent by
-  trusted_proxies: ["10.0.0.0/8"]        # the addresses of the gateway, so that limits count people and not the gateway
-auth:
-  authenticators:
-    - { type: operator_token, role: operator }
-    - type: jwt
-      role: member
-      header: x-jwt-assertion
-      jwks_url: "https://gateway.internal/jwks"
-      issuer: "https://gateway.example.com"
-      user_claim: "http://example.com/claims/enduser"
-      user_prefix: "gw-"
-  roles:
-    member: { scopes: ["chat:send", "sessions:own"], rate_per_minute: 20, tokens_per_day: 100000 }
-```
-
-- **Only a signed token counts.** A header that just holds a name would let anybody who reaches the agent directly be anybody. For the same
-  reason, let only the gateway reach the agent.
-- **A token that is not good** is answered with 401, and the log says why: a wrong issuer, no such field, or a token in plain base64, where
-  the standard wants base64url and the gateway has a setting for it.
-- **Leave `local` out of the list.** It makes the owner of everybody who calls from the same computer without a token.
-- **Live answers** need a gateway that passes them on as they come. The agent sends a sign of life every 15 seconds, so that a quiet connection stays open.
+Many gateways check the caller themselves and tell the agent who it is, in a signed token in a header of its own. `header` names it.
+See [Run it behind an API gateway](api-gateway.md).
 
 ## Ask your user service
 

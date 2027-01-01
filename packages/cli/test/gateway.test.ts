@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -13,8 +14,9 @@ import type { AgentoPlugin } from '@oneagento/kernel';
 import { LLM, MODEL_CATALOG, ModelCatalog, llmFeature, registerLlmSchema } from '@oneagento/llm';
 import type { Gateway } from '@oneagento/llm';
 import { serverFeature } from '@oneagento/server';
-import { FakeApiGateway, FakeLlm } from '@oneagento/testkit';
+import { FakeApiGateway, FakeLlm, FakeLoginServer } from '@oneagento/testkit';
 import type { ScriptStep } from '@oneagento/testkit';
+import { webFeature } from '../../../plugins/web/src/index.ts';
 import { createApp } from '../src/index.ts';
 import type { App } from '../src/index.ts';
 import { freePorts } from './ports.ts';
@@ -40,7 +42,7 @@ const tools: AgentoPlugin = {
   },
 };
 
-async function boot(script: ScriptStep[] = []) {
+async function boot(script: ScriptStep[] = [], auth = '') {
   const port = PORTS[nextPort++ % PORTS.length] as number;
   base = `http://127.0.0.1:${port}`;
   gateway = await new FakeApiGateway().start(base);
@@ -48,16 +50,19 @@ async function boot(script: ScriptStep[] = []) {
   const root = join(mkdtempSync(join(tmpdir(), 'agento-gateway-')), '.agento');
   mkdirSync(root, { recursive: true });
   writeFileSync(join(root, 'agento.yaml'), `
-server: { port: ${port}, trusted_proxies: ["127.0.0.1"], validate_responses: true }
+server: { port: ${port}, trusted_proxies: ["127.0.0.1"], validate_responses: true, public_url: "${gateway.url}${gateway.context}/" }
 agents: { catalog: [{ id: assistant, trust: { untrusted_tools: { names: [look] } } }] }
 auth:
   authenticators:
     - { type: operator_token, role: operator }
-    - { type: jwt, role: member, header: X-JWT-Assertion, jwks_url: "${gateway.url}/jwks", issuer: "${gateway.issuer}", user_claim: "${USER}", user_prefix: "gw-", roles_claim: role, role_map: { gold: gold_member } }
+    - { type: jwt, role: member, header: X-JWT-Assertion, jwks_url: "${gateway.url}/jwks", issuer: "${gateway.issuer}", user_claim: "${USER}", user_prefix: "gw-", roles_claim: role, role_map: { gold: gold_member } }${auth}
   roles:
     member: { scopes: ["chat:send", "sessions:own"] }
     gold_member: { scopes: ["chat:send", "sessions:own"] }
 `);
+  const pages = join(root, 'pages');
+  mkdirSync(pages);
+  writeFileSync(join(pages, 'index.html'), '<meta name="agento-server" content="" />');
   app = await createApp({
     root, mode: 'server', env: {}, logSink: () => undefined,
     features: [authFeature({ adminToken: () => admin }), {
@@ -69,7 +74,7 @@ auth:
           ctx.services.provide(MODEL_CATALOG, (c) => new ModelCatalog({ secrets: c.get(SECRETS), clock: c.get(CLOCK), fetch: (async () => new Response('offline', { status: 503 })) as typeof fetch }));
         },
       },
-    }, engineFeature({ sessionLogDir: join(root, 'logs', 'sessions') }), serverFeature({ mode: 'server' })],
+    }, engineFeature({ sessionLogDir: join(root, 'logs', 'sessions') }), serverFeature({ mode: 'server' }), webFeature(pages)],
     plugins: [tools],
   });
   admin = app.adminToken.token;
@@ -216,5 +221,67 @@ describe('behind an API gateway', () => {
     await until(() => JSON.stringify(frames).includes('turn.completed'));
     expect(JSON.stringify(frames)).toContain('Hello Mara');
     ws.close();
+  });
+});
+
+describe('the web app below the path of an API gateway', () => {
+  const outside = () => `${gateway.url}${gateway.context}`;
+  const at = (path: string, headers: Record<string, string> = {}, init: RequestInit = {}) => fetch(`${outside()}${path}`, { redirect: 'manual', ...init, headers: { connection: 'close', ...headers } });
+  const socket = (origin: string, protocols: string[], headers: Record<string, string> = {}) => new Promise<string>((resolve) => {
+    const ws = new WebSocket(`${outside().replace('http', 'ws')}/api/v2/ws`, ['agento.v2', ...protocols], { origin, headers });
+    ws.on('message', () => (resolve('open'), ws.close())).on('error', (e) => resolve(e.message));
+  });
+
+  it('opens there and may call its own agent, although the gateway calls the agent by another name', async () => {
+    await boot();
+    gateway.open = ['/'];
+    const first = await at('/');
+    expect(new URL(first.headers.get('location') ?? '', `${outside()}/`).href).toBe(`${outside()}/ui/`);
+    expect(await (await at('/ui/')).text()).toContain('content="self"');
+
+    const change = (origin: string) => at('/api/v2/auth/link-codes', { origin, authorization: `Bearer ${admin}`, 'content-type': 'application/json' }, { method: 'POST', body: '{}' });
+    expect((await change(gateway.url)).status).not.toBe(403);
+    expect((await change('https://evil.example')).status).toBe(403);
+    // The same host in plain http is another website.
+    expect((await change(gateway.url.replace('http:', 'https:'))).status).toBe(403);
+    expect((await at('/api/v2/me', { origin: gateway.url })).status).toBe(401);
+    expect(await socket(gateway.url, [`agento.admin.${admin}`])).toBe('open');
+    expect(await socket('https://evil.example', [`agento.admin.${admin}`])).toContain('403');
+  });
+
+  it('needs no sign-in of its own when people sign in at the gateway', async () => {
+    await boot();
+    expect((await at('/ui/')).status).toBe(401);
+    const cookie = { cookie: 'gateway=key-mara' };
+    expect((await at('/ui/', cookie)).status).toBe(200);
+    expect(await (await at('/api/v2/me', { ...cookie, origin: gateway.url })).json()).toMatchObject({ userId: 'gw-mara' });
+    expect(await socket(gateway.url, [], cookie)).toBe('open');
+    // Another website the same browser has open: the cookie comes along, the origin gives it away.
+    expect(await socket('https://evil.example', [], cookie)).toContain('403');
+    expect((await at('/api/v2/messages', { ...cookie, origin: 'https://evil.example' }, { method: 'POST', body: '{}' })).status).toBe(403);
+  });
+
+  it('sends people to a login provider and back to its own path', async () => {
+    const provider = await new FakeLoginServer().start();
+    try {
+      await boot([], `
+    - { type: login, role: member, who: { emails: [mara@example.com] } }
+  providers:
+    google: { kind: oidc, issuer: "${provider.url}", client_id: ${provider.clientId}, client_secret: ${provider.clientSecret} }`);
+      gateway.open = ['/'];
+      const verifier = 'v'.repeat(43);
+      const challenge = createHash('sha256').update(verifier).digest('base64url');
+      const begin = await at(`/login/google?${new URLSearchParams({ return_to: `${outside()}/ui/`, challenge }).toString()}`);
+      const ask = new URL(begin.headers.get('location') ?? '');
+      expect(ask.searchParams.get('redirect_uri')).toBe(`${outside()}/login/callback/google`);
+      const back = (await fetch(ask, { redirect: 'manual' })).headers.get('location') ?? '';
+      const home = (await fetch(back, { redirect: 'manual' })).headers.get('location') ?? '';
+      expect(home.split('#')[0]).toBe(`${outside()}/ui/`);
+      const code = new URLSearchParams(home.split('#')[1]).get('agento_login');
+      const tokens = (await (await at('/api/v2/auth/login/token', { 'content-type': 'application/json', origin: gateway.url }, { method: 'POST', body: JSON.stringify({ code, verifier }) })).json()) as { token: string };
+      expect(await (await at('/api/v2/me', { authorization: `Bearer ${tokens.token}` })).json()).toMatchObject({ role: 'member' });
+    } finally {
+      provider.stop();
+    }
   });
 });

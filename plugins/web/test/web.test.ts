@@ -36,9 +36,10 @@ async function get(path: string, headers: Record<string, string> = {}) {
 }
 
 describe('the web app, served by the agent', () => {
-  it('leads / and /ui to the pages', async () => {
-    expect((await get('/')).to).toBe('/ui/');
-    expect((await get('/ui')).to).toBe('/ui/');
+  it('leads / and /ui to the pages, also below the path of a gateway', async () => {
+    for (const root of ['http://127.0.0.1:14014', 'https://api.example.com/support/1.0']) {
+      for (const path of ['/', '/ui']) expect(new URL((await get(path)).to ?? '', root + path).href).toBe(`${root}/ui/`);
+    }
   });
 
   it('tells its own page which server to talk to', async () => {

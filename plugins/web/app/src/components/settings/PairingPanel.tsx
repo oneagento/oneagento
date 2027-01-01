@@ -190,7 +190,7 @@ export const PairingPanel: React.FC<PairingPanelProps> = ({ apiBaseUrl, adminTok
               {OWN_SERVER && (
                 <div style={{ color: "var(--text-secondary)" }}>
                   Link for a browser
-                  <div style={{ color: "var(--text-primary)", fontFamily: "monospace", wordBreak: "break-all" }}>{`${apiBaseUrl}${window.location.pathname}#/pair/${pairingCode.code}`}</div>
+                  <div style={{ color: "var(--text-primary)", fontFamily: "monospace", wordBreak: "break-all" }}>{`${window.location.href.split("#")[0]}#/pair/${pairingCode.code}`}</div>
                 </div>
               )}
               <div style={{ color: "var(--warning)" }}>Expires in {timeLeft(pairingCode.expires_at, now)}</div>

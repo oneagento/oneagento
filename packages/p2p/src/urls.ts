@@ -21,19 +21,17 @@ const parse = (raw: string): URL | undefined => {
   }
 };
 
-/** Both point at the same host, whatever the scheme, case, port or path (NET-506). */
-export function sameHost(a: string | undefined | null, b: string | undefined | null): boolean {
-  if (!a || !b) return false;
-  const x = parse(a)?.hostname;
-  return Boolean(x) && x === parse(b)?.hostname;
-}
-
-/** Same host and port (default 80 for http/ws, 443 otherwise): two local agents on two ports differ. */
-export function sameEndpoint(a: string | undefined | null, b: string | undefined | null): boolean {
-  if (!a || !b) return false;
-  const end = (u: URL | undefined) => (u ? `${u.hostname}:${u.port || (u.protocol === 'http:' || u.protocol === 'ws:' ? '80' : '443')}` : undefined);
-  const x = end(parse(a));
-  return Boolean(x) && x === end(parse(b));
+/**
+ * `address` leads to the agent at `of`: the same host and port (default 80 for http/ws, 443 otherwise), at its path or
+ * below. Two local agents on two ports differ, and so do two agents behind one gateway, each under a path of its own.
+ */
+export function sameEndpoint(address: string | undefined | null, of: string | undefined | null): boolean {
+  const x = address ? parse(address) : undefined;
+  const y = of ? parse(of) : undefined;
+  if (!x || !y) return false;
+  const end = (u: URL) => `${u.hostname}:${u.port || (u.protocol === 'http:' || u.protocol === 'ws:' ? '80' : '443')}`;
+  const path = (u: URL) => `${u.pathname.replace(/\/+$/, '')}/`;
+  return end(x) === end(y) && path(x).startsWith(path(y));
 }
 
 /** A peer address without its trailing slashes. */

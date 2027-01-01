@@ -21,6 +21,14 @@ the standards they use do not: a signed token (JWT) with published keys, OAuth c
    it may go (not to the host a picture is downloaded from), and that knowledge stays in one place. It works for adapters of plugins too.
 7. **A refused token is replaced once.** A login server that is down counts as a passing failure: it is tried again and the fallback models take over.
    A refusal there is a wrong setting and is not tried again.
+8. **The agent never sees the gateway's path in a request; the gateway cuts it off.** Guessing it would be ambiguous (a path `/api`). Links that
+   leave the agent are built from `server.public_url`. Redirects inside it are relative, and the web app takes its own address from the page.
+9. **The origin of `server.public_url` may call the agent, whatever the Host is,** since gateways change the Host. It is compared whole, with the
+   scheme and port. It is never `local`: other services can share the address, so their pages are not the owner.
+10. **What the web app keeps in the browser is named after the path.** Agents at one address share one browser store, and the access to one would
+    otherwise be sent to the other. Without a path the names stay as they were. This separates honest agents; it does not protect from a
+    hostile page at the same address, which only a host name of its own does.
+11. **P2P compares the path too** when it decides whether an address is its own.
 
 ## Consequences
 
@@ -29,4 +37,5 @@ the standards they use do not: a signed token (JWT) with published keys, OAuth c
 
 ## Not built
 
-- The agent under a path of the gateway for the web app and sign-in links.
+- A try with a real gateway product.
+- A gateway that passes its own path on.

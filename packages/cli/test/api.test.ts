@@ -3373,6 +3373,10 @@ describe('P8-04 server hardening: proxies, guards, headers, limits (g1)', () => 
     expect(await rawGet('/health/live', 'agent.example.com')).toBe(200);
     expect(await rawGet('/health/live', 'agent.example.com.evil.example')).toBe(421);
     expect(await rawGet('/api/v2/me', 'agent.example.com')).toBe(401);
+    // A page of that address, open on this computer: let in, but not the owner. Other systems may share the address.
+    const page = (origin: string) => call('GET', '/api/v2/me', { token: null, headers: { origin } });
+    expect((await page('https://agent.example.com')).status).toBe(401);
+    expect((await page('https://other.example.com')).status).toBe(403);
   });
 
   it('publishes the public key of its tokens to everybody, once there is one', async () => {

@@ -5,7 +5,7 @@ import { migrate, openDb } from '@oneagento/store';
 import { testDsn } from '@oneagento/testkit';
 import {
   E2eChannel, E2eError, Ephemeral, PeerUrlError, SELF_CONNECT_CODE_MESSAGE, SELF_CONNECT_ID_MESSAGE, SELF_CONNECT_URL_MESSAGE, checkPeerUrl,
-  e2eAcceptMessage, e2eRequestMessage, offerVerifies, parseOffer, sameEndpoint, sameHost, sessionKeys,
+  e2eAcceptMessage, e2eRequestMessage, offerVerifies, parseOffer, sameEndpoint, sessionKeys,
 } from '../src/index.ts';
 
 const fresh = () => new AgentIdentity(generateKeyPairSync('ed25519').privateKey);
@@ -94,14 +94,15 @@ describe('P2P end-to-end encryption (ADR 0019 §3)', () => {
 
 describe('peer addresses (NET-505, NET-506)', () => {
   // TST-1069
-  it('host matching ignores case, scheme and path; endpoints also compare ports', () => {
-    expect(sameHost('https://A.Example/x', 'a.example')).toBe(true);
-    expect(sameHost('wss://a.example:9/', 'http://a.example')).toBe(true);
-    expect(sameHost('https://a.example', 'https://b.example')).toBe(false);
-    expect(sameHost('', 'a')).toBe(false);
-    expect(sameHost(undefined, 'a')).toBe(false);
+  it('an address leads to an agent at the same host, port and path, whatever the case', () => {
     expect(sameEndpoint('http://localhost:8000', 'http://localhost:8001')).toBe(false);
-    expect(sameEndpoint('http://localhost', 'ws://localhost:80/x')).toBe(true);
+    expect(sameEndpoint('ws://LOCALHOST:80/x', 'http://localhost')).toBe(true);
+    expect(sameEndpoint('', 'https://a.example')).toBe(false);
+    expect(sameEndpoint('https://a.example', undefined)).toBe(false);
+    // Two agents behind one gateway.
+    expect(sameEndpoint('https://a.example/shop', 'https://a.example/salon')).toBe(false);
+    expect(sameEndpoint('https://a.example/shop2', 'https://a.example/shop')).toBe(false);
+    expect(sameEndpoint('https://a.example/shop/ui/', 'https://a.example/shop/')).toBe(true);
     expect(sameEndpoint('https://a.example', 'a.example:443')).toBe(true);
     expect(sameEndpoint('https://a.example', 'http://a.example')).toBe(false);
   });

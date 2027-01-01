@@ -24,6 +24,7 @@ Each guide solves one task and assumes you have an agent that answers. If not, s
 
 **Run it**
 - [Run it on a server](server.md)
+- [Run it behind an API gateway](api-gateway.md)
 - [Back up and upgrade](backup.md)
 - [Move from the Python version](from-python.md)
 

@@ -1,9 +1,10 @@
 import { createAgentoConnections } from "@oneagento/client";
 import type { AgentoConnections } from "@oneagento/client";
 import { apiFetch } from "./api";
+import { storeKey } from "./server";
 
 /** The person leaves this page to sign in at the other service; the address they come back to has no place for where they were. */
-const BACK = "agento_connect_back";
+const BACK = storeKey("agento_connect_back");
 
 export interface Place {
   page: "chat" | "settings";

@@ -1,4 +1,5 @@
 import { apiFetch, credentialKind, socketProtocols } from "./api";
+import { storeKey } from "./server";
 
 export interface AgentAlert {
   id: string;
@@ -77,9 +78,9 @@ export async function continueAlert(apiBaseUrl: string, token: string, id: strin
 
 /** `push`: also while the page is closed. `open`: only while it is open somewhere, because the browser has no push. */
 export type Mode = "push" | "open" | "off";
-const MODE = "alertsHere";
-const PUSH_ID = "pushId";
-const PUSH_FOR = "pushFor";
+const MODE = storeKey("alertsHere");
+const PUSH_ID = storeKey("pushId");
+const PUSH_FOR = storeKey("pushFor");
 const PUSH = "/api/v2/notifications/push";
 
 export interface PushState { publicKey: string; levels: string[]; subscriptions: { id: string; service: string; createdAt: number }[] }

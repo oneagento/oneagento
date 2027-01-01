@@ -20,6 +20,8 @@ export class FakeApiGateway {
   readonly clients = new Map<string, Record<string, unknown>>();
   /** Programs that get an access token for themselves at `/token`: id → secret. */
   readonly programs = new Map<string, string>();
+  /** Paths published without the gateway's own sign-in; there the `authorization` header is the agent's. */
+  open: string[] = [];
   /** Requests each client may make; more are answered with 429. */
   allowance = Infinity;
   /** Changes the signed token before it is sent; an empty one leaves the header out. */
@@ -89,16 +91,20 @@ export class FakeApiGateway {
   private admit(req: IncomingMessage): { path: string; headers: IncomingHttpHeaders } | number {
     const url = req.url ?? '/';
     if (!url.startsWith(`${this.context}/`)) return 404;
-    const access = (req.headers.authorization ?? '').replace(/^Bearer /, '');
+    const path = url.slice(this.context.length);
+    const bearer = (req.headers.authorization ?? '').replace(/^Bearer /, '');
+    // A person in a browser has signed in at the gateway before, and shows it with a cookie.
+    const cookie = /(?:^|; )gateway=([^;]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '';
+    const access = this.clients.has(bearer) ? bearer : cookie;
     const claims = this.clients.get(access);
-    if (!claims) return 401;
+    if (!claims && !this.open.some((p) => path.startsWith(p))) return 401;
     const used = (this.used.get(access) ?? 0) + 1;
     this.used.set(access, used);
     if (used > this.allowance) return 429;
     // The gateway's own token ends here, and what a client writes into the gateway's header is thrown away.
-    const { authorization: _own, [this.header]: _claimed, ...rest } = req.headers;
-    const token = this.tamper(this.sign(claims));
-    const path = url.slice(this.context.length);
+    const { authorization, cookie: _cookie, [this.header]: _claimed, ...others } = req.headers;
+    const rest = authorization && access !== bearer ? { ...others, authorization } : others;
+    const token = claims ? this.tamper(this.sign(claims)) : '';
     const headers = { ...rest, host: this.target.host, 'x-forwarded-for': [rest['x-forwarded-for'], req.socket.remoteAddress].filter(Boolean).join(', '), ...(token ? { [this.header]: token } : {}) };
     this.passed.push({ method: req.method ?? '', path, headers });
     return { path, headers };

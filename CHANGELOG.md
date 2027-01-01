@@ -12,7 +12,11 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 
 - **Behind an API gateway:** the sign-in type `jwt` reads the token from the header you name with `header`, so the agent knows each person by the
   signed token of the gateway. The log says why such a token was refused, and `roles_claim` also takes one text with commas or spaces. See
-  "Let people sign in with their own account".
+  "Run it behind an API gateway".
+- **The web app and sign-in work under a path,** such as `https://api.example.com/support/1.0/ui/`, and when the gateway changes the Host name: pages
+  from the address in `server.public_url` may call the agent. Several agents at one address each keep their own sign-in in the browser. There is a
+  new guide, "Run it behind an API gateway".
+- **Fixed: two agents at one address could not connect over P2P,** because each took the other for itself.
 - **Models behind a gateway:** `providers[].auth` signs in with a short-lived token (`oauth_client`), a key in a header of its own, or a token
   the agent signs itself, for every provider type and every kind of model. See "Choose models".
 

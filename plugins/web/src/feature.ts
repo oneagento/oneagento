@@ -16,7 +16,8 @@ const WHY_PUBLIC = 'the files of the web app are the same for everyone and hold 
 export function webRoutes(files: ReadonlyMap<string, PageFile>): RouteModule {
   return (router) => {
     for (const path of ['/', '/ui']) {
-      router.add({ method: 'GET', path, public: WHY_PUBLIC, hidden: true, handler: ({ reply }) => reply.redirect(WEB_PATH, 302) });
+      // Relative: a gateway in front may publish the agent under a path that only the browser knows.
+      router.add({ method: 'GET', path, public: WHY_PUBLIC, hidden: true, handler: ({ reply }) => reply.redirect('ui/', 302) });
     }
     router.add({
       method: 'GET', path: `${WEB_PATH}*`, public: WHY_PUBLIC, hidden: true,

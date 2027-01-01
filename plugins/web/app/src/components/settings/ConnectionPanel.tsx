@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ModalSection } from "../ui/Modal";
 import { credentialKind, loginAt } from "../../lib/api";
-import { OWN_SERVER } from "../../lib/server";
+import { OWN_SERVER, storeKey } from "../../lib/server";
 import { browserName, endToken, loginProviders, signInWithCode, SignIn } from "../../lib/signIn";
 import { turnOff } from "../../lib/alerts";
 import { Spinner } from "./common";
@@ -64,7 +64,7 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
   const remember = (token: string) => {
     const url = OWN_SERVER ? apiBaseUrl : address(server);
     if (!OWN_SERVER) localStorage.setItem("apiBaseUrl", url);
-    if (token) localStorage.setItem("adminToken", token); else localStorage.removeItem("adminToken");
+    if (token) localStorage.setItem(storeKey("adminToken"), token); else localStorage.removeItem(storeKey("adminToken"));
     setApiBaseUrl(url);
     setAdminToken(token);
   };

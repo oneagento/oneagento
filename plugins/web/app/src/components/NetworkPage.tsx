@@ -52,17 +52,6 @@ interface ConnectedPeer {
   safety_number?: string | null;
 }
 
-// Same hostname, ignoring
-// scheme, case, path and trailing slashes.
-function sameHost(a: string, b: string): boolean {
-  try {
-    const withScheme = (u: string) => (/^[a-z]+:\/\//i.test(u) ? u : `https://${u}`);
-    return new URL(withScheme(a.trim())).hostname === new URL(withScheme(b.trim())).hostname;
-  } catch {
-    return false;
-  }
-}
-
 function timeLeft(iso: string, now: number): string {
   const ms = new Date(iso).getTime() - now;
   if (ms <= 0) return "expired";
@@ -210,12 +199,6 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ apiBaseUrl, adminToken
     e.preventDefault();
     const url = connectUrl.trim();
     if (!url || connecting) return;
-    // Easy to paste by accident with both URLs on screen; the backend
-    // rejects it too, this just says so without a round trip.
-    if (self?.public_url && sameHost(url, self.public_url)) {
-      setConnectError("That's this agent's own P2P URL — an agent can't connect to itself. Use the other agent's URL instead.");
-      return;
-    }
     setConnecting(true);
     setConnectError(null);
     try {

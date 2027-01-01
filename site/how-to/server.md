@@ -141,6 +141,8 @@ server:
   trusted_proxies: ["127.0.0.1"]
 ```
 
+Is the agent published under a path, such as `https://api.example.com/support/1.0`? See [Run it behind an API gateway](api-gateway.md).
+
 Should only other systems reach it, and not your own API? Open the second, public port and send the proxy there. It
 carries webhooks and agent-to-agent traffic, nothing else:
 
