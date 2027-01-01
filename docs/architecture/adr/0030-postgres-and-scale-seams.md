@@ -378,6 +378,12 @@ The other runs:
     `search_path`, a role can be limited to it, and `pg_dump --schema` takes one agent. `?schema=` in the address goes on working. A
     prefix that is not valid stops the database from opening; falling back to none would mix two agents. Two
     agents without a prefix cannot be told from two copies of one, so `doctor` only says where the tables are.
+14. **Settings of all copies (2027-01-01):** runtime changes live in `config_overrides`. Each copy on Postgres reads the table every 2 s and
+    takes over what is different; requests with a `config:` scope read it first and answer after the write, so a page behind a load
+    balancer does not jump back. Polling a table of a few rows was preferred to `LISTEN`, which needs a connection of its own and does not
+    pass every pooler, and to the event bus, which needs Redis and may lose messages. A change a copy cannot use, because its own file says
+    something else, is skipped there and not deleted. Two people who change the same list in the same moment: the later one wins. Files and
+    stored secrets stay per copy.
 
 ## Consequences
 

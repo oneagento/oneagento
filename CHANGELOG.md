@@ -19,6 +19,10 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 - **Several agents in one Postgres database:** `storage.prefix: shop` keeps an agent's tables apart from those of other agents, and its names in Redis
   too. `agento doctor` says which tables are in use. A database user that may not create schemas can use one an administrator made. See "Run it on
   a server".
+- **Several copies follow each other's settings:** a setting changed while the agent runs reaches all copies on the same Postgres within about two
+  seconds, without a restart. Before, the others took it over at their next start.
+- **Fixed: a command could delete changes made while the agent ran,** when it was started without the environment variables the agent has. Only an
+  agent that starts to run does that now, for settings its file has changed since.
 - **Change settings while the agent runs, also in a container:** `agento config set`, `get`, `show` and the others ask the running agent instead of
   refusing. The new `agento config reload` makes it read `agento.yaml` again and says what is different now and what needs a restart. For a
   service, the signal `SIGHUP` does the same; it used to stop the agent. See "Run it on a server".

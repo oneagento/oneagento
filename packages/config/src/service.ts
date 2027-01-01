@@ -66,6 +66,16 @@ export interface ReloadResult {
   refused: ConfigIssue[];
 }
 
+/** What came from the other copies of the agent. */
+export interface SyncResult {
+  /** Settings that are different now. */
+  changed: string[];
+  /** Settings that take effect after a restart. */
+  pendingRestart: string[];
+  /** Changes this copy does not use, because its own file or environment says something else there. */
+  skipped: string[];
+}
+
 /** The same input, which keeps every text it gave out: it can be built again after the files have changed. */
 function remembering(input: Input): Input {
   const memo = <T>(get: ((name: string) => T) | undefined) => {
@@ -275,12 +285,34 @@ export class ConfigService {
     return { changed, pendingRestart: [...this.pending.keys()], refused: [...this.refused] };
   }
 
+  /** Takes over what other copies of this agent changed (they share the store). The files are not read again. */
+  async sync(): Promise<SyncResult | undefined> {
+    if (!(await this.store.refresh?.())) return undefined;
+    const known = new Set(this.build.overlay.dropped.map((e) => e.path));
+    const changed = this.rebuild(true, false);
+    return { changed, pendingRestart: [...this.pending.keys()], skipped: this.build.overlay.dropped.map((e) => e.path).filter((p) => !known.has(p)) };
+  }
+
+  /** Waits until the changes made so far are stored, where other copies find them. */
+  async saved(): Promise<void> {
+    await this.store.flush?.();
+  }
+
+  /**
+   * Deletes runtime changes the files have overridden. For an agent that starts to run; a command that only looks
+   * may have been called without the environment the agent has, and must not take changes away from it.
+   */
+  dropOverridden(): void {
+    if (!this.build.unreadable.length) for (const e of this.build.overlay.dropped) this.store.delete(e.path);
+  }
+
   private input(): Input {
     return this.good?.input ?? this.sources();
   }
 
   /** Builds from the files as they are now, or from the last good ones if something can no longer be read. */
-  private read(): BuildResult {
+  private read(files: boolean): BuildResult {
+    if (!files && this.good) return buildConfig(this.registry, { ...this.good.input, overlay: this.store.list() });
     const input = remembering(this.sources());
     const overlay = this.store.list();
     const built = buildConfig(this.registry, { ...input, overlay });
@@ -337,12 +369,14 @@ export class ConfigService {
   }
 
   /** Returns the paths of the settings that are different now. */
-  private rebuild(notify: boolean): string[] {
+  private rebuild(notify: boolean, files = true): string[] {
     const before = this.live;
-    this.build = this.read();
+    const used = new Set(this.build?.overlay.applied.map((e) => e.path));
+    this.build = this.read(files);
     // A runtime change the file has since overridden is deleted, not skipped on every load (spec 02 D-17).
+    // Only one that was in use here: another copy, whose file says something else, may go on using the rest.
     // A file that cannot be read has overridden nothing.
-    if (!this.build.unreadable.length) for (const e of this.build.overlay.dropped) this.store.delete(e.path);
+    if (!this.build.unreadable.length) for (const e of this.build.overlay.dropped) if (used.has(e.path)) this.store.delete(e.path);
     const effective = clone(this.build.config) as Dict;
 
     // Restart-only keys keep their boot value until the process restarts.

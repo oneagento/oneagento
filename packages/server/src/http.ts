@@ -188,6 +188,16 @@ export interface HttpServerOptions {
   surface?: 'operator' | 'public';
 }
 
+/** How long a settings request waits for the database, which the settings in memory do not need. */
+const SETTINGS_WAIT_MS = 2000;
+
+/** Waits for `work`, but not longer than `ms`, and not for its failure (whoever does the work reports it). */
+async function atMost(ms: number, work: Promise<unknown>): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([work.catch(() => undefined), new Promise((r) => (timer = setTimeout(r, ms)))]);
+  clearTimeout(timer);
+}
+
 /** Answers that are data, not pages: nothing may run, load or frame them. Pages and media set their own. */
 const SECURITY_HEADERS: Record<string, string> = {
   'x-content-type-options': 'nosniff',
@@ -470,7 +480,11 @@ export class HttpServer implements ManagedService {
             }
           }
           try {
+            // Several copies may share the settings: show and change them as they are now, and answer once a change is stored.
+            const settings = typeof def.scope === 'string' && def.scope.startsWith('config:');
+            if (settings) await atMost(SETTINGS_WAIT_MS, this.opts.config.sync());
             const result = await def.handler(ctx);
+            if (settings && def.method !== 'GET') await atMost(SETTINGS_WAIT_MS, this.opts.config.saved());
             if (reply.sent) {
               if (idem) this.idempotency.abandon(idem.scope, idem.key);
               return reply;

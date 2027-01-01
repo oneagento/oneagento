@@ -276,7 +276,7 @@ export function buildConfig(registry: SchemaRegistry, input: LoadInput): BuildRe
     for (const path of leaves.keys()) provenance.set(path, 'runtime');
   }
   for (const e of overlay.dropped) {
-    issues.push({ severity: 'info', path: e.path, message: 'runtime change removed: the configured value changed underneath it, and the file wins' });
+    issues.push({ severity: 'info', path: e.path, message: 'runtime change not used: the file or the environment says something else than when it was made, and wins' });
   }
   for (const e of overlay.orphaned) {
     issues.push({ severity: 'info', path: e.path, message: 'runtime change ignored: the item it refers to no longer exists' });

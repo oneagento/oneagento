@@ -26,6 +26,10 @@ export interface OverlayStore {
   put(entry: OverlayEntry): void;
   delete(path: string): boolean;
   clear(): void;
+  /** Waits until every change so far is stored. */
+  flush?(): Promise<void>;
+  /** Takes over what other processes changed in a store they share; true when something is different now. */
+  refresh?(): Promise<boolean>;
 }
 
 export class MemoryOverlayStore implements OverlayStore {
@@ -38,6 +42,8 @@ export class MemoryOverlayStore implements OverlayStore {
     return [...this.entries.values()];
   }
   put(entry: OverlayEntry): void {
+    // Changes apply in the order they were made, so one made again goes to the end.
+    this.entries.delete(entry.path);
     this.entries.set(entry.path, clone(entry));
   }
   delete(path: string): boolean {

@@ -16,6 +16,7 @@ import { FakeLlm, operator, testDsn, testingPostgres } from '@oneagento/testkit'
 import { heartbeatFeature, triggersFeature } from '@oneagento/triggers';
 import { createApp } from '../src/index.ts';
 import type { App } from '../src/index.ts';
+import { freePorts } from './ports.ts';
 import { FakeDiscord, until } from '../../channel-discord/test/fake-discord.ts';
 
 /**
@@ -45,14 +46,14 @@ afterAll(async () => {
   for (const r of running.splice(0)) await r.app.stop();
 });
 
-async function replica(yaml: string, dc: FakeDiscord, llm = new FakeLlm()): Promise<Replica> {
+async function replica(yaml: string, dc: FakeDiscord, llm = new FakeLlm(), listen = false): Promise<Replica> {
   const root = join(mkdtempSync(join(tmpdir(), 'agento-replica-')), '.agento');
   mkdirSync(root, { recursive: true });
   writeFileSync(join(root, 'agento.yaml'), yaml);
   const app = await createApp({
-    root, mode: 'server', listen: false, env: { DISCORD_BOT_TOKEN: dc.token }, logSink: () => undefined,
+    root, mode: 'server', listen, env: { DISCORD_BOT_TOKEN: dc.token }, logSink: () => undefined,
     features: [
-      authFeature({ adminToken: () => 'admin' }), fakeLlmFeature(llm), engineFeature({ sessionLogDir: join(root, 'logs', 'sessions') }), serverFeature({ mode: 'server', listen: false }),
+      authFeature({ adminToken: () => 'admin' }), fakeLlmFeature(llm), engineFeature({ sessionLogDir: join(root, 'logs', 'sessions') }), serverFeature({ mode: 'server', listen }),
       triggersFeature(), heartbeatFeature(), channelsFeature(), discordFeature({ fetch: dc.fetch, backoffMs: () => 10 }),
     ],
   });
@@ -113,6 +114,27 @@ describe.skipIf(!testingPostgres())('replicas on one Postgres (P8-03 step 4)', (
     } finally {
       await dc.close();
     }
+  }, 30_000);
+
+  it('a changed setting reaches the other copy, and both keep what the other added', async () => {
+    const dc = new FakeDiscord();
+    const dsn = testDsn();
+    const ports = await freePorts(2);
+    // The port is a setting of its own on each copy.
+    const yaml = (i: number) => `storage:\n  dsn: "${dsn}"\nserver:\n  port: ${ports[i] ?? 0}\n`;
+    const [a, b] = [await replica(yaml(0), dc, undefined, true), await replica(yaml(1), dc, undefined, true)];
+    const operatorOf = { kind: 'operator' as const, id: 'test' };
+    a.app.config.patch([{ path: 'logging.level', value: 'error' }], operatorOf);
+    await until(() => b.app.config.get('logging.level') === 'error', 8_000);
+    b.app.config.patch([{ path: 'logging.levels', value: { http: 'debug' } }], operatorOf);
+    await until(() => (a.app.config.get('logging.levels') as Record<string, string>).http === 'debug', 8_000);
+    // The API shows and changes the newest settings, whichever copy a request lands on.
+    const ask = async (i: number, path: string, init: RequestInit = {}) => (await fetch(`http://127.0.0.1:${ports[i] ?? 0}/api/v2/config${path}`, { ...init, headers: { authorization: 'Bearer admin', 'content-type': 'application/json' } })).json();
+    await ask(0, '', { method: 'PATCH', body: JSON.stringify({ ops: [{ path: 'logging.level', value: 'warn' }] }) });
+    expect(await ask(1, '/explain?path=logging.level')).toMatchObject({ value: 'warn', layer: 'runtime' });
+    a.app.config.reset(['logging.level']);
+    await until(() => b.app.config.get('logging.level') === 'info', 8_000);
+    expect(b.app.config.get('logging.levels')).toEqual({ http: 'debug' });
   }, 30_000);
 
   it('two agents share one database and one Redis, each under its own storage.prefix', async () => {

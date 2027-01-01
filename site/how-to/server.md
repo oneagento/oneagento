@@ -209,5 +209,14 @@ plugins: ["@oneagento/bus-redis"]
 redis: { url: "redis://redis.internal:6379", prefix: my-agent }
 ```
 
+A setting changed while they run, in the web app or with `agento config set`, reaches all copies within about two seconds. This needs only
+Postgres, not Redis. Three things stay with each copy:
+
+- **Files:** after an edit of `agento.yaml`, give every copy the new file, and restart them or run `agento config reload` on each.
+- **Keys:** a key typed in the web app is stored only on the copy that got it, and the others report it as not set. Give keys to all copies as
+  environment variables, as [below](#settings-and-secrets-from-outside).
+- **A setting that differs on purpose:** where the file or environment of a copy says something else, that copy keeps its own value, and its log
+  says so.
+
 Each conversation runs on one copy at a time. Bots, schedules and check-ins run on one copy, and another takes over within
 seconds if it stops.

@@ -182,6 +182,57 @@ describe('JobQueue', () => {
 });
 
 describe('DbOverlayStore', () => {
+  const change = (path: string, value: unknown, createdAt = 1) => ({ path, value, baseline: undefined, actor: { kind: 'operator' as const, id: 'o' }, reason: undefined, createdAt });
+
+  it('copies of the agent take over what the others changed', async () => {
+    const [a, b] = [new DbOverlayStore(db, undefined, { shared: true }), new DbOverlayStore(db, undefined, { shared: true })];
+    await Promise.all([a.init(), b.init()]);
+    a.put(change('logging.level', 'debug'));
+    a.put(change('models', [{ id: 'm', temperature: 0.5 }]));
+    expect(await a.refresh()).toBe(false);
+    await a.flush();
+    expect(await b.refresh()).toBe(true);
+    expect(b.list()).toEqual(a.list());
+    expect(await b.refresh()).toBe(false);
+    b.delete('models');
+    await b.flush();
+    expect(await a.refresh()).toBe(true);
+    expect(a.list().map((e) => e.path)).toEqual(['logging.level']);
+    // Alone (SQLite) nobody else writes, and nothing is asked.
+    const alone = new DbOverlayStore(db);
+    await alone.init();
+    b.clear();
+    await b.flush();
+    expect(await alone.refresh()).toBe(false);
+  });
+
+  it('a read never takes back a change made here meanwhile', async () => {
+    const [a, b] = [new DbOverlayStore(db, undefined, { shared: true }), new DbOverlayStore(db, undefined, { shared: true })];
+    b.put(change('x', 1));
+    await b.flush();
+    const reading = a.refresh();
+    a.put(change('y', 2, 2));
+    expect(await reading).toBe(false);
+    expect(a.list().map((e) => e.path)).toEqual(['y']);
+    expect(await a.refresh()).toBe(true);
+    expect(a.list().map((e) => e.path)).toEqual(['x', 'y']);
+  });
+
+  it('a change that could not be stored is kept and stored later', async () => {
+    const errors: unknown[] = [];
+    const a = new DbOverlayStore(db, (e) => errors.push(e), { shared: true });
+    await sql`ALTER TABLE config_overrides RENAME TO away`.execute(db);
+    a.put(change('x', 1));
+    await a.flush();
+    await expect(a.refresh()).rejects.toThrow();
+    expect([errors.length, a.list().length]).toEqual([1, 1]);
+    await sql`ALTER TABLE away RENAME TO config_overrides`.execute(db);
+    await a.refresh();
+    const b = new DbOverlayStore(db);
+    await b.init();
+    expect(b.list()).toMatchObject([{ path: 'x', value: 1 }]);
+  });
+
   it('keeps runtime config changes across restarts, including an unset baseline', async () => {
     const store = new DbOverlayStore(db);
     await store.init();

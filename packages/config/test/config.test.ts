@@ -6,6 +6,7 @@ import {
   parsePath, parseYaml, registerCoreSchema, secretRef, setAt,
   CONFIG_MIGRATIONS, referenceYaml,
 } from '../src/index.ts';
+import type { OverlayEntry, OverlayStore } from '../src/index.ts';
 import type { Actor, LoadInput } from '../src/index.ts';
 
 function registry(): SchemaRegistry {
@@ -41,7 +42,7 @@ const PROFILES: Record<string, string> = {
   eu: 'logging:\n  level: warn\n',
 };
 
-function service(yaml: string, env: Record<string, string> = {}, store = new MemoryOverlayStore()) {
+function service(yaml: string, env: Record<string, string> = {}, store: OverlayStore = new MemoryOverlayStore()) {
   const state = { yaml, env };
   const sources = (): Omit<LoadInput, 'overlay'> => ({
     instance: { text: state.yaml, source: 'agento.yaml' },
@@ -499,10 +500,84 @@ describe('config loading fails closed and explains itself', () => {
     svc.reload();
     expect(store.list()).toEqual([]);
     expect(svc.get('channels.telegram.allowed_users')).toEqual(['c']);
-    expect(svc.issues().filter((i) => i.path === 'channels.telegram')).toMatchObject([{ severity: 'info', message: expect.stringContaining('removed') }]);
+    expect(svc.issues().filter((i) => i.path === 'channels.telegram')).toMatchObject([{ severity: 'info', message: expect.stringContaining('not used') }]);
     // Reported once: the next load has nothing left to drop.
     svc.reload();
     expect(svc.issues().some((i) => i.path === 'channels.telegram')).toBe(false);
+  });
+
+  describe('copies of an agent that share the store', () => {
+    /** One store per copy, as the database one: what the others wrote shows after `refresh`. */
+    const copies = () => {
+      const common = new MemoryOverlayStore();
+      return () => {
+        const own = new MemoryOverlayStore(common.list());
+        return {
+          list: () => own.list(),
+          put: (e: OverlayEntry) => { own.put(e); common.put(e); },
+          delete: (p: string) => { common.delete(p); return own.delete(p); },
+          clear: () => { own.clear(); common.clear(); },
+          refresh: async () => {
+            if (JSON.stringify(own.list()) === JSON.stringify(common.list())) return false;
+            own.clear();
+            for (const e of common.list()) own.put(e);
+            return true;
+          },
+        };
+      };
+    };
+
+    it('a change and its removal reach the others, and subscribers there hear of it', async () => {
+      const store = copies();
+      const a = service('logging: {level: info}\n', {}, store()).svc;
+      const b = service('logging: {level: info}\n', {}, store()).svc;
+      const heard: unknown[] = [];
+      b.subscribe('logging.level', (c) => heard.push(c[0]?.after));
+      expect(await b.sync()).toBeUndefined();
+      a.patch([{ path: 'logging.level', value: 'debug' }], operator);
+      expect(b.get('logging.level')).toBe('info');
+      expect(await b.sync()).toEqual({ changed: ['logging.level'], pendingRestart: [], skipped: [] });
+      expect(b.get('logging.level')).toBe('debug');
+      a.reset();
+      await b.sync();
+      expect([b.get('logging.level'), heard]).toEqual(['info', ['debug', 'info']]);
+    });
+
+    it('a copy whose own file says something else keeps its value, says so once, and takes the change from nobody', async () => {
+      const store = copies();
+      const a = service('logging: {level: info}\n', {}, store()).svc;
+      const b = service('logging: {level: warn}\n', {}, store()).svc;
+      a.patch([{ path: 'logging.level', value: 'debug' }, { path: 'logging.format', value: 'json' }], operator);
+      expect(await b.sync()).toMatchObject({ skipped: ['logging.level'] });
+      expect(b.get('logging.level')).toBe('warn');
+      b.reload();
+      b.patch([{ path: 'logging.levels', value: { http: 'debug' } }], operator);
+      expect(await a.sync()).toMatchObject({ skipped: [] });
+      expect([a.get('logging.level'), a.get('logging.levels')]).toEqual(['debug', { http: 'debug' }]);
+    });
+
+    it('following the others does not read the files again', async () => {
+      const store = copies();
+      const a = service('logging: {level: info}\n', {}, store()).svc;
+      const { svc: b, state } = service('logging: {level: info}\nagent: {name: one}\n', {}, store());
+      state.yaml = 'logging: {level: info}\nlocks: ["**"]\n';
+      a.patch([{ path: 'logging.level', value: 'debug' }], operator);
+      await b.sync();
+      expect([b.get('logging.level'), b.locks()]).toEqual(['debug', []]);
+    });
+
+    it('only an agent that starts to run deletes what its file has overridden, not a command that looks', async () => {
+      const store = copies();
+      const a = service('logging: {level: info}\n', {}, store()).svc;
+      a.patch([{ path: 'logging.level', value: 'debug' }], operator);
+      const look = service('logging: {level: warn}\n', {}, store()).svc;
+      expect(look.get('logging.level')).toBe('warn');
+      await a.sync();
+      expect(a.get('logging.level')).toBe('debug');
+      look.dropOverridden();
+      await a.sync();
+      expect(a.get('logging.level')).toBe('info');
+    });
   });
 
   // spec 02 D-21

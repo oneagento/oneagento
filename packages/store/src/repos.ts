@@ -84,33 +84,41 @@ export class SecurityEventsRepo {
 /**
  * Runtime config changes kept in the database. Reads are served from memory (the config
  * service is synchronous); writes go to the database in order. Call `flush()` to wait for
- * pending writes, e.g. before reporting a change as saved or at shutdown.
+ * pending writes, e.g. before reporting a change as saved or at shutdown. With `shared`
+ * (Postgres, where several copies of the agent may run), `refresh()` takes over what the others changed.
  */
 export class DbOverlayStore implements OverlayStore {
   private readonly db: Db;
-  private readonly entries = new Map<string, OverlayEntry>();
+  private entries = new Map<string, OverlayEntry>();
   private readonly onError: (err: unknown) => void;
+  private readonly shared: boolean;
   private queue: Promise<void> = Promise.resolve();
+  /** Changes made here so far: a read that began before one of them is out of date. */
+  private writes = 0;
+  /** Paths whose last write failed; `refresh` writes them again before it reads. */
+  private readonly unsaved = new Set<string>();
 
-  constructor(db: Db, onError: (err: unknown) => void = () => undefined) {
+  constructor(db: Db, onError: (err: unknown) => void = () => undefined, opts: { shared?: boolean } = {}) {
     this.db = db;
     this.onError = onError;
+    this.shared = opts.shared ?? false;
   }
 
   /** Loads stored changes. Must be awaited once before the config service is created. */
   async init(): Promise<void> {
-    const rows = await this.db.selectFrom('config_overrides').selectAll().orderBy('created_at').execute();
-    this.entries.clear();
-    for (const r of rows) {
-      this.entries.set(r.path, {
-        path: r.path,
-        value: JSON.parse(r.value) as unknown,
-        baseline: r.baseline === null ? undefined : (JSON.parse(r.baseline) as unknown),
-        actor: JSON.parse(r.actor) as Actor,
-        reason: r.reason ?? undefined,
-        createdAt: r.created_at,
-      });
-    }
+    this.entries = await this.stored();
+  }
+
+  private async stored(): Promise<Map<string, OverlayEntry>> {
+    const rows = await this.db.selectFrom('config_overrides').selectAll().orderBy('created_at').orderBy('path').execute();
+    return new Map(rows.map((r) => [r.path, {
+      path: r.path,
+      value: JSON.parse(r.value) as unknown,
+      baseline: r.baseline === null ? undefined : (JSON.parse(r.baseline) as unknown),
+      actor: JSON.parse(r.actor) as Actor,
+      reason: r.reason ?? undefined,
+      createdAt: r.created_at,
+    }]));
   }
 
   list(): OverlayEntry[] {
@@ -118,40 +126,73 @@ export class DbOverlayStore implements OverlayStore {
   }
 
   put(entry: OverlayEntry): void {
+    // Changes apply in the order they were made, so one made again goes to the end.
+    this.entries.delete(entry.path);
     this.entries.set(entry.path, entry);
-    const row = {
-      path: entry.path,
-      value: JSON.stringify(entry.value),
-      baseline: entry.baseline === undefined ? null : JSON.stringify(entry.baseline),
-      actor: JSON.stringify(entry.actor),
-      reason: entry.reason ?? null,
-      created_at: entry.createdAt,
-    };
-    this.enqueue(async () => {
-      await this.db
-        .insertInto('config_overrides')
-        .values(row)
-        .onConflict((oc) => oc.column('path').doUpdateSet({ value: row.value, baseline: row.baseline, actor: row.actor, reason: row.reason, created_at: row.created_at }))
-        .execute();
-    });
+    this.enqueue([entry.path], () => this.save(entry));
   }
 
   delete(path: string): boolean {
     const had = this.entries.delete(path);
-    if (had) this.enqueue(async () => void (await this.db.deleteFrom('config_overrides').where('path', '=', path).execute()));
+    if (had) this.enqueue([path], () => this.remove(path));
     return had;
   }
 
   clear(): void {
+    const paths = [...this.entries.keys()];
     this.entries.clear();
-    this.enqueue(async () => void (await this.db.deleteFrom('config_overrides').execute()));
+    this.enqueue(paths, async () => void (await this.db.deleteFrom('config_overrides').execute()));
   }
 
   flush(): Promise<void> {
     return this.queue;
   }
 
-  private enqueue(op: () => Promise<void>): void {
-    this.queue = this.queue.then(op).catch((err: unknown) => this.onError(err));
+  /** In order with the writes, so that a change made here is never taken back by an older read. */
+  refresh(): Promise<boolean> {
+    if (!this.shared) return Promise.resolve(false);
+    const writes = this.writes;
+    const run = this.queue.then(async () => {
+      for (const path of this.unsaved) {
+        const entry = this.entries.get(path);
+        await (entry ? this.save(entry) : this.remove(path));
+        this.unsaved.delete(path);
+      }
+      const stored = await this.stored();
+      if (this.writes !== writes || JSON.stringify([...stored]) === JSON.stringify([...this.entries].map(([path, e]) => [path, plain(e)]))) return false;
+      this.entries = stored;
+      return true;
+    });
+    this.queue = run.then(() => undefined, () => undefined);
+    return run;
+  }
+
+  private async save(entry: OverlayEntry): Promise<void> {
+    const row = {
+      value: JSON.stringify(entry.value),
+      baseline: entry.baseline === undefined ? null : JSON.stringify(entry.baseline),
+      actor: JSON.stringify(entry.actor),
+      reason: entry.reason ?? null,
+      created_at: entry.createdAt,
+    };
+    await this.db.insertInto('config_overrides').values({ path: entry.path, ...row }).onConflict((oc) => oc.column('path').doUpdateSet(row)).execute();
+  }
+
+  private async remove(path: string): Promise<void> {
+    await this.db.deleteFrom('config_overrides').where('path', '=', path).execute();
+  }
+
+  private enqueue(paths: string[], op: () => Promise<void>): void {
+    this.writes++;
+    this.queue = this.queue.then(op).then(
+      () => paths.forEach((p) => this.unsaved.delete(p)),
+      (err: unknown) => {
+        paths.forEach((p) => this.unsaved.add(p));
+        this.onError(err);
+      },
+    );
   }
 }
+
+/** An entry with its keys in the order `stored()` gives them, to compare the two. */
+const plain = (e: OverlayEntry): OverlayEntry => ({ path: e.path, value: e.value, baseline: e.baseline, actor: e.actor, reason: e.reason, createdAt: e.createdAt });

@@ -144,6 +144,9 @@ function levelOverrides(raw: unknown): Record<string, LogLevel> {
   return Object.fromEntries(Object.entries(raw as Record<string, unknown>).filter((e): e is [string, LogLevel] => LOG_LEVELS.includes(e[1] as LogLevel)));
 }
 
+/** How often a copy of the agent looks for settings that another one changed. */
+const SETTINGS_EVERY_MS = 2000;
+
 /** The password in a postgres:// DSN, so logs and errors never show it. */
 function passwordOf(dsn: string): string | undefined {
   try {
@@ -241,7 +244,7 @@ export async function createApp(opts: AppOptions): Promise<App> {
     db = openDb({ dsn, baseDir: paths.root, ...(Number.isFinite(poolMax) && poolMax > 0 ? { poolMax } : {}) });
     const report = await migrate(db);
     if (report.error) throw new Error(`migration failed: ${report.error}`);
-    const dbOverlay = new DbOverlayStore(db, (err) => logger.warn('could not save a runtime config change', { error: describeError(err) }));
+    const dbOverlay = new DbOverlayStore(db, (err) => logger.warn('could not save a runtime config change', { error: describeError(err) }), { shared: dialectOf(db) === 'postgres' });
     await dbOverlay.init();
     overlay = dbOverlay;
     const kind = dialectOf(db) === 'postgres' ? `Postgres, tables in '${parsePostgresDsn(dsn).schema ?? 'public'}'` : 'SQLite';
@@ -334,6 +337,23 @@ export async function createApp(opts: AppOptions): Promise<App> {
     }
   };
 
+  // Copies of the agent on one Postgres share the changes made while they run.
+  let syncTimer: NodeJS.Timeout | undefined;
+  let syncFailed = false;
+  const followSettings = () => {
+    syncTimer = setTimeout(() => {
+      config.sync().then((r) => {
+        syncFailed = false;
+        if (r?.changed.length || r?.pendingRestart.length) logger.info('settings changed by another copy of this agent', { changed: r.changed, ...(r.pendingRestart.length ? { after_restart: r.pendingRestart } : {}) });
+        if (r?.skipped.length) logger.warn('settings changed by another copy are not used here: the file or environment of this copy says something else', { settings: r.skipped });
+      }, (err: unknown) => {
+        if (!syncFailed) logger.warn('could not look for settings changed by other copies; trying again', { error: describeError(err) });
+        syncFailed = true;
+      }).finally(() => void (syncTimer && followSettings()));
+    }, SETTINGS_EVERY_MS);
+    syncTimer.unref();
+  };
+
   let release: (() => void) | undefined;
   let forgetServer: (() => void) | undefined;
   let loaded = false;
@@ -354,6 +374,8 @@ export async function createApp(opts: AppOptions): Promise<App> {
     },
     async start() {
       release = acquireLock(paths);
+      config.dropOverridden();
+      if (db && dialectOf(db) === 'postgres') followSettings();
       sweep();
       sweepTimer = setInterval(sweep, 6 * 3_600_000);
       sweepTimer.unref();
@@ -374,6 +396,8 @@ export async function createApp(opts: AppOptions): Promise<App> {
     },
     async stop() {
       clearInterval(sweepTimer);
+      clearTimeout(syncTimer);
+      syncTimer = undefined;
       stopMetrics?.();
       forgetServer?.();
       await kernel.stop(Number(config.get('server.shutdown_budget_ms')));
