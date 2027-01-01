@@ -276,10 +276,30 @@ export class KnowledgeService {
     return known ? 'updated' : 'added';
   }
 
-  private async removeOne(base: KnowledgeBase, path: string): Promise<void> {
-    const row = (await this.manifest(base.id)).get(path);
-    await this.deps.rag.store.delete(base.collection, { where: { field: 'source', op: 'eq', value: row?.label ?? this.legacyLabel(path) } });
+  /** Forgets one file. Returns other files shown under the same name: what was stored under it is gone, so they have to be read again. */
+  private async removeOne(base: KnowledgeBase, path: string): Promise<string[]> {
+    const known = await this.manifest(base.id);
+    const label = known.get(path)?.label ?? this.legacyLabel(path);
+    await this.deps.rag.store.delete(base.collection, { where: { field: 'source', op: 'eq', value: label } });
     await this.deps.db.deleteFrom('kb_files').where('base', '=', base.id).where('path', '=', path).execute();
+    return [...known].filter(([p, r]) => p !== path && r.label === label).map(([p]) => p);
+  }
+
+  /**
+   * The whole folder moved, such as a backup that runs in another place: the same files under the same names, only their
+   * paths are new. What was read stays; only files that changed meanwhile are read again.
+   */
+  private async followMoved(base: KnowledgeBase, files: readonly string[]): Promise<void> {
+    const known = await this.manifest(base.id);
+    const present = new Set(files);
+    const gone = new Map([...known].filter(([p, r]) => r.label !== null && !present.has(p)).map(([p, r]) => [r.label, p]));
+    for (const path of files) {
+      const label = this.label(base, path);
+      const old = known.has(path) ? undefined : gone.get(label);
+      if (old === undefined) continue;
+      gone.delete(label);
+      await this.deps.db.updateTable('kb_files').set({ path }).where('base', '=', base.id).where('path', '=', old).execute();
+    }
   }
 
   /** Spec 13 MEM-125: hash-incremental; files gone from disk lose their chunks. */
@@ -299,7 +319,19 @@ export class KnowledgeService {
     const counts: SyncCounts = { added: 0, updated: 0, removed: 0, unchanged: 0, failed: 0 };
     const errors: string[] = [];
     const { files, missing } = this.files(base);
+    await this.followMoved(base, files);
+    const present = new Set(files);
+    // Before anything is added: what goes may have the name of something that comes.
+    const again = new Set<string>();
+    for (const path of (await this.manifest(base.id)).keys()) {
+      if (present.has(path)) continue;
+      for (const other of await this.removeOne(base, path)) again.add(other);
+      counts.removed++;
+    }
     const known = await this.manifest(base.id);
+    // Versions up to 1.0.0-rc.5 could lose everything that was stored when the folder moved, and still listed the files as read.
+    const lost = known.size > 0 && (await this.deps.rag.store.count(base.collection)) === 0;
+    for (const [path, row] of known) if (again.has(path) || (lost && row.chunks > 0)) known.set(path, { ...row, sha: '' });
     for (const path of files) {
       try {
         counts[await this.syncOne(base, path, known.get(path))]++;
@@ -307,12 +339,6 @@ export class KnowledgeService {
         counts.failed++;
         errors.push(`${this.label(base, path)}: ${describeError(err)}`);
       }
-    }
-    const present = new Set(files);
-    for (const path of known.keys()) {
-      if (present.has(path)) continue;
-      await this.removeOne(base, path);
-      counts.removed++;
     }
     const problems = [...missing.map((m) => `source not found: ${m}`), ...errors];
     const problem = problems.length ? `${problems.length} problem(s) — ${problems[0]}${problems.length > 1 ? ` (+${problems.length - 1} more)` : ''}` : undefined;
@@ -395,7 +421,10 @@ export class KnowledgeService {
         const relevant = this.files(base).files.includes(path);
         const known = (await this.manifest(base.id)).get(path);
         if (exists && relevant) await this.syncOne(base, path, known);
-        else if (known) await this.removeOne(base, path);
+        else if (known) {
+          const rows = await this.manifest(base.id);
+          for (const other of await this.removeOne(base, path)) if (existsSync(other)) await this.syncOne(base, other, { sha: '', label: rows.get(other)?.label ?? null });
+        }
       }).catch((err: unknown) => this.deps.report?.(`knowledge:${baseId}`, `${this.label(base, path)}: ${describeError(err)}`));
     };
     // Deletions at once; edits settle first.

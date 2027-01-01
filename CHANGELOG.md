@@ -8,7 +8,7 @@ versions follow [Semantic Versioning](https://semver.org).
 The first release of OneAgento, the successor of the Python AgentO, rebuilt for Node.js. The command, `agento.yaml` and the
 `.agento` folder keep their names.
 
-### New since 1.0.0-rc.5
+### New in 1.0.0-rc.6
 
 - **Behind an API gateway:** the sign-in type `jwt` reads the token from the header you name with `header`, so the agent knows each person by the
   signed token of the gateway. The log says why such a token was refused, and `roles_claim` also takes one text with commas or spaces. See
@@ -19,7 +19,6 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 - **Fixed: two agents at one address could not connect over P2P,** because each took the other for itself.
 - **Models behind a gateway:** `providers[].auth` signs in with a short-lived token (`oauth_client`), a key in a header of its own, or a token
   the agent signs itself, for every provider type and every kind of model. See "Choose models".
-
 - **Several agents in one Postgres database:** `storage.prefix: shop` keeps an agent's tables apart from those of other agents, and its names in Redis
   too. `agento doctor` says which tables are in use. A database user that may not create schemas can use one an administrator made. See "Run it on
   a server".
@@ -30,6 +29,8 @@ The first release of OneAgento, the successor of the Python AgentO, rebuilt for 
 - **Change settings while the agent runs, also in a container:** `agento config set`, `get`, `show` and the others ask the running agent instead of
   refusing. The new `agento config reload` makes it read `agento.yaml` again and says what is different now and what needs a restart. For a
   service, the signal `SIGHUP` does the same; it used to stop the agent. See "Run it on a server".
+- **Fixed: a knowledge base was empty after the agent's folder had moved,** for example after a backup was restored in another place. It still listed its
+  documents, but found nothing in them. Now it keeps what it has read, and an agent that lost it reads the documents again at its next start.
 - **Fixed: a mistake in `agento.yaml` could take the settings of a running agent away.** After a reload, or a change in the web app while the file was
   half written, it went on with the defaults, without your roles, sign-ins and locks. Now the settings from before stay in use, and
   `agento doctor` names the mistake. Changes made while it ran are no longer deleted either when it starts with such a file.

@@ -33,7 +33,7 @@ agento doctor                 # its first line names the instance folder it uses
 agento validate --strict
 ```
 
-Everything here is for version **1.0.0-rc.5 or newer**. With an older one, offer to update first: the agent must be stopped,
+Everything here is for version **1.0.0-rc.6 or newer**. With an older one, offer to update first: the agent must be stopped,
 then `agento backup <folder>`, `npm install oneagento@next` in its project folder (or the newer container image), and
 `agento plugin add <name>` for each plugin `agento doctor` calls outdated.
 

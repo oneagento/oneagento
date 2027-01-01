@@ -92,6 +92,41 @@ describe('knowledge bases (spec 13 §4.12)', () => {
     expect((await store.get('kb_manual')).map((r) => r.text)).toEqual(['Billing questions go to accounts now.']);
   });
 
+  it('keeps what it read when the folder moves, and reads again what an older version lost', async () => {
+    const put = (root: string) => {
+      mkdirSync(join(dir, root, 'docs'), { recursive: true });
+      writeFileSync(join(dir, root, 'docs', 'a.txt'), 'install linux');
+      writeFileSync(join(dir, root, 'docs', 'b.txt'), 'billing refund');
+      settings.bases = [base({ id: 'manual', sources: [join(dir, root, 'docs')] })];
+    };
+    put('here');
+    await kb.sync('manual');
+    rmSync(join(dir, 'here'), { recursive: true });
+    put('there');
+    writeFileSync(join(dir, 'there', 'docs', 'b.txt'), 'billing refund in five days');
+    // Only the changed one costs a call of the embedding model.
+    expect(await kb.sync('manual')).toEqual({ added: 0, updated: 1, removed: 0, unchanged: 1, failed: 0 });
+    expect((await store.get('kb_manual')).map((r) => r.text).sort()).toEqual(['billing refund in five days', 'install linux']);
+    expect((await kb.search('linux'))[0]?.source).toBe('docs/a.txt');
+
+    await store.delete('kb_manual', { where: { field: 'kb', op: 'eq', value: 'manual' } });
+    expect(await kb.sync('manual')).toMatchObject({ updated: 2 });
+    expect(await store.get('kb_manual')).toHaveLength(2);
+    expect(await kb.sync('manual')).toMatchObject({ unchanged: 2 });
+  });
+
+  it('two files with one name: when one goes, the other is still found', async () => {
+    for (const root of ['one', 'two']) mkdirSync(join(dir, root, 'docs'), { recursive: true });
+    writeFileSync(join(dir, 'one', 'docs', 'a.txt'), 'install linux');
+    settings.bases = [base({ id: 'manual', sources: [join(dir, 'one', 'docs'), join(dir, 'two', 'docs')] })];
+    await kb.sync('manual');
+    writeFileSync(join(dir, 'two', 'docs', 'a.txt'), 'billing refund');
+    await kb.sync('manual');
+    rmSync(join(dir, 'two', 'docs', 'a.txt'));
+    await kb.sync('manual');
+    expect((await store.get('kb_manual')).map((r) => r.text)).toEqual(['install linux']);
+  });
+
   it('keeps Markdown sections for citations and searches every allowed base, best first', async () => {
     writeFileSync(join(dir, 'install.md'), '# Install\n\nGeneral notes.\n\n## Linux\n\nInstall on Linux with the tarball.\n\n```\n# not a heading\n```');
     writeFileSync(join(dir, 'billing.md'), '# Billing\n\nA refund takes five days.');
